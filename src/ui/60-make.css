@@ -105,3 +105,6 @@
   .nvm-closed .nvm-live{display:none!important}
   .nvm-closed .nvm-printlock{display:block;font-weight:600}
 }
+
+/* 68-kainynas.js: a material name with no price in the price list or the builder's prices */
+input.kn-unk { border-color: #d98a2b !important; box-shadow: 0 0 0 2px rgba(217,138,43,.18) !important; background: #fffaf2 !important; }
