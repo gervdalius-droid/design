@@ -10,3 +10,11 @@ html.nvv .nv3-foot{padding:8px 14px;font-size:15px}
 html.nvv .nv3-range input{min-height:34px}
 html.nvv:not(.nvv-on) body::after{content:"Kraunama…";position:fixed;inset:0;z-index:9999;display:flex;align-items:center;justify-content:center;background:#f6f5f1;color:#55605a;font:600 16px system-ui,sans-serif}
 html.nvv #toast{display:none!important}
+/* "Slėpti:" — leave drawers, shelves, dividers, the back, doors or the marked board out of the picture */
+html.nvv .nvv-hide{display:flex;flex-wrap:wrap;align-items:center;gap:6px;padding:6px 12px;border-bottom:1px solid var(--line);background:var(--panel);font:600 14px/1.2 var(--f-body)}
+html.nvv .nvv-hl{color:var(--muted);margin-right:2px}
+html.nvv .nvv-h{min-height:40px;padding:6px 14px;border:1px solid var(--line2,#c9c6bd);border-radius:999px;background:var(--panel);color:var(--ink);font:inherit;cursor:pointer}
+html.nvv .nvv-h.on{background:#e5484d;border-color:#e5484d;color:#fff;text-decoration:line-through}
+html.nvv .nvv-h[data-h="all"]{margin-left:auto;border-style:dashed}
+html.nvv .nvv-h[data-h="mark"]{border-color:#1c4fd8;color:#1c4fd8}
+html.nvv .nvv-hn{color:var(--muted);font-weight:500;font-size:13px}
