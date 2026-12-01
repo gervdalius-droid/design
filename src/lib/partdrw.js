@@ -33,6 +33,7 @@ var TXP = {
        unfoldN:'Edges with bores are unfolded next to their side (joined by dashed lines).', thickN:'Their thickness is drawn enlarged.',
        mk:'mark', hinge:'hinge', pin:'dowel / cam', variant:'variant', of:'of', banded:'banded', fac:'as the fronts', raw:'—', posN:'Position' }
 };
+var FS = 3.88;   // every text on the part sheets: 11 pt (3.88 mm) when printed on A3
 var EC = { line:'#1d2320', dim:'#2a5d8f', hid:'#3d4641', ctr:'#8a918d', band:'#1d2320', fac:'#d9730d', fill:'#f6f5f1', grv:'#e4e1d8', cut:'#c9c4b6' };
 function n1(v) { v = Math.round(v * 10) / 10; return String(v); }
 function sig(p) {   // what the machining is — parts of one list line that differ get a sheet each
@@ -41,6 +42,7 @@ function sig(p) {   // what the machining is — parts of one list line that dif
     p.edges.map(function (e) { return [e.edge, r(e.pos), e.d, r(e.depth)]; }).sort(), (p.grooves || []).map(function (g) { return [g.face, r(g.x0), r(g.x1), r(g.y0), r(g.y1), r(g.depth)]; }),
     (p.paths || []).length, (p.sketch || []).length]);
 }
+function head(K, x, y, label, scale) { return K.txt(x, y, label, FS, { bold:true }) + (scale ? K.txt(x + K.tw(label, FS) + 3, y, scale, FS, { fill:'#55605a' }) : '') + K.line([x, y + 1.4], [x + K.tw(label, FS), y + 1.4], 0.3); }
 function machined(p) { return (p.holes && p.holes.length) || (p.edges && p.edges.length) || (p.grooves && p.grooves.length) || (p.paths && p.paths.length) || (p.sketch && p.sketch.length); }
 /* labels spread along one axis: wanted positions → positions at least `gap` apart, as close to wanted as can be */
 function spread(want, gap, lo, hi) {
@@ -65,8 +67,8 @@ function sheetPart(K, c, r, cabNr, g, members, vIdx, vOf, meta) {
   var holes = p.holes.slice(), eb = p.edges.slice(), GR = p.grooves || [], PA = p.paths || [], SK = p.sketch || [];
   var onEdge = { y0:[], y1:[], x0:[], x1:[] }; eb.forEach(function (e) { (onEdge[e.edge] = onEdge[e.edge] || []).push(e); });
   /* ---- layout: main area left of the tables; strips for edges with bores; ordinate rows */
-  var AX0 = 20, AX1 = 290, AY0 = 30, AY1 = 252;
-  var stripGap = 9, ordRow = 15, ordCol = 17, ovRow = 8, edgeLab = 5;
+  var AX0 = 20, AX1 = 262, AY0 = 30, AY1 = 252;
+  var stripGap = 11, ordRow = 24, ordCol = 26, ovRow = 10, edgeLab = 7;
   var has = function (e) { return onEdge[e] && onEdge[e].length > 0; };
   // scale: the part plus what goes round it must fit
   var den = [1, 2, 2.5, 3, 4, 5, 7.5, 10, 15, 20, 25, 30, 40, 50], s0 = null, kT = 0;
@@ -83,7 +85,7 @@ function sheetPart(K, c, r, cabNr, g, members, vIdx, vOf, meta) {
   var X = function (x) { return ox + x * s0; }, Y = function (y) { return oy - y * s0; };
   var title = L.cab + ' ' + cabNr + ' · ' + T.pos + ' ' + g.nr + ' — ' + K.groupName(members.map(function (q) { return q.short || q.role; })) + (vOf > 1 ? ' (' + T.variant + ' ' + (vIdx + 1) + ' ' + T.of + ' ' + vOf + ')' : '');
   var up1 = 'A'; try { var E0 = root.DBEngine, pr0 = E0 && E0.programs ? E0.programs(p) : null; if (pr0 && pr0.files[0] && pr0.files[0].up) up1 = pr0.files[0].up; } catch (e) { up1 = 'A'; }
-  s += K.viewTitle(AX0 - 4, 24, up1 === 'A' ? T.faceA : T.faceA1B, scLabel);
+  s += head(K, AX0 - 4, 24, up1 === 'A' ? T.faceA : T.faceA1B, scLabel);
   /* ---- the part */
   s += '<rect x="' + f2(X(0)) + '" y="' + f2(Y(Wp)) + '" width="' + f2(Lp * s0) + '" height="' + f2(Wp * s0) + '" fill="' + EC.fill + '" stroke="' + EC.line + '" stroke-width="0.5"/>';
   // grooves and routed paths (under the holes)
@@ -98,11 +100,11 @@ function sheetPart(K, c, r, cabNr, g, members, vIdx, vOf, meta) {
   var eSeg = { y0:[[0, 0], [Lp, 0], [0, 1]], y1:[[0, Wp], [Lp, Wp], [0, -1]], x0:[[0, 0], [0, Wp], [1, 0]], x1:[[Lp, 0], [Lp, Wp], [-1, 0]] };
   ['y0', 'y1', 'x0', 'x1'].forEach(function (e) { var sg = eSeg[e], a = [X(sg[0][0]), Y(sg[0][1])], b = [X(sg[1][0]), Y(sg[1][1])], out = [-sg[2][0], sg[2][1]];
     if (p.eb && p.eb[e]) s += line([a[0] + out[0] * 0.9, a[1] + out[1] * 0.9], [b[0] + out[0] * 0.9, b[1] + out[1] * 0.9], 1.0, fac[e] ? EC.fac : EC.band);
-    var m = [(a[0] + b[0]) / 2 + out[0] * 3.4, (a[1] + b[1]) / 2 + out[1] * 3.4 + (e[0] === 'y' ? (e === 'y0' ? 1.2 : 0) : 0.8)];
+    var m = [(a[0] + b[0]) / 2 + out[0] * 4.6, (a[1] + b[1]) / 2 + out[1] * 4.2 + (e[0] === 'y' ? (e === 'y0' ? 2.6 : 0) : 1.4)];
     var lab = EDGE_CODE[e] + (words[e] ? ' · ' + words[e] : '');
     if (has(e) && e[0] === 'x') return;   // an unfolded edge carries its own name
-    if (e[0] === 'y') s += txt(m[0], m[1] + (e === 'y0' ? 0 : 0), lab, 2.2, { anchor:'middle', fill:'#55605a' });
-    else s += txt(m[0], m[1], lab, 2.2, { anchor:'middle', fill:'#55605a', rot:e === 'x0' ? -90 : 90 }); });
+    if (e[0] === 'y') s += txt(m[0], m[1] + (e === 'y0' ? 0 : 0), lab, FS, { anchor:'middle', fill:'#55605a' });
+    else s += txt(m[0], m[1], lab, FS, { anchor:'middle', fill:'#55605a', rot:e === 'x0' ? -90 : 90 }); });
   /* ---- holes: letters by kind */
   var kinds = [], kindOf = function (face, d, depth, thru, mk) { var k = [thru ? 'T' : face, d, thru ? 0 : Math.round(depth * 10) / 10, mk ? 1 : 0].join('|'), f = kinds.filter(function (q) { return q.k === k; })[0];
       if (!f) { f = { k:k, face:thru ? 'T' : face, d:d, depth:depth, thru:thru, mk:mk, n:0 }; kinds.push(f); } f.n++; return f; };
@@ -110,11 +112,13 @@ function sheetPart(K, c, r, cabNr, g, members, vIdx, vOf, meta) {
   var ek = eb.map(function (e) { return kindOf('E:' + e.edge, e.d, e.depth, false, false); });
   kinds.sort(function (a, b) { var fa = a.face === 'T' ? 0 : a.face === 'A' ? 1 : a.face === 'B' ? 2 : 3, fb = b.face === 'T' ? 0 : b.face === 'A' ? 1 : b.face === 'B' ? 2 : 3; return fa - fb || b.d - a.d || a.depth - b.depth; });
   kinds.forEach(function (k, i) { k.tag = K.LETTER(i); });
-  holes.forEach(function (h, i) { var cx = X(h.x), cy = Y(h.y), rr = Math.max(0.45, h.d / 2 * s0), hidd = h.face === 'B' && !h.through, k = hk[i];
+  var tagAt = []; holes.forEach(function (h, i) { var cx = X(h.x), cy = Y(h.y), rr = Math.max(0.45, h.d / 2 * s0), hidd = h.face === 'B' && !h.through, k = hk[i];
     s += '<circle cx="' + f2(cx) + '" cy="' + f2(cy) + '" r="' + f2(rr) + '" fill="' + (h.through ? '#ffffff' : hidd ? 'none' : '#ffffff') + '" stroke="' + EC.line + '" stroke-width="' + (hidd ? 0.2 : 0.3) + '"' + (hidd ? ' stroke-dasharray="0.9 0.6"' : '') + '/>';
     if (h.through) s += '<circle cx="' + f2(cx) + '" cy="' + f2(cy) + '" r="' + f2(Math.max(0.25, rr * 0.45)) + '" fill="' + EC.line + '"/>';
     var cl = rr + 1.1; s += line([cx - cl, cy], [cx + cl, cy], 0.08, EC.ctr) + line([cx, cy - cl], [cx, cy + cl], 0.08, EC.ctr);
-    s += txt(cx + rr * 0.72 + 0.5, cy - rr * 0.72 - 0.5, k.tag, 1.9, { bold:true, fill:hidd ? '#6b736e' : EC.dim }); });
+    var tx = cx + rr * 0.72 + 0.5, ty = cy - rr * 0.72 - 0.5; if (tx + FS > X(Lp) - 1) tx = cx - rr * 0.72 - 0.5 - FS * 0.7;   // near the right edge: on the left of the hole
+    if (ty - FS < Y(Wp) + 1) ty = cy + rr * 0.72 + 0.5 + FS * 0.8;   // near the top edge: under it if (tagAt.some(function (q) { return q[0] === k.tag && Math.abs(q[1] - tx) < 6 && Math.abs(q[2] - ty) < 6; })) return;   // the same letter close by: once is enough
+    tagAt.push([k.tag, tx, ty]); s += txt(tx, ty, k.tag, FS, { bold:true, fill:hidd ? '#6b736e' : EC.dim }); });
   /* ---- unfolded edges with bores */
   var strips = {};
   if (has('y0')) strips.y0 = { y0:Y(0) + stripGap, y1:Y(0) + stripGap + kT };
@@ -124,20 +128,20 @@ function sheetPart(K, c, r, cabNr, g, members, vIdx, vOf, meta) {
   Object.keys(strips).forEach(function (e) { var st = strips[e], lab = EDGE_CODE[e] + (words[e] ? ' · ' + words[e] : '');
     if (e[0] === 'y') { s += rect(X(0), st.y0, Lp * s0, kT, { w:0.4, fill:EC.fill });
       s += line([X(0), Y(e === 'y0' ? 0 : Wp)], [X(0), e === 'y0' ? st.y0 : st.y1], 0.08, EC.ctr, '1.5 0.8') + line([X(Lp), Y(e === 'y0' ? 0 : Wp)], [X(Lp), e === 'y0' ? st.y0 : st.y1], 0.08, EC.ctr, '1.5 0.8');
-      s += txt(X(0), e === 'y0' ? st.y1 + 3.2 : st.y0 - 1.2, lab, 2.0, { fill:'#55605a' });
+      s += txt(X(0), e === 'y0' ? st.y1 + 3.2 : st.y0 - 1.2, lab, FS, { fill:'#55605a' });
       if (p.eb && p.eb[e]) s += line([X(0), e === 'y0' ? st.y0 + 0.5 : st.y1 - 0.5], [X(Lp), e === 'y0' ? st.y0 + 0.5 : st.y1 - 0.5], 1.0, fac[e] ? EC.fac : EC.band);
       var cyS = (st.y0 + st.y1) / 2; s += line([X(0) - 1.5, cyS], [X(Lp) + 1.5, cyS], 0.08, EC.ctr, '3 0.8 0.6 0.8');
       onEdge[e].forEach(function (b) { var cx = X(b.pos), rr = Math.max(0.45, b.d / 2 * (kT / Tp)); s += '<circle cx="' + f2(cx) + '" cy="' + f2(cyS) + '" r="' + f2(rr) + '" fill="#ffffff" stroke="' + EC.line + '" stroke-width="0.3"/>' + line([cx, cyS - rr - 0.9], [cx, cyS + rr + 0.9], 0.08, EC.ctr);
-        var k = ek[eb.indexOf(b)]; s += txt(cx + rr + 0.4, cyS - rr - 0.2, k.tag, 1.8, { bold:true, fill:EC.dim }); });
-      s += dim([X(Lp), st.y0], [X(Lp), st.y1], [1, 0], 3, n1(Tp), { size:2.0 });
+        var k = ek[eb.indexOf(b)]; s += txt(cx + rr + 0.4, cyS - rr - 0.2, k.tag, FS, { bold:true, fill:EC.dim }); });
+      s += dim([X(Lp), st.y0], [X(Lp), st.y1], [1, 0], 3, n1(Tp), { size:FS });
     } else { s += rect(st.x0, Y(Wp), kT, Wp * s0, { w:0.4, fill:EC.fill });
       s += line([X(e === 'x0' ? 0 : Lp), Y(0)], [e === 'x0' ? st.x1 : st.x0, Y(0)], 0.08, EC.ctr, '1.5 0.8') + line([X(e === 'x0' ? 0 : Lp), Y(Wp)], [e === 'x0' ? st.x1 : st.x0, Y(Wp)], 0.08, EC.ctr, '1.5 0.8');
-      s += txt((st.x0 + st.x1) / 2, Y(Wp) - 1.6, EDGE_CODE[e], 2.0, { fill:'#55605a', anchor:'middle', bold:true }); if (words[e]) s += txt((st.x0 + st.x1) / 2, Y(Wp) - 4.2, words[e], 1.8, { fill:'#55605a', anchor:'middle' });
+      s += txt((st.x0 + st.x1) / 2, Y(0) + 5.2, EDGE_CODE[e], FS, { fill:'#55605a', anchor:'middle', bold:true }); if (words[e]) s += txt((st.x0 + st.x1) / 2, Y(0) + 9.8, words[e], FS, { fill:'#55605a', anchor:'middle' });
       if (p.eb && p.eb[e]) s += line([e === 'x0' ? st.x0 + 0.5 : st.x1 - 0.5, Y(0)], [e === 'x0' ? st.x0 + 0.5 : st.x1 - 0.5, Y(Wp)], 1.0, fac[e] ? EC.fac : EC.band);
       var cxS = (st.x0 + st.x1) / 2; s += line([cxS, Y(0) + 1.5], [cxS, Y(Wp) - 1.5], 0.08, EC.ctr, '3 0.8 0.6 0.8');
       onEdge[e].forEach(function (b) { var cy = Y(b.pos), rr = Math.max(0.45, b.d / 2 * (kT / Tp)); s += '<circle cx="' + f2(cxS) + '" cy="' + f2(cy) + '" r="' + f2(rr) + '" fill="#ffffff" stroke="' + EC.line + '" stroke-width="0.3"/>' + line([cxS - rr - 0.9, cy], [cxS + rr + 0.9, cy], 0.08, EC.ctr);
-        var k = ek[eb.indexOf(b)]; s += txt(cxS + rr + 0.4, cy - rr - 0.2, k.tag, 1.8, { bold:true, fill:EC.dim }); });
-      s += dim([st.x0, Y(Wp)], [st.x1, Y(Wp)], [0, -1], 3, n1(Tp), { size:2.0 });
+        var k = ek[eb.indexOf(b)]; s += txt(cxS + rr + 0.4, cy - rr - 0.2, k.tag, FS, { bold:true, fill:EC.dim }); });
+      s += dim([st.x0, Y(Wp)], [st.x1, Y(Wp)], [0, -1], 3, n1(Tp), { size:FS });
     } });
   /* ---- ordinate dimensions from the datum */
   var xs = [], ys = [], addU = function (arr, v, from) { v = Math.round(v * 10) / 10; var f = arr.filter(function (q) { return Math.abs(q.v - v) < 0.05; })[0]; if (f) { if (from != null && from < f.from) f.from = from; } else arr.push({ v:v, from:from }); };
@@ -149,7 +153,7 @@ function sheetPart(K, c, r, cabNr, g, members, vIdx, vOf, meta) {
     addU(xs, bx[0], by[0]); addU(xs, bx[1], by[0]); addU(ys, by[0], bx[0]); addU(ys, by[1], bx[0]); });
   xs = xs.filter(function (q) { return q.v > 0.05 && q.v < Lp - 0.05; }).sort(function (a, b) { return a.v - b.v; });
   ys = ys.filter(function (q) { return q.v > 0.05 && q.v < Wp - 0.05; }).sort(function (a, b) { return a.v - b.v; });
-  var DC = EC.dim, fsO = 2.2;
+  var DC = EC.dim, fsO = FS;
   // X: along the bottom (under the unfolded front edge if there is one)
   var yBase = (strips.y0 ? strips.y0.y1 + 5.5 : Y(0) + edgeLab + 1.5), yLab = yBase + 4.2;
   var allX = [{ v:0 }].concat(xs).concat([{ v:Lp }]), wantX = allX.map(function (q) { return X(q.v); }), gotX = spread(wantX, fsO + 0.7);
@@ -159,7 +163,7 @@ function sheetPart(K, c, r, cabNr, g, members, vIdx, vOf, meta) {
     s += txt(xl + fsO * 0.36, yLab, n1(q.v), fsO, { fill:DC, rot:90, bold:q.v === 0 }); });
   if (strips.y0) allX.forEach(function (q) { if (q.from === -1 || q.from == null) return; s += line([X(q.v), strips.y0.y0], [X(q.v), strips.y0.y1], 0.07, '#a7aeaa', '0.8 0.6'); });
   var labH = Math.max.apply(null, allX.map(function (q) { return tw(n1(q.v), fsO); }).concat([4]));
-  var yOv = yLab + labH + 4.5; s += dim([X(0), Y(0)], [X(Lp), Y(0)], [0, 1], yOv - Y(0), n1(Lp), { bold:true, size:2.6 });
+  var yOv = yLab + labH + 4.5; s += dim([X(0), Y(0)], [X(Lp), Y(0)], [0, 1], yOv - Y(0), n1(Lp), { bold:true, size:FS });
   // Y: on the left (beyond the unfolded left edge if there is one)
   var xBase = (strips.x0 ? strips.x0.x0 - 5.5 : X(0) - edgeLab - 1.5), xLab = xBase - 4.2;
   var allY = [{ v:0 }].concat(ys).concat([{ v:Wp }]), wantY = allY.map(function (q) { return Y(q.v); }), gotY = spread(wantY, fsO + 0.7);
@@ -169,39 +173,39 @@ function sheetPart(K, c, r, cabNr, g, members, vIdx, vOf, meta) {
     s += txt(xLab, yl + fsO * 0.36, n1(q.v), fsO, { fill:DC, anchor:'end', bold:q.v === 0 }); });
   if (strips.x0) allY.forEach(function (q) { if (q.from === -1 || q.from == null) return; s += line([strips.x0.x0, Y(q.v)], [strips.x0.x1, Y(q.v)], 0.07, '#a7aeaa', '0.8 0.6'); });
   var labW = Math.max.apply(null, allY.map(function (q) { return tw(n1(q.v), fsO); }).concat([4]));
-  var xOv = xLab - labW - 4.5; s += dim([X(0), Y(0)], [X(0), Y(Wp)], [-1, 0], X(0) - xOv, n1(Wp), { bold:true, size:2.6 });
+  var xOv = xLab - labW - 4.5; s += dim([X(0), Y(0)], [X(0), Y(Wp)], [-1, 0], X(0) - xOv, n1(Wp), { bold:true, size:FS });
   // the datum
   s += '<circle cx="' + f2(X(0)) + '" cy="' + f2(Y(0)) + '" r="1.2" fill="none" stroke="' + DC + '" stroke-width="0.3"/>' + line([X(0) - 1.8, Y(0)], [X(0) + 1.8, Y(0)], 0.2, DC) + line([X(0), Y(0) - 1.8], [X(0), Y(0) + 1.8], 0.2, DC);
-  s += K.arrowA([X(0) + 9, Y(0) - 3], [1, 0], DC) + line([X(0) + 3, Y(0) - 3], [X(0) + 8, Y(0) - 3], 0.2, DC) + txt(X(0) + 10, Y(0) - 2.2, 'X', 2.0, { fill:DC, bold:true });
-  s += K.arrowA([X(0) + 3, Y(0) - 9], [0, -1], DC) + line([X(0) + 3, Y(0) - 3], [X(0) + 3, Y(0) - 8], 0.2, DC) + txt(X(0) + 4, Y(0) - 9.4, 'Y', 2.0, { fill:DC, bold:true });
+  s += K.arrowA([X(0) + 9, Y(0) - 3], [1, 0], DC) + line([X(0) + 3, Y(0) - 3], [X(0) + 8, Y(0) - 3], 0.2, DC) + txt(X(0) + 10, Y(0) - 2.2, 'X', FS, { fill:DC, bold:true });
+  s += K.arrowA([X(0) + 3, Y(0) - 9], [0, -1], DC) + line([X(0) + 3, Y(0) - 3], [X(0) + 3, Y(0) - 8], 0.2, DC) + txt(X(0) + 4, Y(0) - 9.4, 'Y', FS, { fill:DC, bold:true });
   // groove sizes inside the part
   GR.forEach(function (gv) { var w = gv.x1 - gv.x0, h = gv.y1 - gv.y0, cx = X((gv.x0 + gv.x1) / 2), cy = Y((gv.y0 + gv.y1) / 2);
-    s += txt(cx, cy + 0.8, T.groove + ' ' + n1(Math.min(w, h)) + ' × ' + n1(gv.depth) + (gv.face === 'B' ? ' (B)' : ''), 1.9, { anchor:'middle', fill:'#55605a', rot:h > w ? -90 : 0 }); });
+    s += txt(cx, cy + 0.8, T.groove + ' ' + n1(Math.min(w, h)) + ' × ' + n1(gv.depth) + (gv.face === 'B' ? ' (B)' : ''), FS, { anchor:'middle', fill:'#55605a', rot:h > w ? -90 : 0 }); });
   // grain
   var gx = X(Lp) - 2, gy = Y(Wp) + 4, vert = !!p.grainVert;
   if (vert) { s += line([X(Lp) - 4, Y(Wp) + 3], [X(Lp) - 4, Y(Wp) + 15], 0.3, '#8a7a5c') + K.arrowA([X(Lp) - 4, Y(Wp) + 2.4], [0, -1], '#8a7a5c') + K.arrowA([X(Lp) - 4, Y(Wp) + 15.6], [0, 1], '#8a7a5c'); }
   else { s += line([gx - 14, gy], [gx - 2, gy], 0.3, '#8a7a5c') + K.arrowA([gx - 1.4, gy], [1, 0], '#8a7a5c') + K.arrowA([gx - 14.6, gy], [-1, 0], '#8a7a5c'); }
   /* ---- tables on the right */
-  var RX = 296, RW = 106, y = 20;
-  s += K.viewTitle(RX, y + 4, T.data, '') ; y += 8;
+  var RX = 270, RW = 132, y = 20;
+  s += head(K, RX, y + 4, T.data, ''); y += 9;
   var cnc = '', E = root.DBEngine; try { if (E && E.programs) { var pr = E.programs(p); cnc = pr.files.map(function (f) { return (f.file || '').replace(/^.*_(\dOP|ROT\w*)\.XXL$/i, '$1') + (f.up ? ' (' + f.up + ')' : ''); }).join(', '); } } catch (e) { cnc = ''; }
   var edgeRow = function (e) { var v = p.eb && p.eb[e]; return EDGE_CODE[e] + (words[e] ? ' ' + words[e] : '') + ': ' + (v ? (fac[e] ? T.fac : v) : T.raw); };
   var dRows = [[T.cab, cabNr + (c.name ? ' „' + c.name + '“' : '')], [T.pos, String(g.nr)], [T.part, K.clip(members.map(function (q) { return q.name; }).join(', '), 60)], [T.qty, String(members.length)],
     [T.size, n1(Lp) + ' × ' + n1(Wp) + ' × ' + n1(Tp)], [T.mat, p.mat || '—'], [T.edges, edgeRow('y0')], ['', edgeRow('y1')], ['', edgeRow('x0')], ['', edgeRow('x1')],
     [T.grain, vert ? T.grainW : T.grainL], [T.cnc, cnc || '—'], [T.posN, p.note || '—']];
-  var dt = K.table(RX, y, [{ w:24, label:T.param }, { w:RW - 24, label:T.value }], dRows, { rh:4.6, fs:2.3 }); s += dt.svg; y += dt.h + 8;
-  s += K.viewTitle(RX, y + 4, T.holes, ''); y += 8;
+  var dt = K.table(RX, y, [{ w:30, label:T.param }, { w:RW - 30, label:T.value }], dRows, { rh:6.4, fs:FS }); s += dt.svg; y += dt.h + 8;
+  s += head(K, RX, y + 4, T.holes, ''); y += 9;
   var faceTxt = function (k) { return k.face === 'T' ? T.fA + ' → B' : k.face === 'A' ? T.fA : k.face === 'B' ? T.fB : EDGE_CODE[k.face.slice(2)] + ' ' + T.edge; };
   var hRows = kinds.map(function (k) { return [k.tag, 'Ø' + n1(k.d), k.thru ? T.thru : n1(k.depth) + (k.mk ? ' (' + T.mk + ')' : ''), faceTxt(k), String(k.n)]; });
-  if (hRows.length) { var ht = K.table(RX, y, [{ w:12, label:T.mark }, { w:16, label:T.dia }, { w:28, label:T.depth }, { w:36, label:T.face }, { w:14, label:T.cnt, align:'end' }], hRows, { rh:4.4, fs:2.3 }); s += ht.svg; y += ht.h + 6; }
+  if (hRows.length) { var ht = K.table(RX, y, [{ w:15, label:T.mark }, { w:20, label:T.dia }, { w:36, label:T.depth }, { w:45, label:T.face }, { w:16, label:T.cnt, align:'end' }], hRows, { rh:6.4, fs:FS }); s += ht.svg; y += ht.h + 6; }
   else { s += txt(RX, y + 3, T.none, 2.4); y += 8; }
   if (GR.length) { var gRows = GR.map(function (gv, i) { return [String(i + 1), n1(gv.x0) + '–' + n1(gv.x1), n1(gv.y0) + '–' + n1(gv.y1), n1(gv.depth), gv.face]; });
-    var gt = K.table(RX, y, [{ w:10, label:'#' }, { w:30, label:'X' }, { w:30, label:'Y' }, { w:18, label:T.depth }, { w:18, label:T.face }], gRows, { rh:4.4, fs:2.3 }); s += txt(RX, y - 1.2, T.groove, 2.4, { bold:true }); s += gt.svg; y += gt.h + 6; }
+    var gt = K.table(RX, y, [{ w:12, label:'#' }, { w:40, label:'X' }, { w:40, label:'Y' }, { w:22, label:T.depth }, { w:18, label:T.face }], gRows, { rh:6.4, fs:FS }); s += txt(RX, y - 1.2, T.groove, FS, { bold:true }); s += gt.svg; y += gt.h + 6; }
   var notes = [T.datum]; if (eb.length) notes.push(T.unfoldN + (enl ? ' ' + T.thickN : '')); if (holes.some(function (h) { return h.face === 'B' && !h.through; })) notes.push(T.hidden); if (eb.length) notes.push(T.edgeB);
-  s += txt(RX, y + 2, T.notes, 2.4, { bold:true }); y += 5.5;
-  notes.forEach(function (nt) { K.wrap(nt, RW, 2.1).forEach(function (ln) { s += txt(RX, y, ln, 2.1, { fill:'#3d4641' }); y += 3.1; }); y += 0.8; });
+  s += txt(RX, y + 2, T.notes, FS, { bold:true }); y += 7.5;
+  notes.forEach(function (nt) { K.wrap(nt, RW, FS).forEach(function (ln) { s += txt(RX, y, ln, FS, { fill:'#3d4641' }); y += 5.0; }); y += 1.2; });
   // banding legend
-  y += 1.5; s += line([RX, y], [RX + 8, y], 1.0, EC.band) + txt(RX + 10, y + 0.8, T.banded, 2.1); if (Object.keys(fac).some(function (k) { return fac[k]; })) s += line([RX + 40, y], [RX + 48, y], 1.0, EC.fac) + txt(RX + 50, y + 0.8, T.fac, 2.1);
+  y += 1.5; s += line([RX, y], [RX + 8, y], 1.0, EC.band) + txt(RX + 10, y + 1.3, T.banded, FS); if (Object.keys(fac).some(function (k) { return fac[k]; })) s += line([RX + 48, y], [RX + 56, y], 1.0, EC.fac) + txt(RX + 58, y + 1.3, T.fac, FS);
   s += K.titleBlock(Object.assign({}, meta, { title:K.clip(T.title + ': ' + title, 70), scale:scLabel }));
   return s + '</svg>';
 }

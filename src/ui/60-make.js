@@ -52,10 +52,25 @@ app.addEventListener('click', function (e) {   // capture: before the live comma
 /* the two files the live app has no gate-safe command for */
 NVA.mpdf = function () {   // all drawing sheets, freshly built (the live drwpdf prints the list last SHOWN on the drawings page)
   if (!nvmPass()) return false;
-  var list = []; try { list = DR ? drwSheets('all', S.drwPaper) : []; } catch (e) { if (window.console) console.error(e); }
+  var list = []; try { list = DR ? drwSheets('all', S.drwPaper, false) : []; } catch (e) { if (window.console) console.error(e); }   // the assembly drawings only — never the part drawings
   if (!list.length) { toast(t('drwNone'), true); return false; }
   savePdf(list, projName() + '_brezinai.pdf'); return false;
 };
+NVA.mpdfp = function () {   // the part drawings: a file of their own, for checking — not for the assembly desk
+  if (!nvmPass()) return false;
+  var list = []; try { list = DR ? drwSheets('all', S.drwPaper, true) : []; } catch (e) { if (window.console) console.error(e); }
+  if (!list.length) { toast(L('Apdirbamų detalių nėra.', 'No machined parts.'), true); return false; }
+  savePdf(list, projName() + '_detaliu_brezinai.pdf'); return false;
+};
+/* the drawings page: two sets — the assembly drawings (printed for the desk) and the part drawings (for checking) */
+S.drwSet = 'asm';
+NVA.drwset = function (el, v) { S.drwSet = v === 'parts' ? 'parts' : 'asm'; S.drwOpen = null; S._drw = null; };
+function drwSetSeg() {
+  var b = function (v, lab) { var on = (S.drwSet === 'parts') === (v === 'parts'); return '<button type="button" class="btn' + (on ? ' on' : '') + '" data-nv="drwset" data-v="' + v + '" aria-pressed="' + on + '">' + lab + '</button>'; };
+  return '<div class="drwset" role="group" aria-label="' + esc(L('Brėžinių rinkinys', 'Drawing set')) + '">' + b('asm', L('Surinkimo brėžiniai', 'Assembly drawings')) + b('parts', L('Detalių brėžiniai', 'Part drawings')) + '</div>' +
+    (S.drwSet === 'parts' ? '<p class="drwset-warn">' + L('Tik tikrinimui — šie lapai į surinkimo brėžinių PDF ir ZIP nepatenka, spausdinami tik iš čia.', 'For checking only — these sheets are never in the assembly PDF or the ZIP; they print only from here.') + '</p>' : '');
+}
+function drwPartsLead() { return L('Kiekviena apdirbama detalė atskirame lape: A pusės vaizdas nuo CNC nulio, visos skylės su raidėmis ir lentele, kraštų gręžimai, frezavimai ir visi matmenys.', 'Every machined part on a sheet of its own: face A from the CNC zero, every hole with a letter and a table, edge bores, routing and every dimension.'); }
 NVA.mxxlzip = function () {   // only the CNC programs, every .XXL in one ZIP (in a folder <project>_XXL)
   if (!nvmPass()) return false;
   if (S.busy) { toast(t('building')); return false; }
@@ -72,7 +87,7 @@ NVA.mxxlzip = function () {   // only the CNC programs, every .XXL in one ZIP (i
    parts — through IndexedDB (they are too big for localStorage): ShopFlow attaches them to the project, and the
    assembly station opens the sheet of the cabinet whose part was scanned. */
 function nvmDrwHandoff(pj) {
-  var list = []; try { list = DR ? drwSheets('all', 'A3') : []; } catch (e) { if (window.console) console.warn('drawings for ShopFlow', e); list = []; }
+  var list = []; try { list = DR ? drwSheets('all', 'A3', false) : []; } catch (e) { if (window.console) console.warn('drawings for ShopFlow', e); list = []; }
   return list.filter(function (x) { return x && x.svg && !x.error && !x.part; }).map(function (x) {   // the part drawings stay in the builder's PDF
     var c = x.cab != null ? S.proj.cabinets[x.cab] : null;
     return { id: x.id, cab: x.cab == null ? null : x.cab, cont: !!x.cont, title: x.title, name: c ? (c.name || '') : '',
@@ -146,6 +161,7 @@ function nvmFiles(open, nFiles) {
     nvmFile('.XXL', L('CNC programos', 'CNC programs') + ' <i>' + nFiles + '</i>', L('Į CNC stakles — po programą kiekvienai gręžiamai detalei.', 'To the CNC machine — one program for every drilled part.'), b('data-nv="mxxlzip" title="' + esc(L('Visos .XXL programos viename ZIP faile (aplanke ', 'Every .XXL program in one ZIP file (in the folder ') + projName() + '_XXL)') + '"', '⤓ ZIP') + b('data-act="dlall" title="' + esc(t('xxlAllT')) + '"', L('Po vieną', 'One by one'), 'ghost')) +
     nvmFile('.xlsx', L('Detalių sąrašas', 'Part list'), L('Į Nesting programą — pjovimui ir etiketėms.', 'To the Nesting app — for cutting and labels.'), b('data-act="dl" data-v="xlsm"', dl) + b('data-act="nestopen" title="' + esc(t('nestOpenT')) + '"', '↗ Nesting', 'ghost')) +
     nvmFile('PDF', L('Brėžiniai', 'Drawings') + ' <i>' + esc(S.drwPaper || 'A3') + '</i>', L('Spausdinti surinkimui ir montavimui.', 'Print them for assembly and fitting.'), b('data-nv="mpdf"', dl)) +
+    nvmFile('PDF', L('Detalių brėžiniai', 'Part drawings') + ' <i>' + esc(S.drwPaper || 'A3') + '</i>', L('Tikrinimui: kiekviena detalė su skylėmis ir matmenimis. Atskiras failas — ne surinkimui.', 'For checking: every part with its holes and dimensions. A separate file — not for assembly.'), b('data-nv="mpdfp"', dl)) +
     nvmFile('.csv', L('Detalių lentelė', 'Part table'), L('Jei sąrašo reikia skaičiuoklėje ar kitoje programoje.', 'When the list is needed in a spreadsheet or another program.'), b('data-act="dl" data-v="csv"', dl)) +
     nvmFile('.json', L('Projekto kopija', 'Project copy'), L('Atsarginė kopija ar perkėlimui į kitą kompiuterį — ne staklėms.', 'A backup, or to move to another computer — not for the machine.'), b('data-nv="mjson"', dl)) +
     (IN_ARTIFACT ? '' : nvmFile('<svg viewBox="0 0 24 24" width="16" height="16" aria-hidden="true"><path d="M7 9V4h10v5M7 17H5a1 1 0 0 1-1-1v-5a2 2 0 0 1 2-2h12a2 2 0 0 1 2 2v5a1 1 0 0 1-1 1h-2M7 14h10v6H7z" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linejoin="round"/></svg>', L('Sąrašas popieriuje', 'The list on paper'), L('Detalių lentelė ir furnitūra — pasižymėti dirbtuvėje.', 'The part table and hardware — to tick off in the workshop.'), b('data-act="print"', L('Spausdinti', 'Print')))) +

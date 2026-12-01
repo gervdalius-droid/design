@@ -108,3 +108,9 @@
 
 /* 68-kainynas.js: a material name with no price in the price list or the builder's prices */
 input.kn-unk { border-color: #d98a2b !important; box-shadow: 0 0 0 2px rgba(217,138,43,.18) !important; background: #fffaf2 !important; }
+/* the drawings page: assembly / part drawings */
+.drwset{display:inline-flex;margin-top:12px;border:1px solid var(--line2,#d8d4c8);border-radius:10px;overflow:hidden}
+.drwset .btn{border:0;border-radius:0;min-height:40px;padding:0 16px}
+.drwset .btn+.btn{border-left:1px solid var(--line2,#d8d4c8)}
+.drwset .btn.on{background:#1d2320;color:#fff}
+.drwset-warn{margin:8px 0 0;padding:7px 11px;border-radius:8px;background:#fff4e5;border:1px solid #f3c98b;color:#7a4a05;font-size:13px;max-width:760px}
