@@ -412,18 +412,40 @@ function nv3Click(e) {
     if (key && !NV3.focus) { NV3.focus = key; render(); }
     return;
   }
+  if (h.object.userData.grain) { if (typeof nvpGrain === 'function' && nvpS.part) nvpGrain(nvpS.part, 'flip'); return; }   // the grain arrow of the open part: turn it
   if (part && typeof nvpOpen === 'function') { nvpOpen(part, e.clientX, e.clientY); nv3Mark(h.object); }
+}
+/* the grain arrow on the marked board (both big faces): along its length, or across when the part's grain runs along its width
+   (p.grainVert). It is a click target: a click turns the grain (46-pick.js nvpGrain). */
+function nv3Grain(obj) {
+  var T = NV3.T, inf = S._info && S._info[S.sel], key = obj.userData.key, p = key && inf && inf.r ? inf.r.panels.filter(function (q) { return q.key === key; })[0] : null;
+  if (!p || p.T < 8 || !obj.geometry) return null;
+  var vert = !!p.grainVert, len = (vert ? p.W : p.L) * 0.62, oth = vert ? p.L : p.W, s = Math.max(9, Math.min(26, oth * 0.07)), hl = Math.min(s * 2.6, len * 0.3), hw = s * 1.45, a = len / 2;
+  var sh = new T.Shape([[-a, 0], [-a + hl, hw], [-a + hl, s / 2], [a - hl, s / 2], [a - hl, hw], [a, 0], [a - hl, -hw], [a - hl, -s / 2], [-a + hl, -s / 2], [-a + hl, -hw]].map(function (q) { return new T.Vector2(q[0], q[1]); }));
+  var geo = new T.ShapeGeometry(sh), mat = new T.MeshBasicMaterial({ color: 0xe8590c, side: T.DoubleSide, transparent: true, opacity: 0.95, depthWrite: false });
+  var g = new T.Group(); NV3.gArrows = [];
+  [1, -1].forEach(function (sg) { var m = new T.Mesh(geo, mat); m.position.z = sg * (p.T / 2 + 0.8); if (vert) m.rotation.z = Math.PI / 2; m.renderOrder = 10;
+    m.userData = { grain: true, part: obj.userData.part, key: key }; m.updateMatrix(); g.add(m); NV3.gArrows.push(m); NV3.pick.unshift(m); });
+  return g;
+}
+function nv3GrainAt(e) {   // is the pointer on the grain arrow? (then the card stays open)
+  if (!NV3.gArrows || !NV3.gArrows.length || !NV3.R || e.target !== NV3.R.domElement) return false;
+  var cv = NV3.R.domElement, rc = cv.getBoundingClientRect(), T = NV3.T;
+  NV3.ray.setFromCamera(new T.Vector2((e.clientX - rc.left) / rc.width * 2 - 1, -((e.clientY - rc.top) / rc.height * 2 - 1)), NV3.cam);
+  var hit = NV3.ray.intersectObjects(NV3.pick, false)[0]; return !!(hit && hit.object.userData.grain);
 }
 /* the part whose card is open is marked in the model: a blue outline and a light tint, seen through everything else */
 function nv3Mark(obj) {
   var T = NV3.T; if (!T) return;
   if (NV3.mark) { if (NV3.mark.parent) NV3.mark.parent.remove(NV3.mark); NV3.mark.traverse(function (o) { if (o.geometry && o.userData.own) o.geometry.dispose(); }); NV3.mark = null; }
   NV3.markKey = null; NV3.markPart = null;
+  if (NV3.gArrows) { NV3.pick = (NV3.pick || []).filter(function (o) { return NV3.gArrows.indexOf(o) < 0; }); NV3.gArrows = null; }
   if (!obj || !obj.geometry) return;
   var g = new T.Group(), eg = new T.EdgesGeometry(obj.geometry, 25);
   var ln = new T.LineSegments(eg, new T.LineBasicMaterial({ color: 0x1c4fd8, depthTest: false, transparent: true })); ln.renderOrder = 9; ln.userData.own = true; g.add(ln);
   var ln2 = new T.LineSegments(eg, new T.LineBasicMaterial({ color: 0x1c4fd8, depthTest: false, transparent: true, opacity: 0.55 })); ln2.scale.setScalar(1.004); ln2.renderOrder = 9; g.add(ln2);   // a second pass, a hair larger: a bolder line
   var fill = new T.Mesh(obj.geometry, new T.MeshBasicMaterial({ color: 0x1c4fd8, transparent: true, opacity: 0.16, depthTest: false })); fill.renderOrder = 8; g.add(fill);
+  var ga = !NV3.edges && !NV3.joints && obj.userData.key ? nv3Grain(obj) : null; if (ga) g.add(ga);
   obj.add(g); NV3.mark = g; NV3.markKey = obj.userData.key || null; NV3.markPart = obj.userData.part || null;
 }
 function nv3Remark() {   // the model was rebuilt while the card is open: mark the same part again

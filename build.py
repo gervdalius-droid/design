@@ -175,6 +175,19 @@ PATCHES = [
     # ---- admin prices: a TANDEMBOX drawer's base / back are parts now (above) — no second, estimated box on top
     ('app', "if (E.R.runner[f.hw] && (E.R.runner[f.hw].ball || E.R.runner[f.hw].under || (E.R.runner[f.hw].merivo && f.mv))) return;",
             "if (f.tb || (E.R.runner[f.hw] && (E.R.runner[f.hw].ball || E.R.runner[f.hw].under || (E.R.runner[f.hw].merivo && f.mv)))) return;"),
+    # ---- grain direction per part (c.grain[key] = 'W': the grain runs along the part's width). The part keeps its frame
+    #      (long side along X, as the machine needs it); the label's arrow turns (report.js grainVert), NOTES says so and the
+    #      Nesting app turns the rectangle for a grain board; the builder's own board estimate turns it too.
+    ('engine', "      applyEbEdit(p, ov, eCarc, eFac);\n    });",
+               "      applyEbEdit(p, ov, eCarc, eFac);\n    });\n    var grn = c.grain || {}; out.forEach(function (p) { if (grn[p.key] === 'W') p.grainVert = true; else delete p.grainVert; });"),
+    ('export', "      parts.push({ name:p.name, short:p.short, cab:c.nr, role:p.role, mat:p.mat || '', L:p.L, W:p.W, T:p.T, qty:1,",
+               "      parts.push({ name:p.name, short:p.short, cab:c.nr, role:p.role, mat:p.mat || '', L:p.L, W:p.W, T:p.T, qty:1, grainVert:!!p.grainVert,"),
+    ('export', "               ebFac:p.ebFac ? { F:p.ebFac.eb1, B:p.ebFac.eb2, L:p.ebFac.eb3, R:p.ebFac.eb4 } : null };",
+               "               ebFac:p.ebFac ? { F:p.ebFac.eb1, B:p.ebFac.eb2, L:p.ebFac.eb3, R:p.ebFac.eb4 } : null, grainVert:!!p.grainVert };"),
+    ('report', "    if (mt > 0 && Math.abs(mt - p.T) > 0.3) { p.flag = true; nFlag++; p.note = 'PATIKRINTI: MEDZIAGA ' + p.mat + ' (' + numText(mt) + ' mm) NEATITINKA STORIO ' + numText(p.T) + ' mm'; }",
+               "    if (mt > 0 && Math.abs(mt - p.T) > 0.3) { p.flag = true; nFlag++; p.note = 'PATIKRINTI: MEDZIAGA ' + p.mat + ' (' + numText(mt) + ' mm) NEATITINKA STORIO ' + numText(p.T) + ' mm'; }\n    if (p.grainVert) p.note = (p.note ? p.note + '; ' : '') + 'TEKSTURA SKERSAI (ISILGAI W)';"),
+    ('app', "    if (grain) { w = p.L; h = p.W; }",
+            "    if (grain) { w = p.grainVert ? p.W : p.L; h = p.grainVert ? p.L : p.W; }"),
     # ---- routing drawn by hand (Detalių operacijos)
     # (1) a closed outline (cut out, cut round, a pocket's rings) was routed without its last side: the path stopped at
     #     the last corner and lifted, so a rectangle got three sides of four. The loop is closed here.
