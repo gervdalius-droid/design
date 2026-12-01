@@ -188,6 +188,33 @@ PATCHES = [
                "    if (mt > 0 && Math.abs(mt - p.T) > 0.3) { p.flag = true; nFlag++; p.note = 'PATIKRINTI: MEDZIAGA ' + p.mat + ' (' + numText(mt) + ' mm) NEATITINKA STORIO ' + numText(p.T) + ' mm'; }\n    if (p.grainVert) p.note = (p.note ? p.note + '; ' : '') + 'TEKSTURA SKERSAI (ISILGAI W)';"),
     ('app', "    if (grain) { w = p.L; h = p.W; }",
             "    if (grain) { w = p.grainVert ? p.W : p.L; h = p.grainVert ? p.L : p.W; }"),
+    # ---- 2OP / face-B programs: the panel is turned over END FOR END (step2xxl 2.15, XXL Fix): the front (edgebanded) edge stays at
+    #      the machine base, the left and right ends swap, X is mirrored (was: over the long edge, Y mirrored).
+    ('engine', "  var mach = function (h, up) { return { x:h.x, y:(up === 'A') ? h.y : DY - h.y }; };   // all holes are given as seen from face A; B up mirrors Y",
+               "  var mach = function (h, up) { return { x:(up === 'A') ? h.x : DX - h.x, y:h.y }; };   // all holes are given as seen from face A; B up: the panel is turned over END FOR END (step2xxl 2.15) — the front (edgebanded) edge stays at the base, X is mirrored"),
+    ('engine', "      var yUp = function (y) { return (up === 'A') ? y : DY - y; };\n      if (e.edge === 'x0') { F = 3; Xp = DZ/2; Yp = yUp(e.pos); sx = e.depth; }\n      else if (e.edge === 'x1') { F = 2; Xp = DZ/2; Yp = yUp(e.pos); sx = DX - e.depth; }\n      else { F = ((e.edge === 'y0') === (up === 'A')) ? 4 : 5; Xp = e.pos; Yp = DZ/2; sx = e.pos; }",
+               "      var lft = (e.edge === 'x0') === (up === 'A');   // turned end for end (B up) the ends swap: x0 goes to the right\n      if (e.edge === 'x0' || e.edge === 'x1') { F = lft ? 3 : 2; Xp = DZ/2; Yp = e.pos; sx = lft ? e.depth : DX - e.depth; }\n      else { F = e.edge === 'y0' ? 4 : 5; Xp = up === 'A' ? e.pos : DX - e.pos; Yp = DZ/2; sx = Xp; }   // the long edges keep their sides"),
+    ('engine', "      var front = (e.edge === 'y0') === (up1 === 'A');",
+               "      var front = e.edge === 'y0', x1op = up1 === 'A' ? e.pos : DX - e.pos;   // end for end keeps the front edge at Y=0"),
+    ('engine', "      out.push({ F:front ? 3 : 2, X:DZ/2, Y:DX - e.pos, Z:-Math.min(e.depth, R.post.edgeMaxZ), D:e.d, N:'P', sx:front ? e.depth : DY - e.depth });",
+               "      out.push({ F:front ? 3 : 2, X:DZ/2, Y:DX - x1op, Z:-Math.min(e.depth, R.post.edgeMaxZ), D:e.d, N:'P', sx:front ? e.depth : DY - e.depth });"),
+    ('engine', "  var routes = function (up) {   // grooves on the face that is up, in this program's coordinates (B up: Y mirrored)\n    return GR.filter(function (g) { return g.face === up; }).map(function (g) {\n      var y0 = up === 'A' ? g.y0 : DY - g.y1, y1 = up === 'A' ? g.y1 : DY - g.y0, dep = Math.min(g.depth, DZ - R.rout.skin);\n      return groovePath({ x0:g.x0, x1:g.x1, y0:y0, y1:y1 }, DX, DY, dep, g.name || 'GROOVE');",
+               "  var routes = function (up) {   // grooves on the face that is up, in this program's coordinates (B up: turned end for end, X mirrored)\n    return GR.filter(function (g) { return g.face === up; }).map(function (g) {\n      var x0 = up === 'A' ? g.x0 : DX - g.x1, x1 = up === 'A' ? g.x1 : DX - g.x0, dep = Math.min(g.depth, DZ - R.rout.skin);\n      return groovePath({ x0:x0, x1:x1, y0:g.y0, y1:g.y1 }, DX, DY, dep, g.name || 'GROOVE');"),
+    ('engine', "      var P = g.pts.map(function (q) { return [q[0], up === 'A' ? q[1] : DY - q[1]]; }); if (up === 'B') P.reverse();",
+               "      var P = g.pts.map(function (q) { return [up === 'A' ? q[0] : DX - q[0], q[1]]; }); if (up === 'B') P.reverse();"),
+    ('engine', "' -- THIS PROGRAM DRILLS THE OTHER FACE: panel turned over about X (long edge stays, Y mirrored)'",
+               "' -- THIS PROGRAM DRILLS THE OTHER FACE: panel turned over end for end (front edge stays at the base, left and right ends swap, X mirrored)'"),
+    ('engine', "    if (kind === 'flip' && op === 2) L.push('; 2OP: panel turned over about the X axis after 1OP (long edge stays in place, Y is mirrored)');",
+               "    if (kind === 'flip' && op === 2) L.push('; 2OP: panel turned over end for end after 1OP (front edge stays at the base, left and right ends swap, X is mirrored)');"),
+    ('app', "  var my = function (y) { return up === 'A' ? y : W - y; };",
+            "  var my = function (y) { return y; }, mx = function (x) { return up === 'A' ? x : L - x; };   // face B up: turned end for end (step2xxl 2.15) — the front stays at the bottom, the ends swap"),
+    ('app', '\'<div class="ebgrid">\' + b(up === \'B\' ? \'y0\' : \'y1\', \'top\', p.L) + b(\'x0\', \'left\', p.W) + \'<span class="ebpart" style="height:\' + ph + \'px"></span>\' + b(\'x1\', \'right\', p.W) + b(up === \'B\' ? \'y1\' : \'y0\', \'bot\', p.L) + \'</div></div>\';',
+            '\'<div class="ebgrid">\' + b(\'y1\', \'top\', p.L) + b(up === \'B\' ? \'x1\' : \'x0\', \'left\', p.W) + \'<span class="ebpart" style="height:\' + ph + \'px"></span>\' + b(up === \'B\' ? \'x0\' : \'x1\', \'right\', p.W) + b(\'y0\', \'bot\', p.L) + \'</div></div>\';'),
+    ('app', "  var X = function (x) { return pad + x * k; }, Y = function (y) { return pad + (W - y) * k; };\n  var my = function (y) { return y; }, mx = function (x) { return up === 'A' ? x : L - x; };",
+            "  var my = function (y) { return y; }, mx = function (x) { return up === 'A' ? x : L - x; };\n  var X = function (x) { return pad + mx(x) * k; }, Y = function (y) { return pad + (W - y) * k; };"),
+    ('app', "X(g.x0).toFixed(1) + '\" y=\"' + Y(Math.max(ya, yb))", "Math.min(X(g.x0), X(g.x1)).toFixed(1) + '\" y=\"' + Y(Math.max(ya, yb))"),
+    ('app', "    if (e.edge === 'x0') { x1 = X(0); x2 = X(0) + dpx; y1 = y2 = Y(my(e.pos)); }\n    else if (e.edge === 'x1') { x1 = X(L); x2 = X(L) - dpx; y1 = y2 = Y(my(e.pos)); }",
+            "    var inw = X(L) > X(0) ? 1 : -1;   // inwards from the x0 end (B up: x0 is on the right)\n    if (e.edge === 'x0') { x1 = X(0); x2 = X(0) + inw * dpx; y1 = y2 = Y(my(e.pos)); }\n    else if (e.edge === 'x1') { x1 = X(L); x2 = X(L) - inw * dpx; y1 = y2 = Y(my(e.pos)); }"),
     # ---- routing drawn by hand (Detalių operacijos)
     # (1) a closed outline (cut out, cut round, a pocket's rings) was routed without its last side: the path stopped at
     #     the last corner and lifted, so a rectangle got three sides of four. The loop is closed here.

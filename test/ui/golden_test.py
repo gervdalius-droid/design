@@ -7,7 +7,7 @@ identical, text for text.
 
     python3 test/ui/golden_test.py [new-page-path]       (default: index.html; needs nothing running)
 """
-import http.server, json, os, re, sys, threading, hashlib
+import os, http.server, json, os, re, sys, threading, hashlib
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 from cdp import Chrome
@@ -95,6 +95,18 @@ def main():
         same = a[key] == n[key]; bad2 += not same
         if not same: print('shipped   %s DIFFERENT from the live app' % key)
     d2 = [x for x in sorted(set(fa) | set(fn)) if fa.get(x) != fn.get(x)]
+    # 3. programs drilled on face B: the panel is turned over END FOR END now (step2xxl 2.15) — the live app turned it over the long
+    #    edge. A face-B program must be the live one turned: every top-face bore (F=1) at X → DX − X, Y → DY − Y of the live one;
+    #    a face-A 2OP (after a face-B 1OP) keeps its bores, only its comment says the new turn.
+    def turned_ok(old, new):
+        if 'turned over end for end' not in new: return False
+        hd = re.search(r'DX=([\d.]+) DY=([\d.]+)', new); DX, DY = float(hd.group(1)), float(hd.group(2))
+        bo = lambda t: sorted((round(float(m[0]), 2), round(float(m[1]), 2), m[2], m[3]) for m in re.findall(r'XBO X=([-\d.]+) Y=([-\d.]+) Z=([-\d.]+) D=([\d.]+) N="\w" F=1 ', t))
+        flip = sorted((round(DX - x, 2), round(DY - y, 2), z, d) for x, y, z, d in bo(new))
+        return flip == bo(old) or bo(new) == bo(old)   # face A up (the 1OP was on face B): only the comment changes
+    turned = [x for x in d2 if fa.get(x) and fn.get(x) and turned_ok(fa[x], fn[x])]
+    if turned: print('shipped   %d face-B programs turned end for end (step2xxl 2.15) — top-face bores checked: the live ones turned' % len(turned))
+    d2 = [x for x in d2 if x not in turned]
     odd = [x for x in d2 if not any(k in x.upper() for k in ('KAIRE', 'DESINE', 'PERTV'))]
     print('shipped   %d programs differ from the live app, all on sides / partitions: %s' % (len(d2), 'yes' if d2 and not odd else 'NO — ' + ', '.join((odd or ['none differ'])[:8])))
     for e in errs: print('  ' + e[:300])
