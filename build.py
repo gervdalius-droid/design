@@ -28,7 +28,7 @@ R = os.path.dirname(os.path.abspath(__file__))
 rd = lambda p: open(os.path.join(R, p), encoding='utf-8').read()
 
 LIB = ['engine', 'export', 'zip', 'sketch', 'look', 'realistic', 'front', 'photos', 'art', 'fittings',
-       'assembly', 'iso', 'room', 'drawings', 'report_tpl', 'report']
+       'assembly', 'iso', 'room', 'drawings', 'partdrw', 'report_tpl', 'report']
 BOOT = "document.documentElement.lang = S.lang;\nrender();"
 
 # Fixes to the live modules, applied at build time (src/lib stays the untouched live code). Each must match exactly once —
@@ -215,6 +215,17 @@ PATCHES = [
     ('app', "X(g.x0).toFixed(1) + '\" y=\"' + Y(Math.max(ya, yb))", "Math.min(X(g.x0), X(g.x1)).toFixed(1) + '\" y=\"' + Y(Math.max(ya, yb))"),
     ('app', "    if (e.edge === 'x0') { x1 = X(0); x2 = X(0) + dpx; y1 = y2 = Y(my(e.pos)); }\n    else if (e.edge === 'x1') { x1 = X(L); x2 = X(L) - dpx; y1 = y2 = Y(my(e.pos)); }",
             "    var inw = X(L) > X(0) ? 1 : -1;   // inwards from the x0 end (B up: x0 is on the right)\n    if (e.edge === 'x0') { x1 = X(0); x2 = X(0) + inw * dpx; y1 = y2 = Y(my(e.pos)); }\n    else if (e.edge === 'x1') { x1 = X(L); x2 = X(L) - inw * dpx; y1 = y2 = Y(my(e.pos)); }"),
+    # ---- part drawings (src/lib/partdrw.js): after a cabinet's sheets, one sheet per machined part of its parts list
+    ('drawings', "    if (!plan.hw) list.push({ id:'c' + i + 'b', cab:i, cont:true, title:L.cab + ' ' + nm2 + ' — ' + L.cont, make:function (m) { return sheetCabList(c, inf.r, i + 1, m, plan.restRows, plan.restFrom, false); } });\n  });",
+                 "    if (!plan.hw) list.push({ id:'c' + i + 'b', cab:i, cont:true, title:L.cab + ' ' + nm2 + ' — ' + L.cont, make:function (m) { return sheetCabList(c, inf.r, i + 1, m, plan.restRows, plan.restFrom, false); } });\n    if (root.DBPartDrw && opts.parts !== false) { try { root.DBPartDrw.add(kit(), list, c, inf.r, i, nm2); } catch (e) { if (root.console) console.error('part drawings', e); } }\n  });"),
+    ('drawings', "    return { id:sh.id, cab:sh.cab, cont:!!sh.cont, title:sh.title, svg:svg, error:sh.error }; });",
+                 "    return { id:sh.id, cab:sh.cab, cont:!!sh.cont, part:!!sh.part, names:sh.names, title:sh.title, svg:svg, error:sh.error }; });"),
+    ('drawings', "var api = { iconSvg:iconSvg,",
+                 "function wrapTxt(s, w, size) { var out = [], cur = ''; String(s || '').split(/\\s+/).forEach(function (wd) { var t2 = cur ? cur + ' ' + wd : wd; if (tw(t2, size) > w && cur) { out.push(cur); cur = wd; } else cur = t2; }); if (cur) out.push(cur); return out; }\nfunction kit() { return { L:L, lang:curLang, f2:f2, txt:txt, line:line, rect:rect, dim:dim, tw:tw, sheetOpen:sheetOpen, titleBlock:titleBlock, viewTitle:viewTitle, table:table, LETTER:LETTER, clip:clip, cabLists:cabLists, groupName:groupName, arrowA:arrow, wrap:wrapTxt }; }\nvar api = { kit:kit, iconSvg:iconSvg,"),
+    ('app', "kiekvienai spintelei — vaizdai su matmenimis ir surinkimo schema su detalių ir furnitūros sąrašu.',",
+            "kiekvienai spintelei — vaizdai su matmenimis ir surinkimo schema su detalių ir furnitūros sąrašu, po jos — kiekvienos apdirbamos detalės brėžinys: skylės, kraštų gręžimai, frezavimai ir visi matmenys nuo CNC nulio.',"),
+    ('app', "and for every cabinet its dimensioned views and an assembly diagram with the parts and hardware lists.',",
+            "and for every cabinet its dimensioned views and an assembly diagram with the parts and hardware lists, then a drawing of every machined part: holes, edge bores, routing and every dimension from the CNC zero.',"),
     # ---- routing drawn by hand (Detalių operacijos)
     # (1) a closed outline (cut out, cut round, a pocket's rings) was routed without its last side: the path stopped at
     #     the last corner and lifted, so a rectangle got three sides of four. The loop is closed here.

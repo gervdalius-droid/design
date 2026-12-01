@@ -73,7 +73,7 @@ NVA.mxxlzip = function () {   // only the CNC programs, every .XXL in one ZIP (i
    assembly station opens the sheet of the cabinet whose part was scanned. */
 function nvmDrwHandoff(pj) {
   var list = []; try { list = DR ? drwSheets('all', 'A3') : []; } catch (e) { if (window.console) console.warn('drawings for ShopFlow', e); list = []; }
-  return list.filter(function (x) { return x && x.svg && !x.error; }).map(function (x) {
+  return list.filter(function (x) { return x && x.svg && !x.error && !x.part; }).map(function (x) {   // the part drawings stay in the builder's PDF
     var c = x.cab != null ? S.proj.cabinets[x.cab] : null;
     return { id: x.id, cab: x.cab == null ? null : x.cab, cont: !!x.cont, title: x.title, name: c ? (c.name || '') : '',
       parts: x.cab == null ? [] : pj.parts.filter(function (p) { return p.cab === x.cab + 1; }).map(function (p) { return p.name; }), svg: x.svg };
