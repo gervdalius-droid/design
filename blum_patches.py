@@ -141,4 +141,61 @@ PATCHES = [
                "          var xc = hl ? cupE : dw - cupE, dir = hl ? 1 : -1;\n"
                "          pd.note += '; Blum ' + hA.code + ' (' + hA.name + ', užlaida ' + num(Math.round(faD * 10) / 10) + '), TB ' + num(hA.tb) + ', plokštelė ' + hA.md + ' mm ' + hA.plate;\n"
                "          if (!hA.ok) warnOnce(lbl + ': užlaida ' + num(faD) + ' mm netinka Blum ' + hA.code + ' lankstui (TB 3–7) — patikrinkite');"),
+
+    # ---- AVENTOS lift systems on a doors section (hinge field): HK top, HL top, HF top (Blum configurator, docs/BLUM_RULES.md).
+    #      No hinge cups; the lift mechanism's screw marks on the sides (referenced to the top panel's underside) and the
+    #      front fixing brackets' marks on the front (referenced to the front's top edge + its overlay over the top);
+    #      mechanism chosen by Blum's power factor LF = KH × front weight (incl. 2 handles)
+    ('engine', 'var DOOR_HW   = ["BLUM LANKSTAI", "BLUM TIP-ON", "KT. LANKSTAI", "BE FURNITŪROS"];',
+               'var DOOR_HW   = ["BLUM LANKSTAI", "BLUM TIP-ON", "BLUM AVENTOS HK top", "BLUM AVENTOS HL top", "BLUM AVENTOS HF top", "KT. LANKSTAI", "BE FURNITŪROS"];\n'
+               "/* AVENTOS (Blum configurator, Dec 2026): side marks below the top panel's underside (rows: [down, [from the front edge …]]),\n"
+               "   front bracket marks: first `ff` below the cabinet top's underside (= ff + front overlay over the top from the front's top\n"
+               "   edge), then every 32 mm `fn` times, `fx` + side overlay in from each side edge; LF ranges → part numbers */\n"
+               "var LIFT = {\n"
+               "  'BLUM AVENTOS HK top': { kh:[205, 600], side:[[36, [37, 69, 133, 165]]], ff:62, fn:4, fx:12.5, n:2,\n"
+               "    lf:[[420, 1610, '22K2300'], [930, 2800, '22K2500'], [1730, 5200, '22K2700'], [3200, 9000, '22K2900']], extra:['AVENTOS HK top dangteliai 22K8001 K+D', 'AVENTOS fasado laikiklis EXPANDO 20S42E1 ×2'] },\n"
+               "  'BLUM AVENTOS HL top': { kh:[300, 580], side:[[37.5, [91.5, 102.5]], [100.5, [215.5, 226.5]]], ff:203, fn:4, fx:12.5, n:1, check:true, byKH:[[390, 580, '22L2500']],\n"
+               "    lf:null, extra:['AVENTOS HL top svertas 22L3800 (SA 390–540)', 'AVENTOS HF/HS/HL top dangteliai 22.8000', 'AVENTOS fasado laikiklis EXPANDO 20S42E1 ×2', 'AVENTOS HL top stabilizatorius 22Q1076U (pjaunamas KB)'] },\n"
+               "  'BLUM AVENTOS HF top': { kh:[480, 1200], side:null, n:2, nodrill:true,\n"
+               "    lf:[[2700, 13500, '22F2500'], [10000, 19300, '22F2800']], extra:['AVENTOS HF top svertai ir dangteliai (pagal KH)', 'CLIP top 120° vidurinis lankstas 70T5590BTL / 72T5590BTL'] } };\n"
+               "function liftOf(s) { return s && LIFT[s.hinge] ? s.hinge : ''; }\n"
+               "/* the lift set for a front w × h (mm) on a cabinet of height KH, front thickness fT: Blum's LF, the mechanism, the hardware lines */\n"
+               "function liftPick(type, KH, w, h, fT, warnOnce, lbl) {\n"
+               "  var L = LIFT[type], FG = Math.round((w * h / 1e6 * (fT / 1000) * 700 + 0.4) * 10) / 10, LF = Math.round(KH * FG), hw = [], code = '';\n"
+               "  if (KH < L.kh[0] || KH > L.kh[1]) warnOnce(lbl + ': ' + type.replace('BLUM ', '') + ' tinka spintelės aukščiui ' + L.kh[0] + '–' + L.kh[1] + ' mm, yra ' + num(KH));\n"
+               "  if (L.lf) { var m = L.lf.filter(function (q) { return LF >= q[0] && LF <= q[1]; }); code = m.length ? m[0][2] : '';\n"
+               "    if (!code) warnOnce(lbl + ': ' + type.replace('BLUM ', '') + ' — galios koeficientas LF ' + LF + ' (KH ' + num(KH) + ' × ' + FG + ' kg) už Blum ribų — tikslinkite'); }\n"
+               "  if (L.byKH) { var mk = L.byKH.filter(function (q) { return KH >= q[0] && KH <= q[1]; }); code = mk.length ? mk[0][2] : ''; if (!code) warnOnce(lbl + ': ' + type.replace('BLUM ', '') + ' mechanizmas šiam aukščiui (' + num(KH) + ') — tikslinkite Blum konfigūratoriuje'); }\n"
+               "  hw.push({ item:type.replace('BLUM ', 'BLUM ') + (code ? ' ' + code : '') + ' (LF ' + LF + ', fasadas ~' + FG + ' kg)', qty:L.n === 2 ? 1 : 1, unit:'kompl.' });\n"
+               "  L.extra.forEach(function (x) { hw.push({ item:'BLUM ' + x, qty:1, unit:'kompl.' }); });\n"
+               "  return { LF:LF, FG:FG, code:code, hw:hw };\n"
+               "}"),
+    ('engine', "        var cargoHw = cargoOf(s), cargo = !!cargoHw, hingedSec = !fridge && !cargo && s.hinge !== 'BE FURNITŪROS';",
+               "        var cargoHw = cargoOf(s), cargo = !!cargoHw, liftT = !fridge && !cargo && s.kind === 'doors' ? liftOf(s) : '', hingedSec = !fridge && !cargo && !liftT && s.hinge !== 'BE FURNITŪROS';"),
+    ('engine', "          doors.push({ w:dw, h:dh, x:dx, z:dz, sec:si, hingeLeft:cargo ? undefined : hl, hinged:hingedSec && fits, ys:ys, col:col, fridge:fridge, cargo:cargo });",
+               "          doors.push({ w:dw, h:dh, x:dx, z:dz, sec:si, hingeLeft:cargo || liftT ? undefined : hl, hinged:hingedSec && fits, ys:ys, col:col, fridge:fridge, cargo:cargo, lift:liftT });\n"
+               "          if (liftT) { var lp = liftPick(liftT, H, dw, dh, fT, warnOnce, lbl(si)); lp.hw.forEach(function (q) { hw.push(q); }); doors[doors.length - 1].liftInfo = lp; }"),
+    # side marks for the lift mechanisms (side x = cabinet z − t; reference: the top panel's underside H − t)
+    ('engine', "      if (nPl) p.warnings.push('lankstų plokštelių skylės pagal Blum katalogą — NEPATIKRINTA su SWOOD modeliu');",
+               "      if (nPl) p.warnings.push('lankstų plokštelių skylės pagal Blum katalogą — NEPATIKRINTA su SWOOD modeliu');\n"
+               "      doors.forEach(function (d) { var L = LIFT[d.lift]; if (!L || !L.side || d.col !== myCol) return;\n"
+               "        var atSide = right ? Math.abs(d.x + d.w - fx1(myCol)) < 40 : Math.abs(d.x - fx0(myCol)) < 40; if (!atSide) return;\n"
+               "        L.side.forEach(function (row) { var x = (H - t) - row[0] - t; row[1].forEach(function (yy) { if (x > 5 && x < Lside - 5) hole(p, 'A', x, Yf(yy), R.post.markD, R.post.markDepth, { op:'lift', mark:true }); }); });\n"
+               "        p.warnings.push(d.lift.replace('BLUM ', '') + ' mechanizmo žymės pagal Blum konfigūratorių' + (L.check ? ' — patikrinkite su šablonu' : '')); });"),
+    # the front fixing brackets' marks on a lift front
+    ('engine', "    var drill = o.hinges && d.hinged;",
+               "    var drill = o.hinges && d.hinged, LFT = LIFT[d.lift];\n"
+               "    var liftFront = function (p) { if (!LFT || LFT.nodrill || !o.hinges) return; var k = d.col || 0, faT = d.z + d.h - (H - t), faL = ix0(k) - d.x, faR = d.x + d.w - ix1(k);\n"
+               "      for (var q = 0; q < LFT.fn; q++) { var y = d.h - (LFT.ff + faT + 32 * q); if (y < 10) continue; [faL + LFT.fx, d.w - faR - LFT.fx].forEach(function (x) { hole(p, 'A', x, y, R.post.markD, R.post.markDepth, { op:'lift', mark:true }); }); }\n"
+               "      p.note += '; ' + d.lift.replace('BLUM ', '') + ' ' + (d.liftInfo && d.liftInfo.code || '') + ' (LF ' + (d.liftInfo ? d.liftInfo.LF : '?') + '), laikiklių žymės ' + num(LFT.ff + faT) + ' mm nuo viršaus' + (LFT.check ? ' — PATIKRINTI' : ''); };"),
+    ('engine', "    place(p, [d.x, 0, d.z], X, Z, Y); p.mat = mFac; p.eb = { y0:eFac, y1:eFac, x0:eFac, x1:eFac };\n    p.hingeLeft = d.cargo ? undefined : d.hingeLeft;",
+               "    liftFront(p);\n    place(p, [d.x, 0, d.z], X, Z, Y); p.mat = mFac; p.eb = { y0:eFac, y1:eFac, x0:eFac, x1:eFac };\n    p.hingeLeft = d.cargo ? undefined : d.hingeLeft; if (d.lift) p.lift = d.lift;"),
+
+    # ---- TANDEM 560H (catalogue "Attachment of runners", 30 kg) and MOVENTO 760H (40 kg): screw rows per nominal length
+    ('engine', '"BLUM TANDEM":    { marks:[37,165,229],          up:37, facade:null },',
+               '"BLUM TANDEM":    { marks:[37,165,229],          up:37, facade:null, perLen:\'250: 19,37,69,133; 260: 19,37,69,133; 270: 19,37,69,133; 285: 19,37,69,165,261; 300: 19,37,69,165,261; 310: 19,37,69,165,261; 320: 19,37,69,165,261; 335: 19,37,69,165,261; 350: 19,37,69,165,261; 360: 19,37,69,165,261; 380: 19,37,69,165,261; 400: 19,37,69,165,229; 410: 19,37,69,165,229; 420: 19,37,69,165,229; 435: 19,37,69,165,261; 450: 19,37,69,165,261; 460: 19,37,69,165,261; 480: 19,37,69,165,261; 500: 19,37,69,243,261,284; 510: 19,37,69,243,261,284; 520: 19,37,69,243,261,284; 535: 19,37,69,243,261,284; 550: 19,37,69,243,261,284; 560: 19,37,69,243,261,284; 600: 19,37,69,243,261,325\' },\n'
+               '    /* Blum MOVENTO 760H (40 kg): screw positions per NL (catalogue); drawer as TANDEM: LW − 42 (16 mm sides), NL − 10 */\n'
+               '    "BLUM MOVENTO":   { marks:[19,37,69,243,261,293], up:37, facade:null, perLen:\'250: 19,37,69,197; 270: 19,37,69,197; 300: 19,37,69,261; 320: 19,37,69,261; 350: 19,37,69,261; 380: 19,37,69,243,261,293; 400: 19,37,69,243,261,293; 420: 19,37,69,243,261,293; 450: 19,37,69,243,261,293; 480: 19,37,69,243,261,293; 500: 19,37,69,243,261,293; 520: 19,37,69,243,261,293; 550: 19,37,69,243,261,293; 600: 19,37,69,243,261,293\' },'),
+    ('engine', 'var DRAWER_HW = ["BLUM TANDEM", "BLUM TANDEMBOX",',
+               'var DRAWER_HW = ["BLUM TANDEM", "BLUM MOVENTO", "BLUM TANDEMBOX",'),
 ]

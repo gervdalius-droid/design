@@ -38,3 +38,24 @@ Stacking (axis to axis): M 115.5, C 157, D 189; the top one needs 103.5 above it
 Boring distance TB (3 … 7) from the door's real overlay FA: full overlay 71B3550 FA = TB + 11 − MD; half overlay
 (on a partition) 71B3650 FA = TB + 1.5 − MD; inset 71B3750 FA = TB − 7. Cup Ø35 × 13 at TB + 17.5 from the door edge.
 Each door's note names the hinge, TB and plate. `R.hinge.autoTB = false` goes back to the fixed 22.5.
+
+## TANDEM / MOVENTO (wooden drawers — screw rows only; the box stays the shop's)
+
+* TANDEM 560H (30 kg): 250–270: 19, 37, 69, 133 · 285–380: 19, 37, 69, 165, 261 · 400–420: 19, 37, 69, 165, 229 ·
+  435–480: 19, 37, 69, 165, 261 · 500–560: 19, 37, 69, 243, 261, 284 · 600: 19, 37, 69, 243, 261, 325.
+  (The old single pattern 37 / 165 / 229 is Blum's only for NL 400–420.) Blum drawer: inside width LW − 42 (16 mm sides), NL − 10.
+* **MOVENTO** 760H (40 kg, new runner type): 250–270: 19, 37, 69, 197 · 300–350: 19, 37, 69, 261 · 380–600: 19, 37, 69, 243, 261, 293.
+  Screw row height: as TANDEM (37) — check on the first drawer.
+
+## AVENTOS lift systems (new door "hinge" choices: AVENTOS HK top / HL top / HF top)
+
+* **HK top** (KH 205–600): side marks 36 below the top panel's underside at 37, 69, 133, 165 from the front edge (4 × Ø4 × 35
+  screws); front bracket marks 62 below the top's underside (= 62 + SOB − top gap from the front's top), then +32 ×3, 12.5 + side
+  overlay in from each side edge. Mechanism by LF = KH × front weight (incl. 2 handles): 420–1610 22K2300, 930–2800 22K2500,
+  1730–5200 22K2700, 3200–9000 22K2900; caps 22K8001, EXPANDO bracket 20S42E1 ×2.
+* **HL top** (KH 300–580): side marks 37.5 below the top's underside at 91.5 / 102.5 and 100.5 below at 215.5 / 226.5; front
+  bracket marks 203 below the top's underside, +32 ×3 (configurator case KH 400 — check with the template). 22L2500 (SA 390–580),
+  lever arm 22L3800, caps 22.8000, 20S42E1 ×2, stabiliser 22Q1076U cut to width.
+* **HF top** (KH 480–1200): mechanism by LF (2700–13500 22F2500, 10000–19300 22F2800) and hardware only — the configurator
+  failed on HF, so no drilling yet.
+* The front weight is estimated (board 700 kg/m³ + 0.4 kg handles); the note on the front shows LF and the mechanism.

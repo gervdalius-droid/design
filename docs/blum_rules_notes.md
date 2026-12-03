@@ -47,3 +47,31 @@ Carcass in the shop: 18 mm. Blum drawer bases/backs: 16 mm chipboard (their cutt
 - Cut: base 489 x 476 (LW-75 x NL-24), back 477 x 84 (LW-87) — same as drawer
 - Space: screw axis 33 above zone bottom; inner M needs 103.5 above axis to a fixed panel (PIK)
 - Stacking (EBH-ISK construction heights, axis-to-axis): N 49.5, M 115.5, K 146, C(single gallery) 157, D 189 (+ tall variants 221/345)
+
+## TANDEM 560H (catalogue p.460, 30 kg) cabinet profile screws from the front edge (A = chipboard screw only)
+- 250–270: 19A, 37, 69, 133 | 300–380: 19A, 37, 69, 165A, 261 | 400–420: 19A, 37, 69, 165A, 229 | 450–480: 19A, 37, 69, 165A, 261
+- 500–550: 19A, 37, 69, 243A, 261, 284A | 600: 19A, 37, 69, 243A, 261, 325
+- drawer: SKW = LW − 42 (16 mm sides), SKL = NL − 10, recess 13 (configurator offers sides 11–19, recess 12–15)
+
+## MOVENTO 760H (40 kg, catalogue p.428)
+- 250–270: 19*, 37, 69, 197 | 300–350: 19*, 37, 69, 261 | 380–600: 19*, 37, 69, 243A, 261, 293
+- 766H (60/70 kg): columns 19*, 28, 37, 69, 243, 261, 293, 357, 453
+
+## AVENTOS HK top (configurator: cabinet 400 × 600, 18 mm boards, gaps 0 / 0 / 1.5 / 1.5, front 18 mm 6 kg)
+- Power factor LF = KH × FG (front weight incl. 2 handles): 420–1610 22K2300, 930–2800 22K2500, 1730–5200 22K2700, 3200–9000 22K2900
+  (…10 = pre-mounted system screws; …00 = chipboard screws with positioning); max 18 kg front for 2 mechanisms; KH 205–600
+- Result for LF 2400: 2 × 22K2701 (screw-on, JK 1730–5200), cover caps 22K8001 L/R, front fixing 20S42E1 EXPANDO x2
+- Side fixing: holes on a line 36 below the cabinet top, from the front edge 37, 69, 133, 165 (Ø5*), 4 × chipboard screws Ø4×35;
+  SERVO-DRIVE: Ø10 at 82 below top, 38.5 from front
+- Front fixing (top gap 0, top panel 18): 4 positions per side, 80, 112, 144, 176 from the front's top edge, 29 from the side edges
+- Space: min LH 173, depth min 261*, 187 / 30 / 1.5 / 3 (space drawing)
+
+## AVENTOS HF top: LF = KH × combined FG: 2700–13500 22F2500 (…10 system screws), 10000–19300 22F2800; KH 480–1200, LT min 264
+- HK top front holes vs top panel SOB and top gap: SOB 18 gap 0 → 80; SOB 18 gap 3 → 77; SOB 25 gap 3 → 84  ⇒ first hole = 62 + SOB − gap from the front's top edge (= 62 below the top panel's underside), then +32, +32, +32; x = 29 from the front's side edges with 1.5 side gap (= 12.5 + side overlay 16.5)
+- Side holes stay "36 / 37, 69, 133, 165" for any SOB → taken as 36 below the side's top edge (= the top panel's underside when the top sits on the sides)
+
+## AVENTOS HL top (configurator: KH 400, SOB 25, gap top 3, sides 18 / 1.5, front 397 × 597 × 18, 5 kg)
+- HW: 22L2500 lift mechanism set (SA 390–580, screw-on), 22L3800 lever arm set (SA 390–540), 22.8000 cover caps, 20S42E1 EXPANDO x2, 22Q1076U stabiliser rod (CW 1242 → cut to KB)
+- Side: two hole rows 62.5 and 125.5 below the cabinet top (SOB 25 → 37.5 / 100.5 below the top's underside), front edge distances 91.5, 102.5 (upper row) and 215.5, 226.5 (lower row, 91.5 + 124, + 11) — read from the drawing, CHECK
+- Front: 4 bracket holes at 225 (from the front's top), +32, +32, +32; x = 12.5 + side overlay (29 with 16.5)
+- configurator server errored on HF top — HF drilling not collected
