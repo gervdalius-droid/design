@@ -434,3 +434,7 @@
   .nv-app .prgrid{grid-template-columns:minmax(0,1fr)}
   .nv-app .typecfg{grid-template-columns:minmax(92px,1.1fr) repeat(3,minmax(70px,1fr));gap:6px}
 }
+/* Išdėstymas front view: a neighbouring wall's cabinet seen from the side in the corner */
+.rm-sv-body{fill:#fbfaf7;stroke:#59625d;stroke-width:.8}
+.rm-sv-front{fill:#c9d3cd;stroke:#59625d;stroke-width:.6}
+.rm-sidev .rm-top{stroke-width:.5}
