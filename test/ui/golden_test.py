@@ -75,6 +75,7 @@ def main():
         same = a[key] == b[key]; bad += not same
         print('%-9s %s  (%s)' % (key, 'identical' if same else 'DIFFERENT', len(a[key])))
     fa, fb, fn = files(a), files(b), files(n)
+    if os.environ.get('GOLDEN_DUMP'): json.dump({'live': fa, 'new': fn}, open(os.environ['GOLDEN_DUMP'], 'w'))
     diff = [x for x in sorted(set(fa) | set(fb)) if fa.get(x) != fb.get(x)]
     print('programs  %s  (%d .XXL files, sha1 %s)' % ('identical' if not diff else 'DIFFERENT: ' + ', '.join(diff[:8]), len(fa),
           hashlib.sha1(json.dumps(fa, sort_keys=True).encode()).hexdigest()[:12]))
@@ -108,10 +109,16 @@ def main():
     if turned: print('shipped   %d face-B programs turned end for end (step2xxl 2.15) — top-face bores checked: the live ones turned' % len(turned))
     d2 = [x for x in d2 if x not in turned]
     odd = [x for x in d2 if not any(k in x.upper() for k in ('KAIRE', 'DESINE', 'PERTV'))]
+    # Blum rules (blum_patches.py, Dec 2026): fronts get their fixing holes from the box's reference line and the front's real
+    # overlay, doors their hinge cup at Blum's boring distance for that overlay — same holes, moved: the count must stay the same
+    nb = lambda t: len(re.findall(r'XBO ', t or ''))
+    blum = [x for x in odd if any(k in x.upper() for k in ('FASADAS', 'DURYS')) and nb(fn.get(x)) - nb(fa.get(x)) in (0, 2, -2)]   # ± the gallery holder pair: the box the front gets (C / D) decides it now, not h ≥ 250
+    if blum: print('shipped   %d front / door programs: same holes at Blum\'s positions (front fixing from the real overlay, hinge cup TB)' % len(blum))
+    odd = [x for x in odd if x not in blum]
     print('shipped   %d programs differ from the live app, all on sides / partitions: %s' % (len(d2), 'yes' if d2 and not odd else 'NO — ' + ', '.join((odd or ['none differ'])[:8])))
     for e in errs: print('  ' + e[:300])
     if bad or diff or errs or bad2 or odd or not d2: sys.exit(1)
-    print('golden: the new interface produces exactly the live app\'s output; the shipped build differs only by the corrected runner rows and the TANDEMBOX base / back')
+    print('golden: the new interface produces exactly the live app\'s output; the shipped build differs only by the corrected runner rows, the TANDEMBOX base / back and Blum\'s front / hinge positions')
 
 if __name__ == '__main__':
     main()

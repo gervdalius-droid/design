@@ -9,6 +9,9 @@ applyRules = function () {
     if (m) {
       if (+m.up === 33 && +m.below === 24) { m.up = RULE_DEF.merivo.up; m.below = RULE_DEF.merivo.below; }
       if (!String(m.perLen || '').trim()) m.perLen = RULE_DEF.merivo.perLen;
+      /* Blum E-SERVICES (Dec 2026): the 40 kg profile also takes screws at 19 and 69 — moved over where never changed */
+      if (String(m.marks || '').replace(/\s/g, '') === '37,261,293') m.marks = RULE_DEF.merivo.marks;
+      if (String(m.perLen || '').replace(/\s/g, '') === '270:37,197,229;300:37,197,229;350:37,197,229') m.perLen = RULE_DEF.merivo.perLen;
     }
   } catch (e) { if (window.console) console.error(e); }
   return nvuApply.apply(this, arguments);
@@ -38,6 +41,11 @@ function mvFields(b, s) {
       ['M', 'M · ' + L('plieninis galas', 'steel back')],
       ['C', 'C · ' + L('galas ', 'back ') + T.backH.C + ' mm + ' + g('C')],
       ['D', 'D · ' + L('galas ', 'back ') + T.backH.D + ' mm + ' + g('D')]]);
+  }
+  if (rt.lgx && E.R.lgx) {
+    var G = E.R.lgx, h = s.lgxH && G.space[s.lgxH] ? s.lgxH : 'auto';
+    return fS(L('LEGRABOX aukštis', 'LEGRABOX height'), b + 'lgxH', h, [['auto', L('Pagal fasado aukštį', 'By the front\'s height')]].concat(['N', 'M', 'K', 'C', 'F'].map(function (k) {
+      return [k, k + ' · ' + L('šonas ', 'side ') + String(G.sideH[k]).replace('.', ',') + ' mm · ' + L('galas ', 'back ') + G.backH[k] + ' mm']; })));
   }
   return '';
 }
