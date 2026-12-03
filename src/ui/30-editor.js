@@ -480,6 +480,7 @@ function nveSecEditor(c, s, i, z, zoneHtml0) {
       (nd >= 2 && !stack ? '' : segF(t('hside'), b + 'hingeSide', s.hingeSide || 'auto', [['auto', t('hsAuto')], ['left', t('hsL')], ['right', t('hsR')]])) +   // a pair side by side opens from the outer sides
       (s.hinge === 'BE FURNITŪROS' ? '' : segF(t('hingeN'), b + 'hingeN', +s.hingeN >= 2 ? String(Math.round(+s.hingeN)) : 'auto', [['auto', t('hsAuto') + ' (' + E.hingesPerDoor(stack ? secH / Math.max(1, nd || 1) - g : secH - g) + ')'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']], true)) +
       nveStep(t('shelves'), b + 'shelves', s.shelves) + (num(s.shelves) > 0 ? segF(L('Lentynos', 'Shelves are'), b + 'shelfAdj', s.shelfAdj !== false, [['true', t('adj')], ['false', t('fixed')]]) : '') +
+      nveInner(b, s, secH) +
       (under && under.kind === 'open' ? fN(L('Durys žemiau, ant nišos, mm', 'Doors lower, over the niche, mm'), b + 'frontDrop', s.frontDrop || 0) : '') +
       (c.type === 'ŪKINĖ' || c.robe || num(s.hang) > 0 ? nveStep(L('Pakabos vamzdžių', 'Hanging rails'), b + 'hang', s.hang || 0, L('po viršutine lentyna', 'under the top shelf')) : '');
   } else if (kk === 'open') {
@@ -579,3 +580,18 @@ document.addEventListener('pointerup', function () {
   if (d.drop) { d.drop.forEach(function (i) { if (c.sections[i]) c.sections[i].frontDrop = d.v; }); save(); render(); return; }
   c.cnc.fg = Object.assign({}, c.cnc.fg || {}); c.cnc.fg[d.k] = d.v; save(); render();
 });
+
+/* inner drawers behind the doors: Blum TANDEMBOX inner drawers (M sides) with the aluminium front piece — the engine stacks them,
+   keeps the hinges clear and makes the base / back and the runner marks */
+function nveInner(b, s, secH) {
+  var segF = function (label, bind, val, opts) { return '<div class="f"><span>' + label + '</span>' + seg(bind, val, opts) + '</div>'; };
+  var n = Math.max(0, Math.round(num(s.innerDrawers) || 0)), ty = s.innerType || 'M', sp = { M: 106, C: 192, D: 224 }, rl = railLengths('BLUM TANDEMBOX');
+  var h = nveStep(L('Vidiniai stalčiai', 'Inner drawers'), b + 'innerDrawers', n, n ? L('Blum TANDEMBOX už durų', 'Blum TANDEMBOX behind the doors') : L('už durų, Blum TANDEMBOX', 'behind the doors, Blum TANDEMBOX'));
+  if (!n) return h;
+  var fitN = Math.floor((secH - 18) / (sp[ty] || 106));
+  return h + segF(L('Vidinio stalčiaus aukštis', 'Inner drawer height'), b + 'innerType', ty, [['M', 'M · 106'], ['C', 'C · 192'], ['D', 'D · 224']]) +
+    fS(t('rail'), b + 'innerRail', s.innerRail || 500, rl.concat(rl.indexOf(num(s.innerRail || 500)) < 0 ? [num(s.innerRail || 500)] : []).map(function (v) { return [v, v + ' mm']; })) +
+    segF(L('Vieta', 'Where'), b + 'innerPos', s.innerPos === 'top' ? 'top' : 'bottom', [['bottom', L('Apačioje', 'At the bottom')], ['top', L('Viršuje', 'At the top')]]) +
+    '<p class="nv-hint nve-wide">' + esc(L('Priekis — Blum aliuminio profilis (M: Z31L, LW − 132; C/D: skersinė galerija, LW − 122), dugnas ir galas pjaunami kaip TANDEMBOX stalčiaus; lankstai perkeliami virš / po jais, lentynos — likusioje vietoje.', 'Front: Blum aluminium front piece (M: Z31L, LW − 132; C/D: cross gallery, LW − 122); base and back cut as for a TANDEMBOX drawer; the hinges move above / below them, the shelves go in the rest.')) +
+    (n > fitN ? ' <b>' + esc(L('Telpa tik ' + Math.max(0, fitN) + '.', 'Only ' + Math.max(0, fitN) + ' fit.')) + '</b>' : '') + '</p>';
+}

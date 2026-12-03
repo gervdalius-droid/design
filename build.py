@@ -119,15 +119,16 @@ PATCHES = [
     ('engine', "    f.mv = res.box; U('BLUM MERIVOBOX (dugnas, galas ir bėgelių skylės)');\n  });",
                "    f.mv = res.box; U('BLUM MERIVOBOX (dugnas, galas ir bėgelių skylės)');\n  });\n"
                "  /* ---- Blum TANDEMBOX (M sides): the shop cuts the base, and for a high drawer the chipboard back (tbParts) */\n"
-               "  facades.forEach(function (f) {\n"
+               "  facades.concat(innerDr).forEach(function (f) {\n"
                "    var rt = R.runner[f.hw]; if (f.hw !== 'BLUM TANDEMBOX' || !rt || o.tbParts === false) return;\n"
-               "    var k = f.col || 0, s2 = (c.sections || []).filter(function (q) { return Math.min(cols - 1, Math.max(0, Math.floor(+q.col || 0))) === k; })[f.sec] || {}, rail = +s2.rail || 500;\n"
-               "    var lbl2 = 'stalčius ' + (cols > 1 ? (k + 1) + '.' : '') + (f.sec + 1) + '.' + (f.idx + 1), up = +rt.up;\n"
+               "    var k = f.col || 0, s2 = (c.sections || []).filter(function (q) { return Math.min(cols - 1, Math.max(0, Math.floor(+q.col || 0))) === k; })[f.sec] || {}, rail = +(f.inner ? f.rail : s2.rail) || 500;\n"
+               "    var lbl2 = (f.inner ? 'vidinis stalčius ' : 'stalčius ') + (cols > 1 ? (k + 1) + '.' : '') + (f.sec + 1) + '.' + (f.idx + 1), up = +rt.up;\n"
                "    var innerTop = (topFull ? H - t : (rl.front === 'v' ? H - rw : H - t)) - 3, nb = nBox + 1;\n"
-               "    var res = tbParts({ x0:ix0(k), x1:ix1(k), y0:0, axis:Math.max(t + up, f.bottom + (+rt.fa || 0) + up), top:Math.min(f.bottom + f.h - +R.tbox.topGap, innerTop), rail:rail,\n"
-               "      want:s2.tbH, name:function (q) { return nm('STALC' + nb + '_' + q); }, mat:mDrw, matOwn:!!mat.drawer, carcT:t, eb:eCarc, pname:f.pname, lbl:lbl2 }, warnOnce);\n"
+               "    var res = tbParts({ x0:ix0(k), x1:ix1(k), y0:+f.set || 0, axis:Math.max(t + up, f.bottom + (f.inner ? 0 : +rt.fa || 0) + up), top:Math.min(f.bottom + f.h - +R.tbox.topGap, innerTop), rail:rail,\n"
+               "      want:f.inner ? f.tbH : s2.tbH, name:function (q) { return nm('STALC' + nb + '_' + q); }, mat:mDrw, matOwn:!!mat.drawer, carcT:t, eb:eCarc, pname:f.pname, lbl:lbl2 }, warnOnce);\n"
                "    if (!res) return;\n"
                "    nBox++; res.parts.forEach(function (q) { out.push(q); }); res.hw.forEach(function (h) { hw.push(h); });\n"
+               "    if (f.inner) { var fpT = R.inner.types[f.tbH] || R.inner.types.M, fpW = ix1(k) - ix0(k) - +fpT.fp; hw.push({ item:'BLUM TANDEMBOX vidinio stalčiaus ' + (f.tbH === 'M' ? 'priekis Z31L1036A' : 'skersinė galerija ZRG.1046Z') + ', L=' + num(fpW), qty:1, unit:'vnt.' }); hw.push({ item:'BLUM TANDEMBOX vidinio stalčiaus priekio tvirtinimas', qty:1, unit:'kompl.' }); }\n"
                "    var fp = out.filter(function (q) { return q.name === f.pname; })[0]; if (fp) fp.tb = res.box; f.tb = res.box;\n"
                "  });"),
     # … and the drawer fronts of a 3-D construction
@@ -249,6 +250,27 @@ PATCHES = [
              "function setup3d() {\n  var L = C.o.proj.layout, G = geo(L), xs = [0], ys = [0];\n  var vkey = (C.o.proj.id || '') + ':' + G.length; if (V.thFor !== vkey) { V.thFor = vkey; var nn = [0, 0]; G.forEach(function (g) { nn[0] += g.n[0]; nn[1] += g.n[1]; });   // the walls' normals point into the room: look along them\n    V.th = G.length === 1 || (Math.abs(nn[0]) < 1e-6 && Math.abs(nn[1]) < 1e-6) ? 0.55 : Math.atan2(nn[0], nn[1]) + (G.length >= 3 ? 0.35 : 0); V.ph = 0.5; V.px3 = 0; V.py3 = 0; }"),
     ('room', "  var cx = x0 + w * k / 2, cy = fY(z0 + h) + Math.min(18, h * k / 2);\n  if (sel && !act && !(D && D.mode === 'rsz')) s += rszHandles(",
              "  var vis0 = it.x, vis1 = it.x + w; if (!act) { var Lw = C.o.proj.layout, Gw = geo(Lw), vr = vRange(c, it, Lw), wp0 = prevWall(Lw, it.wall), wn0 = nextWall(Lw, it.wall);   // the number where the cabinet is seen — not under a neighbouring wall's cabinet drawn from the side\n    placed(C.o.proj).forEach(function (o) { if (o.c === c || !vOverlap(vr, vRange(o.c, o.it, Lw))) return; if (o.it.wall === wp0 && wp0 !== it.wall) vis0 = Math.max(vis0, depthF(o.c)); else if (o.it.wall === wn0 && wn0 !== it.wall) vis1 = Math.min(vis1, Gw[it.wall].len - depthF(o.c)); });\n    if (vis1 - vis0 < 40) { vis0 = it.x; vis1 = it.x + w; } }\n  var cx = fX(it.wall, (vis0 + vis1) / 2), cy = fY(z0 + h) + Math.min(18, h * k / 2);\n  if (sel && !act && !(D && D.mode === 'rsz')) s += rszHandles("),
+    # ---- inner drawers behind doors: Blum TANDEMBOX inner drawer with the aluminium front piece
+    ('engine', '  rail: 100,\n',
+              "  rail: 100,\n  /* Blum TANDEMBOX inner drawers (catalogue: inner drawer M / inner pull-out C, D): the space each takes (NL + 3 table), the\n     aluminium front piece's cut width LW − fp; setback = how far the runner and box sit back from the carcass front */\n  inner: { setback:0, types:{ M:{ space:106, fp:132 }, C:{ space:192, fp:122 }, D:{ space:224, fp:122 } } },\n"),
+    ('engine', '  var runners = [], facades = [], doors = [], shelves = [], shelfInfo = [];',
+              '  var runners = [], facades = [], doors = [], shelves = [], shelfInfo = [], innerDr = [];'),
+    ('engine', "        if (+s.innerDrawers > 0 && !fridge) warn.push(lbl(si) + ': vidiniai stalčiai už durų dar nepalaikomi — nebraižomi ir negręžiami');\n",
+              ''),
+    ('engine', '        var dsp = horiz ? splitFronts(secH, nd, s.frontH, gap) : null, dzs = [0];',
+              "        /* inner drawers behind the doors (Blum TANDEMBOX inner drawer, M sides): stacked from the section's bottom (or under its top),\n           each takes Blum's space height for its type (M 106, C 192, D 224); the front is Blum's aluminium front piece cut to\n           LW − 132 (C / D: the cross gallery, LW − 122) — no wooden part; base and back as a TANDEMBOX drawer (tbParts). The door\n           hinges keep clear of them (their plates are not beside a runner). */\n        var nIn = s.kind === 'doors' && !fridge && !cargo ? Math.max(0, Math.min(6, Math.round(+s.innerDrawers || 0))) : 0;\n        if (nIn) {\n          var iHw = s.innerHw || 'BLUM TANDEMBOX';\n          if (iHw !== 'BLUM TANDEMBOX') warn.push(lbl(si) + ': vidiniai stalčiai už durų dar nepalaikomi su „' + iHw + '“ — tik BLUM TANDEMBOX');\n          else {\n            var iTy = R.inner.types[s.innerType] ? s.innerType : 'M', iSp = +R.inner.types[iTy].space, iZ0 = Math.max(yCur, t), iZ1 = Math.min(yCur + secH, t + Lside - (topFull ? 0 : t));\n            var nFit = Math.max(0, Math.floor((iZ1 - iZ0 + 0.01) / iSp)), iRail = +s.innerRail || 500, iSet = +R.inner.setback || 0;\n            if (nFit < nIn) warn.push(lbl(si) + ': telpa tik ' + nFit + ' vidiniai stalčiai ' + iTy + ' (' + num(iSp) + ' mm kiekvienam) — kiti nepridėti');\n            for (var ii = 0; ii < Math.min(nIn, nFit); ii++) {\n              var iZb = s.innerPos === 'top' ? iZ1 - (ii + 1) * iSp : iZ0 + ii * iSp;\n              innerDr.push({ inner:true, w:FW, h:iSp, bottom:iZb, x:F0, hw:iHw, sec:si, idx:ii, col:col, tbH:iTy, rail:iRail, set:iSet });\n              runners.push({ fb:iZb - runnerFa(R.runner[iHw]), type:iHw, col:col, rail:iRail, set:iSet });   // no front below it: the runner row is up above the space's bottom\n              hw.push({ item:iHw + ' L=' + iRail, qty:1, unit:'kompl.' });\n            }\n          }\n        }\n        var dsp = horiz ? splitFronts(secH, nd, s.frontH, gap) : null, dzs = [0];"),
+    ('engine', '          divs.forEach(function (d) { if (d.z + t/2 > dz && d.z + t/2 < dz + dh) {',
+              "          innerDr.forEach(function (q) { if (q.sec !== si || q.col !== col || q.bottom + q.h < dz || q.bottom > dz + dh) return; if (q.bottom - dz < dh/2) lo = Math.max(lo, q.bottom + q.h + clr - dz); else hi = Math.min(hi, q.bottom - clr - dz); });   // hinges above / below the inner drawers\n          if (hingedSec && lo > hi) warnOnce(lbl(si) + ': vidiniai stalčiai užima vietą lankstams — sumažinkite jų skaičių');\n          divs.forEach(function (d) { if (d.z + t/2 > dz && d.z + t/2 < dz + dh) {"),
+    ('engine', 'var x = Math.max(up, r.fb + runnerFa(rt) + up - t); runnerMarks(rt, r.rail).forEach(function (m) {',
+              'var x = Math.max(up, r.fb + runnerFa(rt) + up - t); runnerMarks(rt, r.rail).map(function (m0) { return m0 + (+r.set || 0); }).forEach(function (m) {'),
+    ('engine', '        runnerMarks(rt, r.rail).forEach(function (m) { if (!(m - y0p > 0 && m - y0p < Dp)) return;',
+              '        runnerMarks(rt, r.rail).map(function (m0) { return m0 + (+r.set || 0); }).forEach(function (m) { if (!(m - y0p > 0 && m - y0p < Dp)) return;'),
+    ('engine', 'doors.forEach(function (d) { d.z += hb; }); facades.forEach(function (f) { f.bottom += hb; });',
+              'doors.forEach(function (d) { d.z += hb; }); facades.forEach(function (f) { f.bottom += hb; }); innerDr.forEach(function (f) { f.bottom += hb; });'),
+    ('engine', 'visual:{ doors:doors, drawers:facades,',
+              'visual:{ doors:doors, drawers:facades, inner:innerDr,'),
+    ('engine', '        var ns = Math.round(+s.shelves), z0 = Math.max(yCur, t), z1 = Math.min(yCur + secH, topFull ? H - t : H - t);',
+              "        var ns = Math.round(+s.shelves), z0 = Math.max(yCur, t), z1 = Math.min(yCur + secH, topFull ? H - t : H - t);\n        innerDr.forEach(function (q) { if (q.sec !== si || q.col !== col) return; if (s.innerPos === 'top') z1 = Math.min(z1, q.bottom - t); else z0 = Math.max(z0, q.bottom + q.h); });   // shelves above (or under) the inner drawers"),
     # ---- routing drawn by hand (Detalių operacijos)
     # (1) a closed outline (cut out, cut round, a pocket's rings) was routed without its last side: the path stopped at
     #     the last corner and lifted, so a rectangle got three sides of four. The loop is closed here.

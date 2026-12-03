@@ -296,6 +296,16 @@ function nv3Build() {
     var a = new T.Mesh(g1, nv3Mat('#2b3230', Object.assign({ roughness: 0.5 }, faint || {}))); a.position.set(l.x, l.y, -l.h / 2); root.add(a);
     if (!l.feet) { var g2 = new T.CylinderGeometry(rad * 1.4, rad * 1.5, 10, 28); g2.rotateX(Math.PI / 2); var b2 = new T.Mesh(g2, nv3Mat('#222826', Object.assign({ roughness: 0.5 }, faint || {}))); b2.position.set(l.x, l.y, -l.h + 5); root.add(b2); }
   });
+  /* inner drawers behind the doors (Blum TANDEMBOX inner drawers): the box from Blum's models and the aluminium front piece */
+  if (!jm && !NV3.edges && !focus) ((r.visual || {}).inner || []).forEach(function (m) {
+    var g = new T.Group(); root.add(g); var rail = Math.min(+m.rail || 500, D - 45), hh = m.tbH === 'D' ? 260 : m.tbH === 'C' ? 200 : 140;
+    NV3.moving.push({ g: g, door: false, travel: rail * 0.6 });
+    var ok = nv3BlumDrawer(c, r, m, { hw: m.hw, rail: m.rail }, m.x, m.bottom, m.w, hh, g, root, rail);
+    var op = nv3Opening(r, m.x + m.w / 2, m.bottom + 50); if (!op) return;
+    var t0 = num(c.thick) || 18, ax = Math.max(t0 + 33, m.bottom + 33), fh = m.tbH === 'D' ? 195 : m.tbH === 'C' ? 165 : 80, fp = m.tbH === 'M' ? 132 : 122;
+    g.add(nv3Box([op[0] + fp / 2, (+m.set || 0) + 1, ax - 24], [Math.max(20, op[1] - op[0] - fp), 8, fh], '#c4cacd', { metalness: 0.8, roughness: 0.32 }));
+    if (!ok) g.add(nv3Box([op[0] + 37, (+m.set || 0) + 2, ax - 24], [Math.max(20, op[1] - op[0] - 74), rail - 14, 16], '#ece9e2'));
+  });
   var asm = NV3.mode === 'assembly' && !focus && !jm && !NV3.edges, vis = r.visual || {};
   if (asm || (focus && false)) {
     if (vis.plinth) { var pl = vis.plinth; root.add(nv3Box([pl.x0, pl.y0, pl.z0], [pl.x1 - pl.x0, pl.t, pl.z1 - pl.z0], MC(pl.mat, '#d5cbbd'), null, { kind: 'plinth' })); }
