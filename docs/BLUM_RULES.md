@@ -59,3 +59,12 @@ Each door's note names the hinge, TB and plate. `R.hinge.autoTB = false` goes ba
 * **HF top** (KH 480–1200): mechanism by LF (2700–13500 22F2500, 10000–19300 22F2800) and hardware only — the configurator
   failed on HF, so no drilling yet.
 * The front weight is estimated (board 700 kg/m³ + 0.4 kg handles); the note on the front shows LF and the mechanism.
+
+## STEP models (Dec 2026)
+Downloaded from E-SERVICES → CAD/CAM duomenų paslauga (STEP, simplified LOW) into "blum fittings" on Dalius's Mac; packed by
+`python3 -I tools/blumfit_pack.py assets/blumfit_spec.json assets/blumfit.json` (run in the folder of the .step files; needs
+cadquery-ocp + shapely) and merged into DBFit at build time (blum_patches.py). Used by the 3-D view (48-view3.js) and the
+drawings (drawings.js patches): CLIP top 71B3550 / 71B3650 / 71B3750 chosen per door by its overlay (hingeApp, `d.hA`) with plate
+173L6100; LEGRABOX 750.5001S + sides 770N/M/K/C/F5002S; MERIVOBOX 450.5001B + 470M5002S (scaled to N/K/E); MOVENTO 760H5000SU;
+AVENTOS HK 22K2700 / HL 22L2500 / HF 22F2500 on the sides under the top (top offsets hk 36, hl 76, hf 44 — by eye, check).
+Picture only: holes and programs are unchanged.

@@ -246,7 +246,7 @@ function nv3Opening(r, xc, zc) {
 /* a TANDEMBOX / TANDEM drawer from Blum's models: runners on the sides at their hole line (the middle member half way
    out), the antaro sides / the wooden box moving with the front. Returns false when the models do not cover it. */
 function nv3BlumDrawer(c, r, m, sec, x, z, w, h, inner, root, rail) {
-  var F = window.DBFit, hw = sec.hw || m.hw, tb = hw === 'BLUM TANDEMBOX'; if (!F || !(tb || hw === 'BLUM TANDEM') || !F.has(tb ? 'tbSide' : 'tdRunner')) return false;
+  var F = window.DBFit, hw = sec.hw || m.hw, tb = hw === 'BLUM TANDEMBOX', rn = hw === 'BLUM MOVENTO' ? 'moRunner' : 'tdRunner'; if (!F || !(tb || hw === 'BLUM TANDEM' || hw === 'BLUM MOVENTO') || !F.has(tb ? 'tbSide' : rn)) return false;
   var op = m.ox0 != null && m.ox1 != null ? [m.ox0, m.ox1] : nv3Opening(r, x + w / 2, z + Math.min(h / 2, 60)); if (!op) return false;
   var T = NV3.T, L0 = op[0], R0 = op[1], rt = (E.R.runner || {})[hw] || {}, up = +rt.up || (tb ? 33 : 37), t0 = num(c.thick) || 18, ax = Math.max(t0 + up, z + up), nl = Math.max(250, +sec.rail || 500);
   var carc = window.DBFront.matColor((c.mat || {}).carc, '#e5e2da'), Y = function (sz) { return F.FRONT_Z - F.zmap(sz, nl); }, add = function (g, o) { if (o) g.add(o); };
@@ -255,13 +255,29 @@ function nv3BlumDrawer(c, r, m, sec, x, z, w, h, inner, root, rail) {
     if (tb) { var top = F.sideTop(h >= 170 ? 115.5 : h >= 125 ? 83 : 68.5), mapS = function (sx, sy, sz) { return [X(sx), Y(sz), ax + F.ymap(sy, top)]; };
       if (NV3.hw) { add(root, nv3Fit('tbRunner', 0, mapR, '#8f989d', rgt)); add(half, nv3Fit('tbRunner', 0, mapR, '#a9b1b5', rgt)); }
       add(inner, nv3Fit('tbSide', 0, mapS, '#c3c8ca', rgt)); add(inner, nv3Fit('tbFix', 0, mapS, '#8d969b', rgt)); }
-    else if (NV3.hw) { add(root, nv3Fit('tdRunner', 0, mapR, '#8f989d', rgt)); add(half, nv3Fit('tdRunner', 0, mapR, '#a9b1b5', rgt)); add(inner, nv3Fit('tdRunner', 1, mapR, '#c4cacc', rgt)); } });
+    else if (NV3.hw) { add(root, nv3Fit(rn, 0, mapR, '#8f989d', rgt)); add(half, nv3Fit(rn, 0, mapR, '#a9b1b5', rgt)); if (F.has(rn) && rn === 'tdRunner') add(inner, nv3Fit(rn, 1, mapR, '#c4cacc', rgt)); } });
   if (tb) { var top2 = F.sideTop(h >= 170 ? 115.5 : h >= 125 ? 83 : 68.5), gal = h >= 250, backTop = gal ? Math.min(ax + 180, z + h - 40) : ax + top2 - 4, bx0 = L0 + 36.9, bw = R0 - L0 - 73.8;
     inner.add(nv3Box([bx0, 2, ax - 24], [bw, nl - 14, 16], carc)); inner.add(nv3Box([bx0, nl - 28, ax - 8], [bw, 16, Math.max(10, backTop - (ax - 8))], carc));
     if (gal) [L0 + 14, R0 - 14].forEach(function (gx) { inner.add(nv3Rod([gx, 6, backTop - 8], [gx, nl - 24, backTop - 8], 4, '#c9cdce')); }); }
   else { var bt = 16, zb = ax - 22.7, sH = Math.max(60, Math.min(250, h - 45)), len = nl - 10, iw = R0 - L0 - 10 - 2 * bt;
     inner.add(nv3Box([L0 + 5, 2, zb], [bt, len, sH], carc)); inner.add(nv3Box([R0 - 5 - bt, 2, zb], [bt, len, sH], carc));
     inner.add(nv3Box([L0 + 5 + bt, 2, zb + 13], [iw, len, 16], carc)); inner.add(nv3Box([L0 + 5 + bt, len - 14, zb + 29], [iw, bt, Math.max(10, sH - 29)], carc)); inner.add(nv3Box([L0 + 5 + bt, 2, zb + 29], [iw, bt, Math.max(10, sH - 29)], carc)); }
+  return true;
+}
+/* LEGRABOX / MERIVOBOX / MOVENTO beside a drawer whose box is among the parts (base and back): Blum's runner on each side at its
+   hole line (the middle member half way out) and, for the steel-sided boxes, the side on it moving with the front */
+function nv3BlumRun(c, r, m, sec, x, z, w, h, inner, root, rail) {
+  var F = window.DBFit, hw = sec.hw || m.hw, mdl = hw === 'BLUM LEGRABOX' ? 'lgxRunner' : hw === 'BLUM MERIVOBOX' ? 'mvRunner' : hw === 'BLUM MOVENTO' ? 'moRunner' : null;
+  if (!F || !mdl || !F.has(mdl)) return false;
+  var op = m.ox0 != null && m.ox1 != null ? [m.ox0, m.ox1] : nv3Opening(r, x + w / 2, z + Math.min(h / 2, 60)); if (!op) return false;
+  var T = NV3.T, L0 = op[0], R0 = op[1], rt = (E.R.runner || {})[hw] || {}, up = +rt.up || (hw === 'BLUM MERIVOBOX' ? 54 : hw === 'BLUM LEGRABOX' ? 38 : 37), t0 = num(c.thick) || 18, ax = Math.max(t0 + up, z + up), nl = Math.max(250, +sec.rail || 500);
+  var Y = function (sz) { return F.FRONT_Z - F.zmap(sz, nl); }, add = function (g, o) { if (o) g.add(o); };
+  var sd = hw === 'BLUM LEGRABOX' ? F.LGX_SIDE[(m.lg && m.lg.code) || (h >= 257 ? 'F' : h >= 193 ? 'C' : h >= 144 ? 'K' : h >= 106 ? 'M' : 'N')] : hw === 'BLUM MERIVOBOX' ? 'mvSide' : null;
+  var k = hw === 'BLUM MERIVOBOX' && m.mv && m.mv.sideH ? m.mv.sideH / F.MV_SIDE_H : 1, Ys = function (sy) { return k === 1 ? sy : F.MV_Y0 + (sy - F.MV_Y0) * k; };
+  var half = new T.Group(); root.add(half); NV3.moving.push({ g: half, door: false, travel: rail * 0.4 });
+  [false, true].forEach(function (rgt) { var X = function (sx) { return rgt ? R0 - sx : L0 + sx; }, mapR = function (sx, sy, sz) { return [X(sx), Y(sz), ax + sy]; };
+    if (NV3.hw) { add(root, nv3Fit(mdl, 0, mapR, '#8f989d', rgt)); add(half, nv3Fit(mdl, 0, mapR, '#a9b1b5', rgt)); }
+    if (sd && F.has(sd)) add(inner, nv3Fit(sd, 0, function (sx, sy, sz) { return [X(sx), Y(sz), ax + Ys(sy)]; }, '#c3c8ca', rgt)); });
   return true;
 }
 function nv3Clear(g) { g.traverse(function (o) { if (o.geometry) o.geometry.dispose(); }); while (g.children.length) g.remove(g.children[0]); }
@@ -326,15 +342,22 @@ function nv3Build() {
     var sec = m.box ? { hw: m.hw, rail: m.rail } : (c.sections || []).filter(function (s) { return (+s.col || 0) === (m.col || 0); })[m.sec] || {};
     var x = m.x, z = door ? m.z : m.bottom, w = m.w, h = m.h, t = p.T, g = new T.Group(), inner = new T.Group(); g.add(inner);
     if (mesh) inner.add(mesh);
-    if (door && !m.cargo) {
+    if (door && m.lift) {   // AVENTOS: the flap turns up about its top edge; Blum's mechanism on each side under the top panel
+      var zt = z + h; g.position.set(0, 0, zt); inner.position.set(0, 0, -zt); NV3.moving.push({ g: g, lift: true });
+      var FL = window.DBFit, lm = /HK/.test(m.lift) ? 'hk' : /HL/.test(m.lift) ? 'hl' : /HF/.test(m.lift) ? 'hf' : null, opL = nv3Opening(r, x + w / 2, Math.min(H - (num(c.thick) || 18), zt) - 60);
+      if (NV3.hw && FL && lm && FL.has(lm) && opL) { var tU = H - (num(c.thick) || 18);
+        [false, true].forEach(function (rgt) { var mesh2 = nv3Fit(lm, 0, function (sx, sy, sz) { return [rgt ? opL[1] + sx : opL[0] - sx, FL.FRONT_Z - sz, tU - (FL.LIFT_TOP[lm] || 36) + sy]; }, '#3b4246', !rgt); if (mesh2) root.add(mesh2); }); }
+    } else if (door && !m.cargo) {
       var hx = m.hingeLeft ? x : x + w; g.position.set(hx, 0, 0); inner.position.set(-hx, 0, 0);
       NV3.moving.push({ g: g, door: true, sign: m.hingeLeft ? -1 : 1, hinged: m.hinged !== false });
-      if (NV3.hw && m.hinged !== false && !m.inset) (m.ys || []).forEach(function (yy) {
-        var hz = z + yy, F = window.DBFit, cupE = +((E.R.hinge || {}).cupFromEdge) || 22.5, right = !m.hingeLeft, cxp = right ? x + w - cupE : x + cupE;
-        if (F && F.has('hinge')) {   // Blum CLIP top from its model: the arm on the side, the cup and its links on the door
-          var HG = F.HINGE, mapH = function (sx, sy, sz) { return [right ? cxp + (sx - HG.cupX) : cxp - (sx - HG.cupX), -(sz - HG.doorZ), hz + sy]; };
-          var arm = nv3Fit('hinge', 0, mapH, '#a3adb2', !right); if (arm) root.add(arm);
-          if (showF) { var cupM = nv3Fit('hinge', 1, mapH, '#c6cdd1', !right); if (cupM) inner.add(cupM); }
+      var hvM = window.DBFit && window.DBFit.HINGES && window.DBFit.HINGES[(m.hA && m.hA.app) || (m.inset ? 'inset' : 'full')], hvOk = hvM && window.DBFit.has(hvM.name);   // the door's own Blum hinge: full / half overlay / inset
+      if (NV3.hw && m.hinged !== false && (!m.inset || hvOk)) (m.ys || []).forEach(function (yy) {
+        var hz = z + yy, F = window.DBFit, cupE = m.hA ? m.hA.cup : +((E.R.hinge || {}).cupFromEdge) || 22.5, right = !m.hingeLeft, cxp = right ? x + w - cupE : x + cupE;
+        if (hvOk || (F && F.has('hinge'))) {   // Blum CLIP top from its model: plate and arm on the side, the cup and its links on the door
+          var HG = F.HINGE, mdl = hvOk ? hvM.name : 'hinge', cX = hvOk ? hvM.cupX : HG.cupX, mapH = function (sx, sy, sz) { return [right ? cxp + (sx - cX) : cxp - (sx - cX), -(sz - HG.doorZ), hz + sy]; };
+          var arm = nv3Fit(mdl, 0, mapH, '#a3adb2', !right); if (arm) root.add(arm);
+          var plt = F.has('plate') && nv3Fit('plate', 0, mapH, '#8f989d', !right); if (plt) root.add(plt);
+          if (showF) { var cupM = nv3Fit(mdl, 1, mapH, '#c6cdd1', !right); if (cupM) inner.add(cupM); }
           if (showF) { var l1 = nv3Rod([0, 0, 0], [0, 1, 0], 5, '#9aa4aa'), l2 = nv3Rod([0, 0, 0], [0, 1, 0], 5.5, '#b9c1c6'); root.add(l1); root.add(l2);
             NV3.links.push({ a: [right ? x + w - 22 : x + 22, 30, hz], cup: [cxp, 8, hz], inner: inner, l1: l1, l2: l2 }); }
         } else {
@@ -347,7 +370,7 @@ function nv3Build() {
       var rail = Math.min(+sec.rail || 500, D - 45); NV3.moving.push({ g: g, door: false, travel: rail * 0.8 });
       var own = (r.panels || []).filter(function (q) { return q.drawerOf === p.name && q.place; });
       if ((sec.hw || m.hw) === 'BLUM TANDEMBOX' && !m.cargo && !door && nv3BlumDrawer(c, r, m, sec, x, z, w, h, inner, root, rail)) { /* its base / back are parts now (TANDEMBOX, build.py): the Blum model draws the whole box */ }
-      else if (own.length) own.forEach(function (q) { inner.add(nv3Board(q, MC(q.mat, '#e5e2da'))); });
+      else if (own.length) { own.forEach(function (q) { inner.add(nv3Board(q, MC(q.mat, '#e5e2da'))); }); if (!m.cargo && !door) nv3BlumRun(c, r, m, sec, x, z, w, h, inner, root, rail); }
       else if (!m.cargo && !door && nv3BlumDrawer(c, r, m, sec, x, z, w, h, inner, root, rail)) { /* drawn from Blum's models */ }
       else if (!m.cargo && !door) {   // a metal-sided box (TANDEMBOX and the like): sides, bottom, back
         var bw = w - 36, bx = x + 18, sh = Math.max(60, Math.min(h - 45, 170)), bz = z + 22, dep = rail - 10, grey = Object.assign({ noLine: false }, { metalness: 0.75, roughness: 0.38 });
@@ -378,7 +401,7 @@ function nv3Build() {
   if (jm) nv3JFocus(); else NV3.jFocus = null;
 }
 function nv3Pose() {   // doors and drawers at the opening of the slider
-  (NV3.moving || []).forEach(function (m) { if (m.door) m.g.rotation.z = m.hinged ? m.sign * NV3.open * Math.PI * 0.55 : 0; else m.g.position.y = -m.travel * NV3.open; });
+  (NV3.moving || []).forEach(function (m) { if (m.lift) m.g.rotation.x = -NV3.open * 1.45; else if (m.door) m.g.rotation.z = m.hinged ? m.sign * NV3.open * Math.PI * 0.55 : 0; else m.g.position.y = -m.travel * NV3.open; });
   if (!NV3.links || !NV3.links.length) return;
   var T = NV3.T, up = new T.Vector3(0, 1, 0); NV3.root.updateMatrixWorld(true);
   var set = function (mesh, A, B) { var d = B.clone().sub(A), len = d.length(); mesh.visible = len > 6; if (!mesh.visible) return; mesh.position.copy(A).addScaledVector(d, 0.5); mesh.scale.set(1, len, 1); mesh.quaternion.setFromUnitVectors(up, d.normalize()); };

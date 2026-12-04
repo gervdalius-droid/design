@@ -134,7 +134,7 @@ PATCHES = [
     ('engine', "      var hr = R.hinge, xc = d.hingeLeft ? hr.cupFromEdge : d.w - hr.cupFromEdge, dir = d.hingeLeft ? 1 : -1;",
                "      var hr = R.hinge, kH = d.col || 0, faH = d.hingeLeft ? ix0(kH) - d.x : d.x + d.w - ix1(kH), hA = hingeApp(faH), cupE = hr.autoTB !== false ? hA.cup : hr.cupFromEdge;\n"
                "      var xc = d.hingeLeft ? cupE : d.w - cupE, dir = d.hingeLeft ? 1 : -1;\n"
-               "      p.note += '; Blum ' + hA.code + ' (' + hA.name + ', užlaida ' + num(Math.round(faH * 10) / 10) + '), TB ' + num(hA.tb) + ', plokštelė ' + hA.md + ' mm ' + hA.plate;\n"
+               "      d.hA = hA; p.note += '; Blum ' + hA.code + ' (' + hA.name + ', užlaida ' + num(Math.round(faH * 10) / 10) + '), TB ' + num(hA.tb) + ', plokštelė ' + hA.md + ' mm ' + hA.plate;\n"
                "      if (!hA.ok) warnOnce('durys ' + num(d.w) + '×' + num(d.h) + ': užlaida ' + num(faH) + ' mm netinka Blum ' + hA.code + ' lankstui (TB 3–7) — patikrinkite');"),
     ('engine', "          var xc = hl ? hr.cupFromEdge : dw - hr.cupFromEdge, dir = hl ? 1 : -1;",
                "          var faD = hl ? cx[0] - dx : dx + dw - cx[1], hA = hingeApp(faD), cupE = hr.autoTB !== false ? hA.cup : hr.cupFromEdge;\n"
@@ -206,4 +206,46 @@ PATCHES = [
             "fS(t('runner'), b + 'hw', s.hw, [['BLUM TANDEMBOX', 'Blum TANDEMBOX'], ['BLUM LEGRABOX', 'Blum LEGRABOX'], ['BLUM MERIVOBOX', 'Blum MERIVOBOX'], ['BLUM TANDEM', 'Blum TANDEM'], ['BLUM MOVENTO', 'Blum MOVENTO'],"),
     ('app', ".concat(['BLUM TANDEMBOX', 'BLUM MERIVOBOX', 'BLUM TANDEM', 'GTV KULKINIAI H45',",
             ".concat(['BLUM TANDEMBOX', 'BLUM LEGRABOX', 'BLUM MERIVOBOX', 'BLUM TANDEM', 'BLUM MOVENTO', 'GTV KULKINIAI H45',"),
+]
+
+# ---- Blum STEP models (E-SERVICES CAD/CAM, LOW, Dec 2026) for the 3-D view and the drawings: CLIP top 71B3550 / 71B3650 /
+#      71B3750 (arm + cup), plate 173L6100, LEGRABOX 750.5001S + sides 770N…F5002S, MERIVOBOX 450.5001B + 470M5002S,
+#      MOVENTO 760H5000SU, AVENTOS HK 22K2700 / HL 22L2500 / HF 22F2500 — packed by tools/blumfit_pack.py into
+#      assets/blumfit.json, same frame as the models already in fittings.js (x 0 = the side's inner face, y up, z along).
+import json as _json, os as _os
+_BF = open(_os.path.join(_os.path.dirname(_os.path.abspath(__file__)), 'assets', 'blumfit.json'), encoding='utf-8').read().strip()
+PATCHES += [
+    ('fittings', "var cache = {};\n", "var cache = {};\nObject.assign(FIT_DATA, " + _BF + ");\n"),
+    ('fittings', "FRONT_Z:37, HINGE:{ cupX:-6.5, doorZ:38.5 } };",
+                 "FRONT_Z:37, HINGE:{ cupX:-6.5, doorZ:38.5 },\n"
+                 "  HINGES:{ full:{ name:'hingeF', cupX:-6.5 }, half:{ name:'hingeH', cupX:-16 }, inset:{ name:'hingeI', cupX:-24.5 } },\n"
+                 "  LGX_SIDE:{ N:'lgxSideN', M:'lgxSideM', K:'lgxSideK', C:'lgxSideC', F:'lgxSideF' }, MV_SIDE_H:91, MV_Y0:-42.1, LIFT_TOP:{ hk:36, hl:76, hf:44 } };"),
+    # drawings: the hinge as Blum's model of the door's own hinge (full / half overlay / inset by its overlay), plate included
+    ('drawings', "      if (FT && FT.has('hinge') && !d.inset) {   // Blum CLIP top as modelled: the arm on the side, the cup (and its links) in the door\n"
+                 "        var right = !d.hingeLeft, HG = FT.HINGE, mapH = function (sx, sy, sz) { return [right ? cx + sx - HG.cupX : cx - (sx - HG.cupX), -(sz - HG.doorZ), cz + sy]; };\n"
+                 "        addPr('hinge', 0, mapH, !right, METAL2, 'hinge', f.b.p.name, { plate:true, arm:true });\n"
+                 "        addPr('hinge', 1, mapH, !right, METAL, 'hinge', dp.name, { cup:true });\n",
+                 "      var hv = FT && FT.HINGES && FT.HINGES[(d.hA && d.hA.app) || (d.inset ? 'inset' : 'full')];\n"
+                 "      if (hv && FT.has(hv.name)) {   // Blum CLIP top as modelled (71B3550 / 71B3650 / 71B3750 by the door's overlay): plate and arm on the side, the cup (and its links) in the door\n"
+                 "        var right = !d.hingeLeft, HG = FT.HINGE, cxH = d.hA ? (d.hingeLeft ? d.x + d.hA.cup : d.x + d.w - d.hA.cup) : cx, mapH = function (sx, sy, sz) { return [right ? cxH + sx - hv.cupX : cxH - (sx - hv.cupX), -(sz - HG.doorZ), cz + sy]; };\n"
+                 "        addPr('plate', 0, mapH, !right, METAL2, 'hinge', f.b.p.name, { plate:true });\n"
+                 "        addPr(hv.name, 0, mapH, !right, METAL2, 'hinge', f.b.p.name, { arm:true });\n"
+                 "        addPr(hv.name, 1, mapH, !right, METAL, 'hinge', dp.name, { cup:true });\n"),
+    # drawings: LEGRABOX / MERIVOBOX / MOVENTO runners (and the LEGRABOX / MERIVOBOX steel sides) from Blum's models
+    ('drawings', "    if (rtB && rtB.merivo && f.mv) {",
+                 "    var hwN = f.hw || s2.hw || '', nmB = fp.name, nlB = Math.max(250, Math.min(rail, dep + 4)), YzB = function (sz) { return FT.FRONT_Z - FT.zmap(sz, nlB); }, ttB = (r.dims && r.dims.t) || 18;\n"
+                 "    var mdl = FT && (hwN === 'BLUM LEGRABOX' ? 'lgxRunner' : hwN === 'BLUM MERIVOBOX' ? 'mvRunner' : hwN === 'BLUM MOVENTO' ? 'moRunner' : null);\n"
+                 "    if (mdl && FT.has(mdl) && R0 - L0 >= 150) {   // Blum's runner on each side at its hole line; the steel side on it; the base and back are among the parts\n"
+                 "      var upB2 = (rtB && +rtB.up) || (hwN === 'BLUM MERIVOBOX' ? 54 : 37), axB = Math.max(ttB + upB2, f.bottom + upB2);\n"
+                 "      var sdN = hwN === 'BLUM LEGRABOX' ? FT.LGX_SIDE[(f.lg && f.lg.code) || (f.h >= 257 ? 'F' : f.h >= 193 ? 'C' : f.h >= 144 ? 'K' : f.h >= 106 ? 'M' : 'N')] : hwN === 'BLUM MERIVOBOX' ? 'mvSide' : null;\n"
+                 "      var mvK = hwN === 'BLUM MERIVOBOX' && f.mv && f.mv.sideH ? f.mv.sideH / FT.MV_SIDE_H : 1, Ys = function (sy) { return mvK === 1 ? sy : FT.MV_Y0 + (sy - FT.MV_Y0) * mvK; };\n"
+                 "      [false, true].forEach(function (rgt) { var X = function (sx) { return rgt ? R0 - sx : L0 + sx; };\n"
+                 "        addPr(mdl, 0, function (sx, sy, sz) { return [X(sx), YzB(sz), axB + sy]; }, rgt, METAL2, 'runner', (rgt ? Rf : Lf).b.p.name, {});\n"
+                 "        if (sdN && FT.has(sdN)) addPr(sdN, 0, function (sx, sy, sz) { return [X(sx), YzB(sz), axB + Ys(sy)]; }, rgt, METAL, 'drawer', nmB, { dside:true }); });\n"
+                 "      if (hwN === 'BLUM MOVENTO') { var zbM = axB - 22.7, sHM = Math.max(60, Math.min(250, f.h - 45)), lenM = nlB - 10;   // MOVENTO: the wooden box over the runners, as TANDEM\n"
+                 "        add([[L0 + 5, L0 + 21], [2, lenM], [zbM, zbM + sHM]], COL.carc, 'drawer', nmB, { dside:true }); add([[R0 - 21, R0 - 5], [2, lenM], [zbM, zbM + sHM]], COL.carc, 'drawer', nmB, { dside:true });\n"
+                 "        add([[L0 + 21, R0 - 21], [2, lenM], [zbM + 13, zbM + 29]], COL.carc, 'drawer', nmB); add([[L0 + 21, R0 - 21], [lenM - 16, lenM], [zbM + 29, zbM + sHM]], COL.carc, 'drawer', nmB);\n"
+                 "        add([[L0 + 21, R0 - 21], [2, 18], [zbM + 29, zbM + sHM]], COL.carc, 'drawer', nmB); }\n"
+                 "      return; }\n"
+                 "    if (rtB && rtB.merivo && f.mv) {"),
 ]
