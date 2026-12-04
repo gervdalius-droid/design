@@ -78,6 +78,14 @@ var NVR_SET_CARDS = [
   { k: 'ball',   g: 'drw', q: '[data-bind^="s.rules.ball."]' },
   { k: 'under',  g: 'drw', q: '[data-bind^="s.rules.under."]' },
   { k: 'merivo', g: 'drw', q: '[data-bind^="s.rules.merivo."]' },
+  { k: 'bTbx', g: 'drw', q: '[data-bind="s.rules.blum.tbxMarks"]' },
+  { k: 'bLgx', g: 'drw', q: '[data-bind="s.rules.blum.lgxMarks"]' },
+  { k: 'bMv',  g: 'drw', q: '[data-bind="s.rules.blum.mvDx"]' },
+  { k: 'bTdm', g: 'drw', q: '[data-bind="s.rules.blum.tdmMarks"]' },
+  { k: 'bIn',  g: 'drw', q: '[data-bind="s.rules.blum.inM"]' },
+  { k: 'bHng', g: 'cnc', q: '[data-bind="s.rules.blum.autoTB"]' },
+  { k: 'bAv',  g: 'cnc', q: '[data-bind="s.rules.blum.hkSide"]' },
+  { k: 'bRst', g: 'cnc', q: '[data-nv="blumreset"]' },
   { k: 'tpl',    g: 'out', q: '#f-tpl' },
   { k: 'admin',  g: 'out', q: '[data-act^="admin"]' }
 ];

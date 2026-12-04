@@ -151,7 +151,7 @@ PATCHES = [
                "/* AVENTOS (Blum configurator, Dec 2026): side marks below the top panel's underside (rows: [down, [from the front edge …]]),\n"
                "   front bracket marks: first `ff` below the cabinet top's underside (= ff + front overlay over the top from the front's top\n"
                "   edge), then every 32 mm `fn` times, `fx` + side overlay in from each side edge; LF ranges → part numbers */\n"
-               "var LIFT = {\n"
+               "var LIFT = R.lift = {\n"
                "  'BLUM AVENTOS HK top': { kh:[205, 600], side:[[36, [37, 69, 133, 165]]], ff:62, fn:4, fx:12.5, n:2,\n"
                "    lf:[[420, 1610, '22K2300'], [930, 2800, '22K2500'], [1730, 5200, '22K2700'], [3200, 9000, '22K2900']], extra:['AVENTOS HK top dangteliai 22K8001 K+D', 'AVENTOS fasado laikiklis EXPANDO 20S42E1 ×2'] },\n"
                "  'BLUM AVENTOS HL top': { kh:[300, 580], side:[[37.5, [91.5, 102.5]], [100.5, [215.5, 226.5]]], ff:203, fn:4, fx:12.5, n:1, check:true, byKH:[[390, 580, '22L2500']],\n"
@@ -198,4 +198,12 @@ PATCHES = [
                '    "BLUM MOVENTO":   { marks:[19,37,69,243,261,293], up:37, facade:null, perLen:\'250: 19,37,69,197; 270: 19,37,69,197; 300: 19,37,69,261; 320: 19,37,69,261; 350: 19,37,69,261; 380: 19,37,69,243,261,293; 400: 19,37,69,243,261,293; 420: 19,37,69,243,261,293; 450: 19,37,69,243,261,293; 480: 19,37,69,243,261,293; 500: 19,37,69,243,261,293; 520: 19,37,69,243,261,293; 550: 19,37,69,243,261,293; 600: 19,37,69,243,261,293\' },'),
     ('engine', 'var DRAWER_HW = ["BLUM TANDEM", "BLUM TANDEMBOX",',
                'var DRAWER_HW = ["BLUM TANDEM", "BLUM MOVENTO", "BLUM TANDEMBOX",'),
+
+    # ---- the live app's own runner menus (hard-coded lists) get LEGRABOX and MOVENTO
+    ('app', "var hwOpts = [['BLUM TANDEMBOX', 'Blum TANDEMBOX'], ['BLUM MERIVOBOX', 'Blum MERIVOBOX'], ['BLUM TANDEM', 'Blum TANDEM'],",
+            "var hwOpts = [['BLUM TANDEMBOX', 'Blum TANDEMBOX'], ['BLUM LEGRABOX', 'Blum LEGRABOX'], ['BLUM MERIVOBOX', 'Blum MERIVOBOX'], ['BLUM TANDEM', 'Blum TANDEM'], ['BLUM MOVENTO', 'Blum MOVENTO'],"),
+    ('app', "fS(t('runner'), b + 'hw', s.hw, [['BLUM TANDEMBOX', 'Blum TANDEMBOX'], ['BLUM MERIVOBOX', 'Blum MERIVOBOX'], ['BLUM TANDEM', 'Blum TANDEM'],",
+            "fS(t('runner'), b + 'hw', s.hw, [['BLUM TANDEMBOX', 'Blum TANDEMBOX'], ['BLUM LEGRABOX', 'Blum LEGRABOX'], ['BLUM MERIVOBOX', 'Blum MERIVOBOX'], ['BLUM TANDEM', 'Blum TANDEM'], ['BLUM MOVENTO', 'Blum MOVENTO'],"),
+    ('app', ".concat(['BLUM TANDEMBOX', 'BLUM MERIVOBOX', 'BLUM TANDEM', 'GTV KULKINIAI H45',",
+            ".concat(['BLUM TANDEMBOX', 'BLUM LEGRABOX', 'BLUM MERIVOBOX', 'BLUM TANDEM', 'BLUM MOVENTO', 'GTV KULKINIAI H45',"),
 ]
