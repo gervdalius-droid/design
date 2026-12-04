@@ -1,0 +1,2 @@
+.nv3-fs{display:inline-flex;align-items:center;gap:6px;font-size:13px;font-weight:600;color:var(--ink2,var(--ink))}
+.nv3-fs select{min-height:34px;border:1px solid var(--line2);border-radius:9px;background:var(--panel);color:var(--ink);padding:4px 8px;font-size:13px;max-width:210px}
