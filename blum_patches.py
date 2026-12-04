@@ -77,7 +77,7 @@ PATCHES = [
                "   the box's reference line at R0 (same z), faL / faR = how far the front's edges stand out past the cabinet sides' inner\n"
                "   faces (Blum's FA); face A = the front's inner side */\n"
                "function frontFix(p, w, h, fb, hwN, R0, faL, faR, mk, warnOnce, code) {\n"
-               "  var F = R.ffix[hwN]; if (!F) return;\n"
+               "  var F = R.ffix[hwN]; if (!F) return; if (hwN !== 'BLUM TANDEMBOX') mk = true;   // the shop marks fronts (Ø5 × 2); only TANDEMBOX keeps its own setting\n"
                "  var fc = (R.runner[hwN] || {}).facade || {}, tb = (R.runner['BLUM TANDEMBOX'] || {}).facade || {}, d = +fc.d || +tb.d || 10, dep = +fc.depth || +tb.depth || 12;\n"
                "  var ys = F.by ? (F.by[code] || F.by.M) : F.ys.concat(F.gal && F.galFor.indexOf(code) >= 0 ? F.gal : []);\n"
                "  ys.forEach(function (yy) { var y = R0 + yy - fb;\n"
