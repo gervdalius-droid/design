@@ -317,6 +317,8 @@ from blum_patches import PATCHES as BLUM_PATCHES   # Blum E-SERVICES / catalogue
 PATCHES = PATCHES + BLUM_PATCHES
 from room_patches import PATCHES as ROOM_PATCHES   # the measured room (src/ui/41-survey.js)
 PATCHES = PATCHES + ROOM_PATCHES
+from drawer_patches import PATCHES as DRAWER_PATCHES   # drawer box joints: two confirmats, front and back aligned
+PATCHES = PATCHES + DRAWER_PATCHES
 
 def patched(n, t):
     for (m, old, new) in PATCHES:
