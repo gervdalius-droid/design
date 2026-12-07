@@ -667,9 +667,9 @@ function nvcProject(out, proj, info) {
       pts.forEach(function (o) { if (o.type === pt.type) { n++; if (o.id === id) k = n; } }); return t({ socket: 'ptSocket', socket2: 'ptSocket2', cold: 'ptCold', hot: 'ptHot', drain: 'ptDrain' }[pt.type] || 'ptSocket') + ' ' + k; };
     var KEY = { out: 'rmProbOut', ceil: 'rmProbCeil', floor: 'rmProbFloor', hit: 'rmProbHit', opout: 'rmProbOpOut', opceil: 'rmProbOpCeil', ophit: 'rmProbOpHit', opblock: 'rmProbOpBlock', opswing: 'rmProbOpSwing', ptout: 'rmProbPtOut', pthit: 'rmProbPtHit', ptside: 'rmProbPtSide', ptwt: 'rmProbPtWt' };
     nvcArr(pr && pr.list).slice(0, 30).forEach(function (p) {
-      var key = KEY[p.kind]; if (!key) return;
+      var key = KEY[p.kind]; if (!key && !p.msg) return;   // the measured room's checks carry their own text (41-survey.js)
       var o1 = p.pt ? ptN(p.pt) : p.op ? opN(p.op) : '', o2 = p.pt && p.op ? opN(p.op) : p.op2 ? opN(p.op2) : '';
-      var msg = t(key).replace('{a}', p.a + 1).replace('{b}', p.b + 1).replace('{o}', o1).replace('{p}', o2);
+      var msg = p.msg ? p.msg : t(key).replace('{a}', p.a + 1).replace('{b}', p.b + 1).replace('{o}', o1).replace('{p}', o2);
       nvcAdd(out, { id: 'room.' + p.kind, sev: nvcSev('room'), cab: p.a != null ? p.a : -1, topic: null, tab: 'room', msg: msg, hint: L('Pataisykite išdėstyme — iš jo skaičiuojami stalviršiai ir brėžiniai.', 'Correct it in the layout — worktops and drawings are worked out from it.') });
     });
   });

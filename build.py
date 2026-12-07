@@ -315,6 +315,8 @@ PATCHES = [
 sys.path.insert(0, R)
 from blum_patches import PATCHES as BLUM_PATCHES   # Blum E-SERVICES / catalogue rules (docs/BLUM_RULES.md)
 PATCHES = PATCHES + BLUM_PATCHES
+from room_patches import PATCHES as ROOM_PATCHES   # the measured room (src/ui/41-survey.js)
+PATCHES = PATCHES + ROOM_PATCHES
 
 def patched(n, t):
     for (m, old, new) in PATCHES:

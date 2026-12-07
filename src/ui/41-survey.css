@@ -1,0 +1,22 @@
+/* 41-survey.js — the measured room */
+.rmm-wall{stroke:#b4532a;stroke-width:1.4;stroke-dasharray:6 3}
+.rmm-t{fill:#b4532a;font:600 11px var(--f-mono,monospace)}
+.rmm-l{stroke:#b4532a;stroke-width:1;stroke-dasharray:3 3}
+.rmm-gap{stroke:#c0392b;stroke-width:2;stroke-dasharray:5 3}
+g.rmm-ob rect,polygon.rmm-ob{fill:#8a5a2c;fill-opacity:.16;stroke:#8a5a2c;stroke-width:1.2;stroke-dasharray:4 2}
+.rmm-wb{border:1px solid var(--line2);background:var(--panel);border-radius:6px;padding:1px 6px;font:600 11px var(--f-sans,inherit);cursor:pointer;color:var(--ink);margin-left:4px}
+.rmm-wb.on{border-color:#b4532a;color:#b4532a}
+.rmm-ins .lbl{margin-top:12px}
+.rmm-f{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:6px 8px;align-items:center;font-size:13px}
+.rmm-f input{width:84px;border:1px solid var(--line2);border-radius:6px;padding:4px 7px;font:600 13px var(--f-mono,monospace);text-align:right;background:var(--panel)}
+.rmm-f select{max-width:190px;border:1px solid var(--line2);border-radius:6px;padding:4px 6px;background:var(--panel)}
+.rmm-f .btn{grid-column:1/-1;justify-self:start}
+.rmm-ob-r{border:1px solid var(--line2);border-radius:8px;padding:8px;margin:6px 0;background:var(--panel)}
+.rmm-ob-h{display:flex;gap:6px;align-items:center;justify-content:space-between}
+.rmm-ob-h select{flex:1;border:1px solid var(--line2);border-radius:6px;padding:4px 6px;background:var(--panel)}
+.rmm-ob-g{display:grid;grid-template-columns:repeat(auto-fill,minmax(120px,1fr));gap:6px;margin-top:6px}
+.rmm-ob-g label{display:flex;flex-direction:column;gap:2px;font-size:11px;color:var(--muted)}
+.rmm-ob-g input{border:1px solid var(--line2);border-radius:6px;padding:4px 7px;font:600 13px var(--f-mono,monospace);text-align:right;background:var(--panel)}
+.rmm-add{display:flex;flex-wrap:wrap;gap:6px;margin:6px 0 12px}
+.rmm-add .btn{padding:4px 9px;font-size:12.5px}
+.rmm-diag{margin-top:10px}
