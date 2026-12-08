@@ -24,13 +24,23 @@ var DBRoomM = window.DBRoomM = (function () {
   function roomH(L) { return +L.roomH > 0 ? +L.roomH : 2600; }
   function obsOf(L) { return L && Array.isArray(L.obst) ? L.obst : []; }
   /* the measured values of wall wi with their defaults */
+  /* a wall drawn as a sketch (42-wallsketch.js): m.poly = [[x, z], …] — its outline in its own coordinates (x along it from its
+     start at the floor, z up). Where it is there, the wall's sizes are read from it. */
+  function polyOf(L, wi) { var m = ((L.walls || [])[wi] || {}).m; return m && Array.isArray(m.poly) && m.poly.length >= 3 ? m.poly : null; }
+  function cutH(P, z) { var xs = []; for (var i = 0; i < P.length; i++) { var a = P[i], b = P[(i + 1) % P.length]; if ((a[1] - z) * (b[1] - z) <= 0 && a[1] !== b[1]) xs.push(a[0] + (b[0] - a[0]) * (z - a[1]) / (b[1] - a[1])); else if (a[1] === z && b[1] === z) xs.push(a[0], b[0]); } return xs.length ? [Math.min.apply(null, xs), Math.max.apply(null, xs)] : null; }
+  function cutV(P, x) { var zs = []; for (var i = 0; i < P.length; i++) { var a = P[i], b = P[(i + 1) % P.length]; if ((a[0] - x) * (b[0] - x) <= 0 && a[0] !== b[0]) zs.push(a[1] + (b[1] - a[1]) * (x - a[0]) / (b[0] - a[0])); else if (a[0] === x && b[0] === x) zs.push(a[1], b[1]); } return zs.length ? [Math.min.apply(null, zs), Math.max.apply(null, zs)] : null; }
+  function polyBox(P) { var b = [1e9, 1e9, -1e9, -1e9]; P.forEach(function (p) { b[0] = Math.min(b[0], p[0]); b[1] = Math.min(b[1], p[1]); b[2] = Math.max(b[2], p[0]); b[3] = Math.max(b[3], p[1]); }); return b; }
   function M(L, wi) {
+    var P = polyOf(L, wi);
+    if (P) { var w0 = (L.walls || [])[wi] || {}, m0 = w0.m || {}, bb = polyBox(P), len = +w0.len || (bb[2] - bb[0]), c0 = cutV(P, Math.min(len, 0.5)), c1 = cutV(P, Math.max(0, len - 0.5)), top = cutH(P, Math.min(c0 ? c0[1] : bb[3], c1 ? c1[1] : bb[3]) - 1);
+      var vv = function (k, d) { var x = n(m0[k]); return x == null ? d : x; };
+      return { len:len, ang:vv('ang', 90), lenM:null, zM:1200, lenT:top ? top[1] - top[0] : len, side:'LR', hS:c0 ? c0[1] : bb[3], hE:c1 ? c1[1] : bb[3], fS:c0 ? c0[0] : 0, fE:c1 ? c1[0] : 0, pS:vv('pS', 0), pE:vv('pE', vv('pS', 0)), poly:P }; }
     var w = (L.walls || [])[wi] || {}, m = w.m || {}, len = +w.len || 0, H = roomH(L), v = function (k, d) { var x = n(m[k]); return x == null ? d : x; };
     var o = { len:len, ang:v('ang', 90), lenM:n(m.lenM), zM:v('zM', 1200), lenT:n(m.lenT), side:m.side === 'L' || m.side === 'R' ? m.side : 'LR',
               hS:v('hS', H), hE:v('hE', v('hS', H)), fS:v('fS', 0), fE:v('fE', v('fS', 0)), pS:v('pS', 0), pE:v('pE', v('pS', 0)) };
     return o;
   }
-  function has(L, wi) { var m = ((L.walls || [])[wi] || {}).m; if (!m) return false; return Object.keys(m).some(function (k) { return m[k] !== '' && m[k] != null && !(k === 'side' || (k === 'ang' && +m[k] === 90)); }); }
+  function has(L, wi) { var m = ((L.walls || [])[wi] || {}).m; if (!m) return false; if (polyOf(L, wi)) return true; return Object.keys(m).some(function (k) { return m[k] !== '' && m[k] != null && !(k === 'side' || (k === 'ang' && +m[k] === 90)); }); }
   /* how much longer the wall is at height z than at the floor, and where: [at the start, at the end] */
   function delta(m, z) {
     var top = (m.hS + m.hE) / 2, zc = Math.max(0, Math.min(top, z)), dt = (m.lenT == null ? m.len : m.lenT) - m.len, d;
@@ -38,12 +48,13 @@ var DBRoomM = window.DBRoomM = (function () {
     else d = top > 0 ? dt * zc / top : 0;
     return m.side === 'L' ? [d, 0] : m.side === 'R' ? [0, d] : [d / 2, d / 2];
   }
-  function range(L, wi, z) { var m = M(L, wi), d = delta(m, z); return [-d[0], m.len + d[1]]; }   // where the wall runs at height z, along it
-  function ceilAt(L, wi, x) { var m = M(L, wi); return m.len > 0 ? m.hS + (m.hE - m.hS) * Math.max(0, Math.min(1, x / m.len)) : m.hS; }
-  function floorAt(L, wi, x) { var m = M(L, wi); return m.len > 0 ? m.fS + (m.fE - m.fS) * Math.max(0, Math.min(1, x / m.len)) : m.fS; }
+  function range(L, wi, z) { var P = polyOf(L, wi); if (P) { var r = cutH(P, z); return r || [0, M(L, wi).len]; } var m = M(L, wi), d = delta(m, z); return [-d[0], m.len + d[1]]; }   // where the wall runs at height z, along it
+  function ceilAt(L, wi, x) { var P = polyOf(L, wi); if (P) { var c = cutV(P, x); return c ? c[1] : polyBox(P)[3]; } var m = M(L, wi); return m.len > 0 ? m.hS + (m.hE - m.hS) * Math.max(0, Math.min(1, x / m.len)) : m.hS; }
+  function floorAt(L, wi, x) { var P = polyOf(L, wi); if (P) { var c = cutV(P, x); return c ? c[0] : 0; } var m = M(L, wi); return m.len > 0 ? m.fS + (m.fE - m.fS) * Math.max(0, Math.min(1, x / m.len)) : m.fS; }
   function leanAt(L, wi, x, z) { var m = M(L, wi), t = m.len > 0 ? Math.max(0, Math.min(1, x / m.len)) : 0, p = m.pS + (m.pE - m.pS) * t, h = ceilAt(L, wi, x); return h > 0 ? p * Math.max(0, Math.min(h, z)) / h : 0; }
   /* the wall as measured, in its own coordinates (x along it, z up): floor-start, up the start corner, the ceiling, down the end corner */
   function outline(L, wi) {
+    var P0 = polyOf(L, wi); if (P0) return P0.map(function (p) { return [+p[0], +p[1]]; });
     var m = M(L, wi), zs = [m.fS], ze = [m.fE];
     if (m.lenM != null) { zs.push(m.zM); ze.push(m.zM); }
     var pts = zs.map(function (z) { return [-delta(m, z)[0], z]; });
@@ -81,16 +92,19 @@ var DBRoomM = window.DBRoomM = (function () {
   function obName(Ly, ob) { var k = 0, i = 0; obsOf(Ly).forEach(function (o) { if (o.type === ob.type) { k++; if (o.id === ob.id) i = k; } }); var t = OB[ob.type] || OB.other; return L_(t.lt, t.en) + (k > 1 ? ' ' + i : ''); }
   function L_(lt, en) { return typeof L === 'function' ? L(lt, en) : (window.S && S.lang === 'en' ? en : lt); }
   function problems(proj, Ly, G, ps, out, bad, h) {
-    if (!Ly) return; var anyM = (Ly.walls || []).some(function (w, wi) { return has(Ly, wi); }), OBS = obsOf(Ly); if (!anyM && !OBS.length) return;
+    if (!Ly) return; DBRoomM._boxes = {}; ps.forEach(function (o) { var v0 = h.vRange(o.c, o.it, Ly); (DBRoomM._boxes[o.it.wall] = DBRoomM._boxes[o.it.wall] || []).push({ n:o.i + 1, x0:h.fx0(o.c, o.it.x), x1:h.fx1(o.c, o.it.x), z0:v0[0], z1:v0[1], name:o.c.name || '' }); });
+    var anyM = (Ly.walls || []).some(function (w, wi) { return has(Ly, wi); }), OBS = obsOf(Ly); if (!anyM && !OBS.length) return;
     ps.forEach(function (o) {
       var c = o.c, it = o.it, wi = it.wall, x0 = h.fx0(c, it.x), x1 = h.fx1(c, it.x), v = h.vRange(c, it, Ly), dep = h.depthF(c), nm = o.i + 1, lv = h.level(c);
       if (has(Ly, wi)) {
-        var m = M(Ly, wi), zz = [v[0], v[1]]; if (m.lenM != null && m.zM > v[0] && m.zM < v[1]) zz.push(m.zM);
+        var m = M(Ly, wi), zz = [v[0], v[1]]; if (m.lenM != null && m.zM > v[0] && m.zM < v[1]) zz.push(m.zM); if (m.poly) m.poly.forEach(function (q) { if (q[1] > v[0] && q[1] < v[1]) zz.push(q[1]); });
         var shortL = 0, shortR = 0, atL = 0, atR = 0;
+        var topC = Math.min(ceilAt(Ly, wi, Math.max(0, x0)), ceilAt(Ly, wi, Math.min(m.len, x1))); if (m.poly) m.poly.forEach(function (q) { if (q[0] > x0 && q[0] < x1) topC = Math.min(topC, ceilAt(Ly, wi, q[0])); });
+        zz = zz.map(function (z) { return Math.max(0.5, Math.min(z, topC - 0.5)); });   // the width is checked under the ceiling (over it is the ceiling check's)
         zz.forEach(function (z) { var rg = range(Ly, wi, z); if (rg[0] - x0 > shortL) { shortL = rg[0] - x0; atL = z; } if (x1 - rg[1] > shortR) { shortR = x1 - rg[1]; atR = z; } });
         if (shortL > 0.5 || shortR > 0.5) { var sL = shortL >= shortR; out.push({ kind:'mwidth', a:o.i, msg:L_('Spintelė ' + nm + ' netelpa: ties ' + fm(sL ? atL : atR) + ' mm aukščiu siena ' + (sL ? 'kairėje' : 'dešinėje') + ' trumpesnė ' + fm(sL ? shortL : shortR) + ' mm (išmatuota)',
           'Cabinet ' + nm + ' does not fit: at ' + fm(sL ? atL : atR) + ' mm up the wall is ' + fm(sL ? shortL : shortR) + ' mm shorter on the ' + (sL ? 'left' : 'right') + ' (measured)') }); bad[c.id] = 1; }
-        var cl = Math.min(ceilAt(Ly, wi, Math.max(0, x0)), ceilAt(Ly, wi, Math.min(m.len, x1)));
+        var xsC = [Math.max(0, x0), Math.min(m.len, x1)]; if (m.poly) m.poly.forEach(function (q) { if (q[0] > x0 && q[0] < x1) xsC.push(q[0]); }); var cl = Math.min.apply(null, xsC.map(function (x) { return ceilAt(Ly, wi, x); }));
         if (v[1] > cl + 0.5) { out.push({ kind:'mceil', a:o.i, msg:L_('Spintelė ' + nm + ' aukštesnė už lubas: lubos ties ja ' + fm(cl) + ' mm, spintelė iki ' + fm(v[1]) + ' mm', 'Cabinet ' + nm + ' is taller than the ceiling: the ceiling there is ' + fm(cl) + ' mm, the cabinet reaches ' + fm(v[1]) + ' mm') }); bad[c.id] = 1; }
         if (lv !== 'wall') { var f0 = floorAt(Ly, wi, x0), f1 = floorAt(Ly, wi, x1), df = Math.abs(f1 - f0), fh = Math.max(f0, f1);
           if (df > 2 || fh > 2) out.push({ kind:'mfloor', a:o.i, msg:L_('Grindys po spintele ' + nm + ' nelygios: ' + fm(f0) + ' … ' + fm(f1) + ' mm — kojelėmis išlyginti, viršus bus ' + fm(v[1] + fh) + ' mm', 'The floor under cabinet ' + nm + ' is uneven: ' + fm(f0) + ' … ' + fm(f1) + ' mm — level it on its legs, its top ends at ' + fm(v[1] + fh) + ' mm') }); }
@@ -175,7 +189,7 @@ var DBRoomM = window.DBRoomM = (function () {
     return out;
   }
   /* ---------------------------------------------------------------- the panel: one wall's measurements and obstacles */
-  function rowBtn(k, Ly) { return ' <button type="button" class="rmm-wb' + (has(Ly, k) || obsOf(Ly).some(function (o) { return o.wall === k; }) ? ' on' : '') + '" data-rmm="wsel" data-v="' + k + '">📐 ' + L_('Matavimai', 'Measured') + '</button>'; }
+  function rowBtn(k, Ly) { return ' <button type="button" class="rmm-wb' + (has(Ly, k) || obsOf(Ly).some(function (o) { return o.wall === k; }) ? ' on' : '') + '" data-rmm="sketch" data-v="' + k + '">✏️ ' + L_('Eskizas', 'Sketch') + '</button>'; }
   function roomBlock(Ly, G) {
     var s = '', gp = gapEnd(Ly);
     if (G.length === 4) {
@@ -242,6 +256,6 @@ var DBRoomM = window.DBRoomM = (function () {
         if (k2 === 'type') { if (OB[v2]) ob.type = v2; return; }
         var x2 = String(v2).trim() === '' ? '' : n(v2); if (x2 === null) return; if ((k2 === 'w' || k2 === 'd') && x2 !== '' && x2 <= 0) return; ob[k2] = x2; }); }
   }, true);
-  return { M:M, has:has, delta:delta, range:range, ceilAt:ceilAt, floorAt:floorAt, leanAt:leanAt, outline:outline, geo:geo, gapEnd:gapEnd, anglesFromDiag:anglesFromDiag, norm:norm,
+  return { polyOf:polyOf, cutH:cutH, cutV:cutV, polyBox:polyBox, apply:apply, st:st, fm:fm, L_:L_, M:M, has:has, delta:delta, range:range, ceilAt:ceilAt, floorAt:floorAt, leanAt:leanAt, outline:outline, geo:geo, gapEnd:gapEnd, anglesFromDiag:anglesFromDiag, norm:norm,
            problems:problems, frontWall:frontWall, frontObst:frontObst, planMarks:planMarks, obst3d:obst3d, sheetWall:sheetWall, rowBtn:rowBtn, roomBlock:roomBlock, inspector:inspector, obsOf:obsOf, OB:OB };
 })();
