@@ -92,7 +92,7 @@ var DBRoomM = window.DBRoomM = (function () {
   function obName(Ly, ob) { var k = 0, i = 0; obsOf(Ly).forEach(function (o) { if (o.type === ob.type) { k++; if (o.id === ob.id) i = k; } }); var t = OB[ob.type] || OB.other; return L_(t.lt, t.en) + (k > 1 ? ' ' + i : ''); }
   function L_(lt, en) { return typeof L === 'function' ? L(lt, en) : (window.S && S.lang === 'en' ? en : lt); }
   function problems(proj, Ly, G, ps, out, bad, h) {
-    if (!Ly) return; DBRoomM._boxes = {}; ps.forEach(function (o) { var v0 = h.vRange(o.c, o.it, Ly); (DBRoomM._boxes[o.it.wall] = DBRoomM._boxes[o.it.wall] || []).push({ n:o.i + 1, x0:h.fx0(o.c, o.it.x), x1:h.fx1(o.c, o.it.x), z0:v0[0], z1:v0[1], name:o.c.name || '' }); });
+    if (!Ly) return; DBRoomM._boxes = {}; ps.forEach(function (o) { var v0 = h.vRange(o.c, o.it, Ly); (DBRoomM._boxes[o.it.wall] = DBRoomM._boxes[o.it.wall] || []).push({ n:o.i + 1, x0:h.fx0(o.c, o.it.x), x1:h.fx1(o.c, o.it.x), z0:v0[0], z1:v0[1], name:o.c.name || '', gap:+o.it.gap > 0 ? +o.it.gap : 0 }); });
     var anyM = (Ly.walls || []).some(function (w, wi) { return has(Ly, wi); }), OBS = obsOf(Ly); if (!anyM && !OBS.length) return;
     ps.forEach(function (o) {
       var c = o.c, it = o.it, wi = it.wall, x0 = h.fx0(c, it.x), x1 = h.fx1(c, it.x), v = h.vRange(c, it, Ly), dep = h.depthF(c), nm = o.i + 1, lv = h.level(c);
@@ -160,6 +160,10 @@ var DBRoomM = window.DBRoomM = (function () {
     var gp = gapEnd(Ly); if (gp != null && gp > 1 && gp < 400 && G.length >= 3) { var lg = G[G.length - 1], e = [lg.P[0] + lg.d[0] * lg.len, lg.P[1] + lg.d[1] * lg.len];
       s += '<line class="rmm-gap" x1="' + pX(e[0]).toFixed(1) + '" y1="' + pY(e[1]).toFixed(1) + '" x2="' + pX(G[0].P[0]).toFixed(1) + '" y2="' + pY(G[0].P[1]).toFixed(1) + '"/>' +
         '<text class="rmm-t" x="' + pX((e[0] + G[0].P[0]) / 2).toFixed(1) + '" y="' + (pY((e[1] + G[0].P[1]) / 2) - 6).toFixed(1) + '" text-anchor="middle">' + esc2(L_('neužsidaro ', 'gap ') + fm(gp)) + '</text>'; }
+    Object.keys(DBRoomM._boxes || {}).forEach(function (wk) { var g = G[+wk]; if (!g) return; DBRoomM._boxes[wk].forEach(function (b) { if (!(b.gap > 0)) return;   // a cabinet off the wall: its gap
+      var m = (b.x0 + b.x1) / 2, A = [g.P[0] + g.d[0] * m, g.P[1] + g.d[1] * m], B = [A[0] + g.n[0] * b.gap, A[1] + g.n[1] * b.gap];
+      s += '<line class="rmm-gapl" x1="' + pX(A[0]).toFixed(1) + '" y1="' + pY(A[1]).toFixed(1) + '" x2="' + pX(B[0]).toFixed(1) + '" y2="' + pY(B[1]).toFixed(1) + '"/>' +
+        '<text class="rmm-t" x="' + (pX(B[0]) + g.n[0] * 12 + g.d[0] * 6).toFixed(1) + '" y="' + (pY(B[1]) + g.n[1] * 12 + 4).toFixed(1) + '" text-anchor="middle">↕ ' + esc2(fm(b.gap)) + '</text>'; }); });
     obsOf(Ly).forEach(function (ob) { var g = G[ob.wall]; if (!g) return; var q = function (a, b) { return [g.P[0] + g.d[0] * a + g.n[0] * b, g.P[1] + g.d[1] * a + g.n[1] * b]; };
       s += '<polygon class="rmm-ob" points="' + [q(ob.x, 0), q(ob.x + ob.w, 0), q(ob.x + ob.w, ob.d), q(ob.x, ob.d)].map(function (p) { return pX(p[0]).toFixed(1) + ',' + pY(p[1]).toFixed(1); }).join(' ') + '"><title>' + esc2(obName(Ly, ob)) + '</title></polygon>'; });
     return s;

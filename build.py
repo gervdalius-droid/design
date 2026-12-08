@@ -319,6 +319,8 @@ from room_patches import PATCHES as ROOM_PATCHES   # the measured room (src/ui/4
 PATCHES = PATCHES + ROOM_PATCHES
 from drawer_patches import PATCHES as DRAWER_PATCHES   # drawer box joints: two confirmats, front and back aligned
 PATCHES = PATCHES + DRAWER_PATCHES
+from gap_patches import PATCHES as GAP_PATCHES   # cabinets standing off the wall
+PATCHES = PATCHES + GAP_PATCHES
 
 def patched(n, t):
     for (m, old, new) in PATCHES:
