@@ -463,7 +463,9 @@ function nveSecEditor(c, s, i, z, zoneHtml0) {
     var hws = ['BLUM TANDEMBOX', 'BLUM LEGRABOX', 'BLUM MERIVOBOX', 'BLUM TANDEM', 'BLUM MOVENTO', 'GTV KULKINIAI H45', 'DTC KULKINIAI H45', 'DTC PASLĖPTI'], rl = railLengths(s.hw);
     f += nveStep(t('nDr'), b + 'nDrawers', s.nDrawers, num(s.nDrawers) > 1 ? '' : L('fasadas ', 'front ') + fmt(secH - g) + ' mm') +
       fS(t('runner'), b + 'hw', s.hw, [['BLUM TANDEMBOX', 'Blum TANDEMBOX'], ['BLUM LEGRABOX', 'Blum LEGRABOX'], ['BLUM MERIVOBOX', 'Blum MERIVOBOX'], ['BLUM TANDEM', 'Blum TANDEM'], ['BLUM MOVENTO', 'Blum MOVENTO'], ['GTV KULKINIAI H45', t('rGtv')], ['DTC KULKINIAI H45', t('rDtc')], ['DTC PASLĖPTI', t('rDtcU')]].concat(hws.indexOf(s.hw) < 0 ? [[s.hw, s.hw]] : [])) +
-      fS(t('rail'), b + 'rail', s.rail, rl.concat(rl.indexOf(num(s.rail)) < 0 ? [num(s.rail)] : []).map(function (v) { return [v, v + ' mm']; })) + mvFields(b, s);
+      fS(t('rail'), b + 'rail', s.rail, rl.concat(rl.indexOf(num(s.rail)) < 0 ? [num(s.rail)] : []).map(function (v) { return [v, v + ' mm']; })) + mvFields(b, s) +
+      (s.hw === 'BLUM TANDEMBOX' ? nveStep(L('Vidinis stalčius viršuje', 'Inner drawer at the top'), b + 'innerDrawers', Math.max(0, Math.round(num(s.innerDrawers) || 0)), L('už viršutinio fasado — stalo įrankiams', 'behind the upper front — for cutlery')) +
+        (num(s.innerDrawers) > 0 ? segF(L('Vidinio stalčiaus aukštis', 'Inner drawer height'), b + 'innerType', s.innerType || 'M', [['M', 'M · 106'], ['C', 'C · 192'], ['D', 'D · 224']]) : '') : '');
   } else if (kk === 'fridge') {
     var th0 = num(c.thick) || 18;
     f += fS(t('fridgeN'), b + 'nDoors', Math.max(1, Math.min(2, Math.round(num(s.nDoors) || 2))), [[1, t('fridge1')], [2, t('fridge2')]]) +
@@ -481,6 +483,8 @@ function nveSecEditor(c, s, i, z, zoneHtml0) {
       (s.hinge === 'BE FURNITŪROS' ? '' : segF(t('hingeN'), b + 'hingeN', +s.hingeN >= 2 ? String(Math.round(+s.hingeN)) : 'auto', [['auto', t('hsAuto') + ' (' + E.hingesPerDoor(stack ? secH / Math.max(1, nd || 1) - g : secH - g) + ')'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']], true)) +
       nveStep(t('shelves'), b + 'shelves', s.shelves) + (num(s.shelves) > 0 ? segF(L('Lentynos', 'Shelves are'), b + 'shelfAdj', s.shelfAdj !== false, [['true', t('adj')], ['false', t('fixed')]]) : '') +
       nveInner(b, s, secH) +
+      (stack || s.hinge === 'BE FURNITŪROS' ? '' : segF(L('Aklas fasadas (kampinė)', 'Blind front (corner)'), b + 'blindSide', s.blindSide === 'L' || s.blindSide === 'R' ? s.blindSide : 'none', [['none', L('Nėra', 'None')], ['L', L('Kairėje', 'Left')], ['R', L('Dešinėje', 'Right')]]) +
+        (s.blindSide === 'L' || s.blindSide === 'R' ? fN(L('Aklo fasado plotis, mm', 'Blind front width, mm'), b + 'blindW', s.blindW || 597) : '')) +
       (under && under.kind === 'open' ? fN(L('Durys žemiau, ant nišos, mm', 'Doors lower, over the niche, mm'), b + 'frontDrop', s.frontDrop || 0) : '') +
       (c.type === 'ŪKINĖ' || c.robe || num(s.hang) > 0 ? nveStep(L('Pakabos vamzdžių', 'Hanging rails'), b + 'hang', s.hang || 0, L('po viršutine lentyna', 'under the top shelf')) : '');
   } else if (kk === 'open') {

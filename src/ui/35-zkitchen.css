@@ -1,0 +1,4 @@
+/* 35-zkitchen.js: a group with more cabinets than fit one row wraps them instead of running off the page */
+.nvh-grp{max-width:100%}
+.nvh-pres{grid-template-columns:repeat(auto-fill,var(--cw,204px));width:min(calc(var(--n) * (var(--cw,204px) + 12px) - 12px),calc(100vw - 250px))}
+@media (max-width:860px){.nvh-pres{width:auto}}

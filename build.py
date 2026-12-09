@@ -125,7 +125,7 @@ PATCHES = [
                "    var k = f.col || 0, s2 = (c.sections || []).filter(function (q) { return Math.min(cols - 1, Math.max(0, Math.floor(+q.col || 0))) === k; })[f.sec] || {}, rail = +(f.inner ? f.rail : s2.rail) || 500;\n"
                "    var lbl2 = (f.inner ? 'vidinis stalčius ' : 'stalčius ') + (cols > 1 ? (k + 1) + '.' : '') + (f.sec + 1) + '.' + (f.idx + 1), up = +rt.up;\n"
                "    var innerTop = (topFull ? H - t : (rl.front === 'v' ? H - rw : H - t)) - 3, nb = nBox + 1;\n"
-               "    var res = tbParts({ x0:ix0(k), x1:ix1(k), y0:+f.set || 0, axis:Math.max(t + up, f.bottom + (f.inner ? 0 : +rt.fa || 0) + up), top:Math.min(f.bottom + f.h - +R.tbox.topGap, innerTop), rail:rail,\n"
+               "    var res = tbParts({ x0:ix0(k), x1:ix1(k), y0:+f.set || 0, axis:Math.max(t + up, f.bottom + (f.inner ? 0 : +rt.fa || 0) + up), top:Math.min(f.bottom + f.h - +R.tbox.topGap, innerTop, f.boxTop != null ? f.boxTop : 1e9), rail:rail,\n"
                "      want:f.inner ? f.tbH : s2.tbH, name:function (q) { return nm('STALC' + nb + '_' + q); }, mat:mDrw, matOwn:!!mat.drawer, carcT:t, eb:eCarc, pname:f.pname, lbl:lbl2 }, warnOnce);\n"
                "    if (!res) return;\n"
                "    nBox++; res.parts.forEach(function (q) { out.push(q); }); res.hw.forEach(function (h) { hw.push(h); });\n"
@@ -321,6 +321,8 @@ from drawer_patches import PATCHES as DRAWER_PATCHES   # drawer box joints: two 
 PATCHES = PATCHES + DRAWER_PATCHES
 from gap_patches import PATCHES as GAP_PATCHES   # cabinets standing off the wall
 PATCHES = PATCHES + GAP_PATCHES
+from kitchen_patches import PATCHES as KITCHEN_PATCHES   # inner drawer behind a drawer front, blind corner fronts
+PATCHES = PATCHES + KITCHEN_PATCHES
 
 def patched(n, t):
     for (m, old, new) in PATCHES:
