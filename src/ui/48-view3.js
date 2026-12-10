@@ -351,7 +351,14 @@ function nv3Build() {
       var hx = m.hingeLeft ? x : x + w; g.position.set(hx, 0, 0); inner.position.set(-hx, 0, 0);
       NV3.moving.push({ g: g, door: true, sign: m.hingeLeft ? -1 : 1, hinged: m.hinged !== false });
       var hvM = window.DBFit && window.DBFit.HINGES && window.DBFit.HINGES[(m.hA && m.hA.app) || (m.inset ? 'inset' : 'full')], hvOk = hvM && window.DBFit.has(hvM.name);   // the door's own Blum hinge: full / half overlay / inset
-      if (NV3.hw && m.hinged !== false && (!m.inset || hvOk) && !(m.hA && m.hA.app === 'inline')) (m.ys || []).forEach(function (yy) {   /* an in-line hinge (on a fixed front): no model of it yet */
+      var hvV = m.hA && m.hA.app === 'inline' && window.DBFit && window.DBFit.HINGES && window.DBFit.HINGES.inline;   // in-line 79B9550 on a fixed front (corner cabinet)
+      if (NV3.hw && m.hinged !== false && hvV && window.DBFit.has(hvV.name)) (m.ys || []).forEach(function (yy) {   /* plate (173H7130) and arm on the fixed front's back, the cup in the door: all in the fronts' plane */
+        var hz = z + yy, lft = !!m.hingeLeft, cxV = lft ? x + m.hA.cup : x + w - m.hA.cup, mapV = function (sx, sy, sz) { return [lft ? cxV + (sz - hvV.cupZ) : cxV - (sz - hvV.cupZ), hvV.backX - sx, hz + sy]; };
+        var armV = nv3Fit(hvV.name, 0, mapV, '#a3adb2', lft); if (armV) root.add(armV);
+        var pltV = window.DBFit.has(hvV.plate) && nv3Fit(hvV.plate, 0, mapV, '#8f989d', lft); if (pltV) root.add(pltV);
+        if (showF) { var cupV = nv3Fit(hvV.name, 1, mapV, '#c6cdd1', lft); if (cupV) inner.add(cupV); }
+      });
+      if (NV3.hw && m.hinged !== false && (!m.inset || hvOk) && !(m.hA && m.hA.app === 'inline')) (m.ys || []).forEach(function (yy) {
         var hz = z + yy, F = window.DBFit, cupE = m.hA ? m.hA.cup : +((E.R.hinge || {}).cupFromEdge) || 22.5, right = !m.hingeLeft, cxp = right ? x + w - cupE : x + cupE;
         if (hvOk || (F && F.has('hinge'))) {   // Blum CLIP top from its model: plate and arm on the side, the cup and its links on the door
           var HG = F.HINGE, mdl = hvOk ? hvM.name : 'hinge', cX = hvOk ? hvM.cupX : HG.cupX, mapH = function (sx, sy, sz) { return [right ? cxp + (sx - cX) : cxp - (sx - cX), -(sz - HG.doorZ), hz + sy]; };

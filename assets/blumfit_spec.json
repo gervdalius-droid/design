@@ -13,4 +13,6 @@
  "moRunner":{"file":"760H5000SU_46493635.step","defl":1.2,"maxPr":6},
  "hk":{"file":"22K2700_44530351.step","defl":0.8},
  "hl":{"file":"22L2500_49708491.step","defl":0.8},
- "hf":{"file":"22F2500_47736954.step","defl":0.8}}
+ "hf":{"file":"22F2500_47736954.step","defl":0.8},
+ "hingeV":{"file":"79B9550_44039066.step","split":25},
+ "plateV":{"file":"173H7130_sw.step"}}
