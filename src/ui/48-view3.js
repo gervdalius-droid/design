@@ -351,7 +351,7 @@ function nv3Build() {
       var hx = m.hingeLeft ? x : x + w; g.position.set(hx, 0, 0); inner.position.set(-hx, 0, 0);
       NV3.moving.push({ g: g, door: true, sign: m.hingeLeft ? -1 : 1, hinged: m.hinged !== false });
       var hvM = window.DBFit && window.DBFit.HINGES && window.DBFit.HINGES[(m.hA && m.hA.app) || (m.inset ? 'inset' : 'full')], hvOk = hvM && window.DBFit.has(hvM.name);   // the door's own Blum hinge: full / half overlay / inset
-      if (NV3.hw && m.hinged !== false && (!m.inset || hvOk)) (m.ys || []).forEach(function (yy) {
+      if (NV3.hw && m.hinged !== false && (!m.inset || hvOk) && !(m.hA && m.hA.app === 'inline')) (m.ys || []).forEach(function (yy) {   /* an in-line hinge (on a fixed front): no model of it yet */
         var hz = z + yy, F = window.DBFit, cupE = m.hA ? m.hA.cup : +((E.R.hinge || {}).cupFromEdge) || 22.5, right = !m.hingeLeft, cxp = right ? x + w - cupE : x + cupE;
         if (hvOk || (F && F.has('hinge'))) {   // Blum CLIP top from its model: plate and arm on the side, the cup and its links on the door
           var HG = F.HINGE, mdl = hvOk ? hvM.name : 'hinge', cX = hvOk ? hvM.cupX : HG.cupX, mapH = function (sx, sy, sz) { return [right ? cxp + (sx - cX) : cxp - (sx - cX), -(sz - HG.doorZ), hz + sy]; };

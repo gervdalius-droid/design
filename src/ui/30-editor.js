@@ -484,7 +484,8 @@ function nveSecEditor(c, s, i, z, zoneHtml0) {
       nveStep(t('shelves'), b + 'shelves', s.shelves) + (num(s.shelves) > 0 ? segF(L('Lentynos', 'Shelves are'), b + 'shelfAdj', s.shelfAdj !== false, [['true', t('adj')], ['false', t('fixed')]]) : '') +
       nveInner(b, s, secH) +
       (stack || s.hinge === 'BE FURNITŪROS' ? '' : segF(L('Aklas fasadas (kampinė)', 'Blind front (corner)'), b + 'blindSide', s.blindSide === 'L' || s.blindSide === 'R' ? s.blindSide : 'none', [['none', L('Nėra', 'None')], ['L', L('Kairėje', 'Left')], ['R', L('Dešinėje', 'Right')]]) +
-        (s.blindSide === 'L' || s.blindSide === 'R' ? fN(L('Aklo fasado plotis, mm', 'Blind front width, mm'), b + 'blindW', s.blindW || 597) : '')) +
+        (s.blindSide === 'L' || s.blindSide === 'R' ? fN(L('Aklos zonos plotis, mm', 'Blind zone width, mm'), b + 'blindW', s.blindW || 597) + fN(L('Fiksuotas fasadas prie durų, mm', 'Fixed front by the door, mm'), b + 'blindFix', s.blindFix || 200) +
+          '<p class="nv-hint nve-wide">' + esc(L('Aklos zonos galas — skydas iš korpuso plokštės (už gretimos spintelės), prie durų — fiksuotas fasadas; durys kabinamos ant jo Blum 79B9550 vienos plokštumos lankstais.', 'The blind end is a cover of carcass board (behind the next cabinet), by the door a fixed front; the door hangs on it with Blum 79B9550 in-line hinges.')) + '</p>' : '')) +
       (under && under.kind === 'open' ? fN(L('Durys žemiau, ant nišos, mm', 'Doors lower, over the niche, mm'), b + 'frontDrop', s.frontDrop || 0) : '') +
       (c.type === 'ŪKINĖ' || c.robe || num(s.hang) > 0 ? nveStep(L('Pakabos vamzdžių', 'Hanging rails'), b + 'hang', s.hang || 0, L('po viršutine lentyna', 'under the top shelf')) : '');
   } else if (kk === 'open') {

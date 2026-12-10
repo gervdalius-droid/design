@@ -322,7 +322,8 @@ PATCHES = PATCHES + DRAWER_PATCHES
 from gap_patches import PATCHES as GAP_PATCHES   # cabinets standing off the wall
 PATCHES = PATCHES + GAP_PATCHES
 from kitchen_patches import PATCHES as KITCHEN_PATCHES   # inner drawer behind a drawer front, blind corner fronts
-PATCHES = PATCHES + KITCHEN_PATCHES
+from kitchen_patches import INLINE as KITCHEN_INLINE
+PATCHES = PATCHES + KITCHEN_PATCHES + KITCHEN_INLINE
 
 def patched(n, t):
     for (m, old, new) in PATCHES:

@@ -25,10 +25,10 @@ T.lt.pWallCornerL = 'Pakabinama kampinė, aklas kairėje'; T.en.pWallCornerL = '
 T.lt.pWallCornerR = 'Pakabinama kampinė, aklas dešinėje'; T.en.pWallCornerR = 'Wall corner, blind on the right';
 var nvkBase = PRESETS.length;
 [ { k: 'pCutlery', type: 'PASTATOMOS', W: 600, H: KIT.baseH, D: KIT.baseD, secs: [['drawers', { fill: true, nDrawers: 2, hw: 'BLUM TANDEMBOX', rail: 500, innerDrawers: 1, innerType: 'M' }]] },
-  { k: 'pCornerL', type: 'PASTATOMOS', W: 1100, H: KIT.baseH, D: KIT.baseD, secs: [['doors', { fill: true, nDoors: 1, shelves: 1, blindSide: 'L', blindW: 597 }]] },
-  { k: 'pCornerR', type: 'PASTATOMOS', W: 1100, H: KIT.baseH, D: KIT.baseD, secs: [['doors', { fill: true, nDoors: 1, shelves: 1, blindSide: 'R', blindW: 597 }]] },
-  { k: 'pWallCornerL', type: 'PAKABINAMOS', W: 900, H: 720, D: kitWallD(), secs: [['doors', { fill: true, nDoors: 1, shelves: 2, blindSide: 'L', blindW: 327 }]] },
-  { k: 'pWallCornerR', type: 'PAKABINAMOS', W: 900, H: 720, D: kitWallD(), secs: [['doors', { fill: true, nDoors: 1, shelves: 2, blindSide: 'R', blindW: 327 }]] }
+  { k: 'pCornerL', type: 'PASTATOMOS', W: 1100, H: KIT.baseH, D: KIT.baseD, secs: [['doors', { fill: true, nDoors: 1, shelves: 1, blindSide: 'L', blindW: 597, blindFix: 200 }]] },
+  { k: 'pCornerR', type: 'PASTATOMOS', W: 1100, H: KIT.baseH, D: KIT.baseD, secs: [['doors', { fill: true, nDoors: 1, shelves: 1, blindSide: 'R', blindW: 597, blindFix: 200 }]] },
+  { k: 'pWallCornerL', type: 'PAKABINAMOS', W: 900, H: 720, D: kitWallD(), secs: [['doors', { fill: true, nDoors: 1, shelves: 2, blindSide: 'L', blindW: 327, blindFix: 200 }]] },
+  { k: 'pWallCornerR', type: 'PAKABINAMOS', W: 900, H: 720, D: kitWallD(), secs: [['doors', { fill: true, nDoors: 1, shelves: 2, blindSide: 'R', blindW: 327, blindFix: 200 }]] }
 ].forEach(function (p) { PRESETS.push(p); });
 var nvkFrom = fromPreset;
 fromPreset = function (pr) {
@@ -48,8 +48,8 @@ fromPreset = function (pr) {
 })();
 Object.assign(NVH_DESC, {
   pCutlery: ['Du stalčiai, už viršutinio fasado — vidinis stalčius įrankiams.', 'Two drawers; behind the upper front an inner drawer for cutlery.'],
-  pCornerL: ['Aklas kampas kairėje (597 fiksuotas fasadas), durys dešinėje; be pertvaros.', 'Blind corner on the left (a 597 fixed front), the door on the right; no partition.'],
-  pCornerR: ['Aklas kampas dešinėje (597 fiksuotas fasadas), durys kairėje; be pertvaros.', 'Blind corner on the right (a 597 fixed front), the door on the left; no partition.'],
-  pWallCornerL: ['Pakabinama, aklas kampas kairėje (327), durys dešinėje.', 'Hanging, blind corner on the left (327), the door on the right.'],
-  pWallCornerR: ['Pakabinama, aklas kampas dešinėje (327), durys kairėje.', 'Hanging, blind corner on the right (327), the door on the left.']
+  pCornerL: ['Aklas kampas kairėje: skydas iš korpuso plokštės + fiksuotas 200 fasadas, durys ant jo (vienos plokštumos lankstai).', 'Blind corner on the left: a carcass-board cover + a fixed 200 front, the door hung on it (in-line hinges).'],
+  pCornerR: ['Aklas kampas dešinėje: skydas iš korpuso plokštės + fiksuotas 200 fasadas, durys ant jo (vienos plokštumos lankstai).', 'Blind corner on the right: a carcass-board cover + a fixed 200 front, the door hung on it (in-line hinges).'],
+  pWallCornerL: ['Pakabinama, aklas kampas kairėje: skydas + fiksuotas 200 fasadas, durys ant jo.', 'Hanging, blind corner on the left: a cover + a fixed 200 front, the door hung on it.'],
+  pWallCornerR: ['Pakabinama, aklas kampas dešinėje: skydas + fiksuotas 200 fasadas, durys ant jo.', 'Hanging, blind corner on the right: a cover + a fixed 200 front, the door hung on it.']
 });
