@@ -14,9 +14,12 @@ Local only for now: projects are kept in this browser; the workshop sign-in and 
 - Checks at the field, on the cabinet, on the stage — and a gate: errors and open confirmations lock the downloads,
   warnings have to be acknowledged (`docs/CHECKS.md`).
 - Undo / redo for everything (Ctrl+Z).
+- A free construction is drawn as **spaces**: drag a line across a space for a shelf, up and down for a partition;
+  sizes are mm, %, formulas and variables, so a new width or height recalculates every board, joint and program
+  (`docs/SPACES.md`).
 
 ## For development
-`docs/ARCHITECTURE.md` (how the new interface sits on the live code), `docs/DESIGN.md` (the design),
+`docs/ARCHITECTURE.md` (how the new interface sits on the live code), `docs/DESIGN.md` (the design), `docs/SPACES.md` (constructions drawn as spaces),
 `docs/map/` (the map of the live app this was built from).
 
 ```

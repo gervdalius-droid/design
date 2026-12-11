@@ -322,7 +322,7 @@ NVSTAGE.cab = function (info) {
   nveSync(c);
   var tp = nvTopicCur(c); if (tp) NV.topic = tp.key;
   NV.eScroll = keep && { key: c.id + '|' + NV.topic + '|' + NV.eSid, was: keep };
-  var box = c.kind === 'box', view3 = box || NV.view === '3d', body;
+  var box = c.kind === 'box', spc = box && typeof nspOn === 'function' && nspOn(c), view3 = spc ? nspView() === '3d' : (box || NV.view === '3d'), body;   // a construction drawn as spaces (72-spaces.js): its drawing or the 3-D view
   try { body = tp ? tp.body(c, inf) : '<div class="editor nve-live">' + (c.kind ? '' : cabBar(c)) + stepNav(c, inf) + oneStep(viewEditor(c), c, inf) + '</div>'; } catch (e) { if (window.console) console.error(e); body = '<div class="nv-issue error">' + L('Šios temos parodyti nepavyko: ', 'This topic could not be shown: ') + esc(String(e && e.message || e)) + '</div>'; }
   if (typeof nvxFirst === 'function') body = nvxFirst(c) + body;   // the first cabinet's checklist (70-firstrun.js)
   var pic = view3 ? null : nvePicture(c, inf);
@@ -332,9 +332,9 @@ NVSTAGE.cab = function (info) {
       '<button type="button" class="nve-new" data-act="pick">' + t('newCab') + '</button></aside>' +
     '<section class="nve-canvas nv-card" aria-label="' + esc(L('Spintelės vaizdas', 'Cabinet picture')) + '">' +
       '<header class="nve-chead"><div class="nve-ctitle" data-live="ehead">' + nveHead(c) + '</div>' +
-        (box ? '' : '<div class="seg nve-view" role="group" aria-label="' + esc(L('Vaizdas', 'View')) + '">' + [['3d', '3D'], ['front', L('Brėžinys', 'Drawing')]].map(function (o) { var on = (NV.view === '3d' ? '3d' : 'front') === o[0]; return '<button type="button" id="nve-view-' + o[0] + '" data-nv="view" data-v="' + o[0] + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '">' + o[1] + '</button>'; }).join('') + '</div>') + '</header>' +
+        (spc ? nspViewSeg() : box ? '' : '<div class="seg nve-view" role="group" aria-label="' + esc(L('Vaizdas', 'View')) + '">' + [['3d', '3D'], ['front', L('Brėžinys', 'Drawing')]].map(function (o) { var on = (NV.view === '3d' ? '3d' : 'front') === o[0]; return '<button type="button" id="nve-view-' + o[0] + '" data-nv="view" data-v="' + o[0] + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '">' + o[1] + '</button>'; }).join('') + '</div>') + '</header>' +
       (view3 ? '<div class="nve-3d">' + ((typeof nv3Html === 'function' && nv3Html()) || '<div id="assembly-preview"></div>') + '</div>'
-        : '<div class="nve-stage' + (c.kind || c.dishwasher ? ' plain' : '') + '"><div class="nve-pic" data-live="epic" style="--a:' + pic.a.toFixed(4) + '">' + pic.html + '</div></div>' +
+        : (spc ? nspTools() : '') + '<div class="nve-stage' + (c.kind || c.dishwasher ? ' plain' : '') + (spc ? ' nsp-stage' + (NV.sp.tool === 'line' ? ' drawing' : '') : '') + '"><div class="nve-pic" data-live="epic" style="--a:' + pic.a.toFixed(4) + '">' + pic.html + '</div></div>' +
           (c.kind || c.dishwasher ? '' : '<p class="nve-tip">' + L('Spustelėkite sekciją, kad ją keistumėte · „+“ prideda naują viršuje', 'Click a section to change it · "+" adds a new one on top') + '</p>')) +
       '<div class="nve-iss" data-live="eissues" aria-label="' + esc(L('Šios spintelės pastabos', 'Issues of this cabinet')) + '">' + nveIssues() + '</div>' +
     '</section>' +

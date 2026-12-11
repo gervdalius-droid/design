@@ -11,6 +11,7 @@ window.__nv = {
   topics: function () { return typeof NVTOPICS !== 'undefined' ? NVTOPICS : []; },
   /* the drawing on a part: a program point → where it is on the screen (tests click there) */
   skScreen: function (x, y) { var X = skCtx(), sv = document.querySelector('.sk-svg'); if (!X || !sv) return null; var d = X.F.to(x, y), pt = sv.createSVGPoint(); pt.x = d[0]; pt.y = -d[1]; var q = pt.matrixTransform(sv.getScreenCTM()); return [q.x, q.y]; },
+  spScreen: function (x, z) { return typeof nspScreen === 'function' ? nspScreen(x, z) : null; },   // the drawing of a construction in spaces (72-spaces.js)
   skShapes: function () { var X = skCtx(); return X ? X.list : null; },
   routeNotes: function (p, n) { return nvqNotes(p, n); },
   snap: function (c, r, box) { return nvdSnap(c, r, box); },   // the sheet's 3-D assembly picture (66-drwsnap.js)

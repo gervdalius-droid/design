@@ -119,8 +119,14 @@ function knSetup() {   // matpick.js loads after this page's own script
   MatPick.onChange(function () { setTimeout(knMark, 0); });
 }
 if (document.readyState === 'loading') document.addEventListener('DOMContentLoaded', knSetup); else setTimeout(knSetup, 0);
+/* a material written and committed (Enter, a pick): its list of names closes — it stayed open over the fields under it until the
+   field lost its focus, and a click meant for the field below picked a name instead */
+var knShutAt = 0;   // the page draws itself again after the change and gives the field its focus back, which opens the list again: shut once more after that
+app.addEventListener('change', function (e) { var el = e.target; if (window.MatPick && el && el.tagName === 'INPUT' && knKindOf(el)) { knShutAt = Date.now(); try { MatPick.close(); } catch (er) {} } });
 (function () {   // after every drawing of the page: mark the unknown names
   if (typeof render !== 'function') return;
   var r0 = render;
-  render = function () { var x = r0.apply(this, arguments); try { knMark(); } catch (e) {} return x; };
+  render = function () { var x = r0.apply(this, arguments); try { knMark(); } catch (e) {}
+    if (Date.now() - knShutAt < 800) setTimeout(function () { try { if (window.MatPick) MatPick.close(); } catch (e) {} }, 0);
+    return x; };
 })();

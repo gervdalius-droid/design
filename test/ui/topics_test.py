@@ -162,8 +162,8 @@ def walk(a, name, expect):
     js(a.c, "__nv.S.lang='lt';__nv.NV.view='front'")
 
 
-NORMAL = ["body", "joints", "mats", "addons", "cnc", "review"]
-BOX = ["bx-dims", "bx-boards", "bx-inner", "bx-fronts", "joints", "mats", "addons", "review"]
+NORMAL = ["body", "mats", "review", "joints", "addons", "cnc"]   # Peržiūra right after the materials, the optional ones after it (70-firstrun.js)
+BOX = ["bx-dims", "bx-space", "bx-boards", "mats", "review", "joints", "addons"]   # a new construction is drawn as spaces (72-spaces.js): the old inside / fronts hide
 
 
 # ---------------------------------------------------------------- 1. walk
@@ -175,7 +175,7 @@ def test_walk(a):
         a.sel(i)
         walk(a, "example %d" % (i + 1), NORMAL)
     ok(js(a.c, SNAP) == before, "walking the topics changes neither the project nor the engine's output")
-    for key, expect in (("pTall", NORMAL), ("pFridge", NORMAL), ("pDish", ["mats", "addons", "review"]), ("pPanel", ["panel", "review"]), ("pBox", BOX)):
+    for key, expect in (("pTall", NORMAL), ("pFridge", NORMAL), ("pDish", ["mats", "review", "addons"]), ("pPanel", ["panel", "review"]), ("pBox", BOX)):
         a.add_preset(key)
         snap = js(a.c, SNAP)
         walk(a, key, expect)
@@ -342,10 +342,11 @@ def test_review(a):
     ok(js(a.c, "document.querySelectorAll('.nvt-review .nv-issue.warn').length") == n["warn"], "every warning of the cabinet is listed (%d)" % n["warn"])
     ok(js(a.c, "document.querySelectorAll('.nvt-review .nv-issue.error').length") == n["error"], "every error of the cabinet is listed (%d)" % n["error"])
     ok(has(a, "#nvt-cf-jc.todo") and has(a, "#nvt-cf-ec.todo"), "both confirmations open"); ok(not has(a, ".nvt-ready"), "not ready yet")
-    a.c.click("#nvt-cf-jc [data-act=jcopen]"); time.sleep(0.4); ok(js(a.c, "__nv.NV.topic") == "joints" and not js(a.c, "__nv.S.jcheck") and has(a, "[data-nv=nvjOk]"), "the joints review leads to the topic Jungtys")
+    ok(has(a, "#nvt-cf-jc [data-nv=rvOk][disabled]"), "Peržiūra: confirming waits until the joints were looked at")
+    a.c.click("#nvt-cf-jc .nvx-rv-edit"); time.sleep(0.4); ok(js(a.c, "__nv.NV.topic") == "joints" and has(a, "[data-nv=nvjOk]"), "'Keisti jungtis' leads to the topic Jungtys")
     a.c.click("[data-nv=nvjOk]"); time.sleep(0.4); a.place("review"); ok(bool(a.cab("c.jointsOk")) and has(a, "#nvt-cf-jc.ok"), "joints confirmed in Jungtys")
-    a.c.click("#nvt-cf-ec [data-act=ecopen]"); time.sleep(0.4); ok(js(a.c, "__nv.S.echeck") is True and has(a, "[data-act=ecok]"), "the edges check opens")
-    a.c.click("[data-act=ecok]"); time.sleep(0.4); ok(bool(a.cab("c.edgesOk")) and has(a, "#nvt-cf-ec.ok"), "edges confirmed")
+    a.c.click("#nvt-cf-ec [data-nv=rvLook]"); time.sleep(0.5); ok(js(a.c, "__nv.NV.rvLook") == "edges" and js(a.c, "__nv.NV.view") == "3d" and has(a, "#nvt-cf-ec [data-nv=rvOk]:not([disabled])"), "the edges are shown in the model, and can be confirmed")
+    a.c.click("#nvt-cf-ec [data-nv=rvOk]"); time.sleep(0.4); ok(bool(a.cab("c.edgesOk")) and has(a, "#nvt-cf-ec.ok"), "edges confirmed")
     n = json.loads(js(a.c, "JSON.stringify(__nv.counts(__nv.issues().filter(function(x){return x.cab===1})))"))
     ok(has(a, ".nvt-ready") == (n["error"] + n["todo"] + n["warn"] == 0), "'ready' only when nothing is open")
     ok(js(a.c, "document.querySelectorAll('.nvt-stats > div').length") == 3, "counts shown")
@@ -354,8 +355,8 @@ def test_review(a):
     page_ok(a, "Patikra")
     # a cabinet with nothing open is calmly green (materials set, both confirmed, engine notes only)
     a.sel(0); a.place("review")
-    a.place("joints"); a.c.click("[data-nv=nvjOk]"); time.sleep(0.3); a.place("review")
-    a.c.click("#nvt-cf-ec [data-act=ecopen]"); time.sleep(0.3); a.c.click("[data-act=ecok]"); time.sleep(0.3)
+    a.c.click("#nvt-cf-jc [data-nv=rvLook]"); time.sleep(0.4); a.c.click("#nvt-cf-jc [data-nv=rvOk]"); time.sleep(0.3)
+    a.c.click("#nvt-cf-ec [data-nv=rvLook]"); time.sleep(0.4); a.c.click("#nvt-cf-ec [data-nv=rvOk]"); time.sleep(0.3)
     n = json.loads(js(a.c, "JSON.stringify(__nv.counts(__nv.issues().filter(function(x){return x.cab===0})))"))
     ok(has(a, ".nvt-ready") == (n["error"] + n["todo"] + n["warn"] == 0), "example 1: 'ready' matches the issue list")
     page_ok(a, "Patikra, confirmed")
@@ -386,6 +387,8 @@ def test_kinds(a):
     if ok(bool(cv), "corners listed"):
         k, w = cv.split("|"); a.c.click("[data-act=boxcover][data-v=%s][data-w=%s]" % (json.dumps(k), json.dumps(w))); time.sleep(0.2)
         ok(a.cab("c.box.cover[%s]" % json.dumps(k)) == w, "corner cover switched")
+    js(a.c, "(function(){var c=__nv.cur();c.box.spaceOff=c.box.space;delete c.box.space;__dbk.save();__nv.render()})()")   # the old inside and fronts: with spaces off
+    ok(a.cab("!c.box.space") is True, "spaces turned off")
     a.place("bx-inner"); a.act("boxadd", "shelf"); a.act("boxadd", "part"); ok(a.cab("c.box.inner.map(function(q){return q.kind})") == ["shelf", "part"], "shelf and partition added")
     a.set("c.box.inner.0.z", "300"); a.set("c.box.inner.0.adj", "true"); ok(a.cab("[c.box.inner[0].z,c.box.inner[0].adj]") == [300, True], "shelf fields")
     ok(has(a, '[data-bind="c.box.pinRow"]') and has(a, 'input[data-bind="c.shelfSb"]'), "adjustable shelf: pin rows and the shelf setback")

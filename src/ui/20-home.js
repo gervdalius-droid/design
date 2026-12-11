@@ -261,7 +261,7 @@ function nvhSize(c) {
   return fmt(num(c.W)) + x + fmt(num(c.H)) + x + fmt(num(c.D)) + ' mm';
 }
 function nvhPreset(i, tall) {
-  var p = PRESETS[i], c = fromPreset(p), icon = !!(p.panel || p.box), pic = null;
+  var p = PRESETS[i], c = fromPreset(p), icon = !!(p.panel || p.box && !p.space), pic = null;   // a construction drawn as spaces has a real front to show
   if (!icon) {   // the picture of the cabinet this click would make (it takes the last cabinet's materials) — built once, kept until that changes
     var key = JSON.stringify(c, function (k, v) { return k === 'id' ? undefined : v; }), hit = NVH_PRE[i];
     if (!hit || hit.key !== key) hit = NVH_PRE[i] = { key: key, pic: nvhPic(c, 0, 'X') };
