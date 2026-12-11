@@ -261,7 +261,7 @@ function nvtLeds(c) {
 }
 /* the extra parts (live extrasBlock) as cards — a table of eight columns does not fit the inspector */
 function nvtExtra(c, x, i) {
-  var b = 'c.extras.' + i + '.', inv = function (html, k) { return num(x[k]) > 0 ? html : html.replace('data-num="1"', 'data-num="1" aria-invalid="true"'); };
+  var b = 'c.extras.' + i + '.', inv = function (html, k) { return num(x[k]) > 0 || (k === 'L' && x.kind === 'board' && x.at === 'in' && x.or !== 'V') ? html : html.replace('data-num="1"', 'data-num="1" aria-invalid="true"'); };
   var ebL = x.kind === 'board' ? (x.or === 'V' ? [L('Priekis', 'Front'), L('Galas', 'Back'), L('Apačia', 'Bottom'), L('Viršus', 'Top')] : x.or === 'F' ? [L('Kairė', 'Left'), L('Dešinė', 'Right'), L('Apačia', 'Bottom'), L('Viršus', 'Top')]
     : [L('Priekis', 'Front'), L('Galas', 'Back'), L('Kairė', 'Left'), L('Dešinė', 'Right')]) : ['L1', 'L2', 'W1', 'W2'];
   var eb = ['e1', 'e2', 'e3', 'e4'].map(function (e, j) { return chk(b + e, x[e], ebL[j]); }).join('');
@@ -270,16 +270,31 @@ function nvtExtra(c, x, i) {
     '<div class="nv-fields">' + fN(t('exZb'), b + 'zb', x.zb == null ? 0 : x.zb, 's') + fN(t('exYf'), b + 'yf', x.yf == null ? '' : x.yf, 's') + '</div>' +
     nvtNote(L('Šoninė plokštė stovi prie spintelės šono. Apačia žemiau 0 — plokštė leidžiasi žemiau spintelės (iki grindų).', 'A side panel stands against the cabinet side. A bottom below 0 takes it below the cabinet (to the floor).')) + '</div>';
   else if (x.kind === 'board') more = '<div class="nvt-x-more">' + nvtSegF(L('Padėtis', 'Lies'), b + 'or', x.or === 'V' || x.or === 'F' ? x.or : 'H', [['H', L('Gulsčia', 'Flat')], ['V', L('Kaip šonas', 'As a side')], ['F', L('Kaip nugara', 'As a back')]]) +
-    '<div class="nv-fields">' + fN('X', b + 'x', x.x == null ? 0 : x.x, 's') + fN('Y', b + 'y', x.y == null ? 0 : x.y, 's') + fN('Z', b + 'z', x.z == null ? 0 : x.z, 's') + '</div>' +
+    nvtBoardPlace(c, x, b) +
     nvtSegF(L('Jungtys', 'Joints'), b + 'join', ['confirmat', 'dowel', 'cam', 'none'].indexOf(x.join) >= 0 ? x.join : 'confirmat', [['confirmat', L('Konfirmatai', 'Confirmats')], ['dowel', L('Kaiščiai', 'Dowels')], ['cam', L('Ekscentrikai', 'Cams')], ['none', L('Be jungčių', 'None')]]) +
     (x.join === 'cam' ? nvtSegF(L('Ekscentrikai pusėje', 'Cams on face'), b + 'camFace', x.camFace === 'B' ? 'B' : 'A', [['A', L('Viršutinėje / vidinėje (A)', 'Top / inner (A)')], ['B', L('Kitoje (B)', 'Other (B)')]]) : '') +
-    nvtNote(L('Patogiausia — 3D vaizde paimkite plokštę ir tempkite: ji prilimpa prie kitų plokščių paviršių (Shift — be prilipimo); X / Y / Z įrašomi patys. ', 'Easiest — grab the board in the 3D view and drag it: it snaps to the other boards\' faces (Shift — no snapping); X / Y / Z are written for you. ') + L('X, Y, Z — plokštės kampas arčiausiai kairės, priekio ir apačios: X nuo korpuso kairės pusės (į kairę — minusas), Y nuo korpuso priekio gilyn, Z nuo korpuso apačios (be kojelių; žemiau — minusas). Gulsčia: ilgis į šoną, plotis gilyn. Kaip šonas: ilgis aukštyn, plotis gilyn. Kaip nugara: ilgis į šoną, plotis aukštyn. Kur plokštės kraštas remiasi į spintelės ar kitos papildomos plokštės plokštumą, jungtis gręžiama abiejose — matosi 3D ir programose.',
-      'X, Y, Z — the board\'s corner nearest the left, front and bottom: X from the carcass\' left face (minus to the left), Y from its front backwards, Z from its bottom (without legs; minus below). Flat: length sideways, width backwards. As a side: length up, width backwards. As a back: length sideways, width up. Where its edge rests on a face of the cabinet or of another extra board, the joint is drilled in both — see the 3D and the programs.')) + '</div>';
+    nvtNote(L('3D vaizde plokštę galima tempti: ji prilimpa prie kitų plokščių (Shift — be prilipimo), už kraštų tempiant keičiasi dydis. Kur plokštės kraštas remiasi į kitą plokštę, gręžiama jungtis — ją galima keisti Jungtyse.',
+      'In the 3D view the board can be dragged: it snaps to other boards (Shift — no snapping); dragging an edge resizes it. Where its edge rests on another board a joint is drilled — edit it under Joints.')) + '</div>';
   else if (x.kind === 'plinth') more = '<div class="nvt-x-more"><div class="nv-fields">' + fN(t('plYf'), b + 'yf', x.yf == null ? '' : x.yf, 's') + '<span class="nvt-side">' + t('plYfH') + '</span></div></div>';
   return '<div class="nvt-x' + (x.kind === 'side' || x.kind === 'board' ? ' side' : '') + '"><div class="nvt-x-h">' + fT(t('exName'), b + 'name', x.name, null, 'grow') +
       '<button type="button" class="xbtn" data-act="rmx" data-i="' + i + '" aria-label="' + esc(t('rm')) + '" title="' + esc(t('rm')) + '">✕</button></div>' +
     '<div class="nv-fields nvt-x-dims">' + inv(fN(t('cL'), b + 'L', x.L, 's'), 'L') + inv(fN(t('cW'), b + 'W', x.W, 's'), 'W') + fN(t('cT'), b + 'T', x.T, 's') + (x.kind === 'board' ? '' : fN(t('cQ'), b + 'qty', x.qty, 's')) + '</div>' +
     '<div class="nv-fields">' + fT(t('cMat'), b + 'mat', x.mat, 'dl-mat') + '</div>' + nvtEdges(t('exEdges'), eb, true) + more + '</div>';
+}
+/* where a board with joints stands: against a side (outside), on the top, inside a column, or free X / Y / Z; and how many alike */
+function nvtBoardPlace(c, x, b) {
+  var r0 = S._info && S._info[S.sel] && S._info[S.sel].r, xi = +b.split('.')[2], p0 = r0 && (r0.panels || []).filter(function (q) { return q.xi === xi && !q.xrep; })[0];
+  if (p0 && p0.xbase && x.at) { x.x = p0.xbase[0]; x.z = p0.xbase[2]; }   // a side / top / column place: the X / Z it stands at, ready when it is set free
+  var at = ['L', 'R', 'T', 'in'].indexOf(x.at) >= 0 ? x.at : '', cols = Math.max(1, Math.min(4, Math.floor(+c.cols || 1))), n = Math.max(1, Math.round(+x.n) || 1);
+  var nf = function (label, k, dflt) { return fN(label, b + k, x[k] == null || x[k] === '' ? dflt : x[k], 's'); };
+  var hZ = L('Aukštis nuo apačios', 'Height from the bottom'), hY = L('Nuo priekio', 'From the front'), hX = L('Nuo kairės', 'From the left');
+  var f = at === 'T' ? nf(hX, 'x', 0) + nf(hY, 'y', 0) : at ? nf(hZ, 'z', 0) + nf(hY, 'y', 0) : nf('X · ' + L('nuo kairės', 'from the left'), 'x', 0) + nf('Y · ' + L('nuo priekio', 'from the front'), 'y', 0) + nf('Z · ' + L('nuo apačios', 'from the bottom'), 'z', 0);
+  return nvtSegF(L('Vieta', 'Where'), b + 'at', at, [['L', L('Kairėje', 'Left')], ['R', L('Dešinėje', 'Right')], ['T', L('Ant viršaus', 'On top')], ['in', L('Viduje', 'Inside')], ['', L('Laisvai', 'Free')]]) +
+    (at === 'in' && cols > 1 ? nvtSegF(L('Kolona', 'Column'), b + 'col', String(Math.max(0, Math.min(cols - 1, Math.round(+x.col || 0)))), Array.from({ length: cols }, function (_, k) { return [String(k), String(k + 1)]; })) : '') +
+    '<div class="nv-fields">' + f + '</div>' +
+    '<div class="nv-fields">' + nf(L('Kiek vienodų', 'How many alike'), 'n', 1) + (n > 1 ? nf(L('Kas, mm', 'Every, mm'), 'step', 300) : '') + '</div>' +
+    nvtNote((at === 'L' || at === 'R' ? L('Prispausta prie šono iš išorės. ', 'Flush against the side, outside. ') : at === 'T' ? L('Ant korpuso viršaus. ', 'On the carcass top. ') : at === 'in' ? L('Nuo kolonos kairės sienelės; gulsčia be ilgio — per visą kolonos plotį. ', 'From the column\'s left face; a flat board without a length fills the column. ') : L('Plokštės kampas arčiausiai kairės, priekio ir apačios; X į kairę už korpuso — minusas. ', 'The board\'s corner nearest the left, front and bottom; X left of the carcass is minus. ')) +
+      (n > 1 ? L('Kopijos ' + (x.or === 'V' || x.or === 'F' ? 'į dešinę' : 'aukštyn') + ' kas nurodytą atstumą, kiekviena su savo jungtimis.', 'Copies ' + (x.or === 'V' || x.or === 'F' ? 'to the right' : 'upwards') + ' at that step, each with its own joints.') : L('Kelios vienodos — „Kiek vienodų“.', 'Several alike — "How many alike".')));
 }
 function nvtExtras(c) {
   var xs = c.extras || [], pi = nvtPlinthHere(c) ? plinthIdx(c) : -1, h = '';

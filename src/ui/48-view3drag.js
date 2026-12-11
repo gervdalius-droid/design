@@ -53,7 +53,7 @@ function nv3dStart(e) {
   var inf = S._info[S.sel], r = inf.r;
   var top = G.h.object; while (top.parent && top.parent !== NV3.root) top = top.parent;
   var others = r.panels.filter(function (q) { return q.place && q !== G.p && q.frontOf == null && !q.drawerOf && !/^(FASADAS|DURYS)$/.test(q.role); }).map(function (q) { return { name: q.name, ext: nv3dExt(q) }; });
-  NV3.xdrag = { xi: G.xi, top: top, ext0: G.ext, hp: G.hp, th: G.th, edge: G.edge, others: others, sx: e.clientX, sy: e.clientY, ax: G.edge ? G.edge.a : null, moved: false, ext: G.ext, ghost: [], lit: [] };
+  NV3.xdrag = { xi: G.xi, p: G.p, top: top, ext0: G.ext, hp: G.hp, th: G.th, edge: G.edge, others: others, sx: e.clientX, sy: e.clientY, ax: G.edge ? G.edge.a : null, moved: false, ext: G.ext, ghost: [], lit: [] };
   NV3.ctl.enabled = false; try { NV3.R.domElement.setPointerCapture(e.pointerId); } catch (x) {}
   NV3.fly = null; NV3.down = [e.clientX, e.clientY];   // the view's own handler is skipped: a plain click must still select (mark) the board
   e.stopImmediatePropagation();
@@ -141,7 +141,10 @@ function nv3dEnd(e) {
   NV3.down = null; e.stopImmediatePropagation();
   var c = cur(), x = c && c.extras[D.xi]; if (!x) return;
   var e0 = D.ext0, e1 = D.ext, r1 = function (v) { return Math.round(v * 10) / 10; };
-  x.x = r1((num(x.x) || 0) + e1[0][0] - e0[0][0]); x.y = r1((num(x.y) || 0) + e1[1][0] - e0[1][0]); x.z = r1((num(x.z) || 0) + e1[2][0] - e0[2][0]);
+  var bs = D.p && D.p.xbase ? D.p.xbase : [num(x.x) || 0, num(x.y) || 0, num(x.z) || 0], dl = [0, 1, 2].map(function (i) { return e1[i][0] - e0[i][0]; });   // from where the first of its copies stands
+  var anc = x.at === 'L' || x.at === 'R' || x.at === 'in' ? 0 : x.at === 'T' ? 2 : -1;
+  if (anc >= 0 && Math.abs(dl[anc]) > 0.05) x.at = '';   // moved off its side / top: free from now on
+  if (!x.at || anc !== 0) x.x = r1(bs[0] + dl[0]); x.y = r1(bs[1] + dl[1]); if (!x.at || anc !== 2) x.z = r1(bs[2] + dl[2]);
   if (D.edge) {   // length / width by how the board lies: flat L→X W→Y, as a side L→Z W→Y, as a back L→X W→Z
     var or = x.or === 'V' || x.or === 'F' ? x.or : 'H', mapLW = or === 'V' ? { L: 2, W: 1 } : or === 'F' ? { L: 0, W: 2 } : { L: 0, W: 1 }, a = D.edge.a, sz = r1(e1[a][1] - e1[a][0]);
     if (mapLW.L === a) x.L = sz; else if (mapLW.W === a) x.W = sz;
