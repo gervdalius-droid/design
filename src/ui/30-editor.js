@@ -439,6 +439,8 @@ NVA.ekind = function (el, v, i) {
     if (s.fridge) assign(b + 'fridge', false);
     if (s.kind === 'doors' && /^CARGO/i.test(s.hinge || '')) s.hinge = 'BLUM LANKSTAI';
     assign(b + 'kind', v);
+    if (v === 'doors') { if (!(num(s.nDoors) > 0)) s.nDoors = (colWidths(c)[colOf(c, s)] || num(c.W)) > 650 ? 2 : 1; if (!s.hinge) s.hinge = 'BLUM LANKSTAI'; s.divider = false; }   // fronts on an open section
+    if (c.robe) { var anyD = c.sections.some(function (q) { return q.kind === 'doors' && !q.fridge; }); if (anyD && c.robe.doors !== 'hinged') c.robe.doors = 'hinged'; else if (!anyD && c.robe.doors === 'hinged') c.robe.doors = 'none'; }
     if (v === 'oven') { if (s.fill) { s.fill = false; s.height = 595; } s.shelves = 2; }   // an oven niche is 595 high, with a support below and above — as a new one
   }
   save();
@@ -458,6 +460,9 @@ function nveSecEditor(c, s, i, z, zoneHtml0) {
   /* height: takes what is left, or a number */
   h += '<div class="nve-hrow"><div class="nve-sw">' + chk(b + 'fill', s.fill, L('Užima likusį aukštį', 'Takes the remaining height')) + '</div>' +
     (s.fill ? '<b class="nve-hval nv-num" data-fill-h="' + i + '" title="' + esc(t('secH')) + '">' + fmt(secH) + ' mm</b>' : fN('mm', b + 'height', s.height).replace('<input ', '<input aria-label="' + esc(t('secH')) + ', mm" ')) + '</div>' + zoneHtml0;
+  var frontsSw = function (on) { return '<div class="f nve-wide nve-fronts"><span>' + L('Fasadai', 'Fronts') + '</span><div class="seg" role="group">' +
+    '<button type="button" data-nv="ekind" data-v="doors" data-i="' + i + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '">' + L('Durys', 'Doors') + '</button>' +
+    '<button type="button" data-nv="ekind" data-v="open" data-i="' + i + '" class="' + (on ? '' : 'on') + '" aria-pressed="' + !on + '">' + L('Nėra — atvira', 'None — open') + '</button></div></div>'; };
   var f = '';
   if (kk === 'drawers') {
     var hws = ['BLUM TANDEMBOX', 'BLUM LEGRABOX', 'BLUM MERIVOBOX', 'BLUM TANDEM', 'BLUM MOVENTO', 'GTV KULKINIAI H45', 'DTC KULKINIAI H45', 'DTC PASLĖPTI'], rl = railLengths(s.hw);
@@ -477,7 +482,7 @@ function nveSecEditor(c, s, i, z, zoneHtml0) {
       '<p class="nv-hint nve-wide">' + esc(t('cargoNote').replace('{w}', fmt(colW))) + '</p>';
   } else if (kk === 'doors') {
     var under = c.sections[inCol[pos - 1]], nd = num(s.nDoors), stack = s.doorSplit === 'h';
-    f += nveStep(t('nDoors'), b + 'nDoors', s.nDoors) + segF(t('split'), b + 'doorSplit', s.doorSplit, [['v', t('sSide')], ['h', t('sStack')]]) +
+    f += frontsSw(true) + nveStep(t('nDoors'), b + 'nDoors', s.nDoors) + segF(t('split'), b + 'doorSplit', s.doorSplit, [['v', t('sSide')], ['h', t('sStack')]]) +
       fS(t('hinge'), b + 'hinge', s.hinge, E.DOOR_HW.map(function (v) { return [v, hingeLabel(v)]; }).concat(E.DOOR_HW.indexOf(s.hinge) < 0 ? [[s.hinge, s.hinge]] : [])).replace('class="f"', 'class="f nve-wide"') +
       (nd >= 2 && !stack ? '' : segF(t('hside'), b + 'hingeSide', s.hingeSide || 'auto', [['auto', t('hsAuto')], ['left', t('hsL')], ['right', t('hsR')]])) +   // a pair side by side opens from the outer sides
       (s.hinge === 'BE FURNITŪROS' ? '' : segF(t('hingeN'), b + 'hingeN', +s.hingeN >= 2 ? String(Math.round(+s.hingeN)) : 'auto', [['auto', t('hsAuto') + ' (' + E.hingesPerDoor(stack ? secH / Math.max(1, nd || 1) - g : secH - g) + ')'], ['2', '2'], ['3', '3'], ['4', '4'], ['5', '5']], true)) +
@@ -489,7 +494,7 @@ function nveSecEditor(c, s, i, z, zoneHtml0) {
       (under && under.kind === 'open' ? fN(L('Durys žemiau, ant nišos, mm', 'Doors lower, over the niche, mm'), b + 'frontDrop', s.frontDrop || 0) : '') +
       (c.type === 'ŪKINĖ' || c.robe || num(s.hang) > 0 ? nveStep(L('Pakabos vamzdžių', 'Hanging rails'), b + 'hang', s.hang || 0, L('po viršutine lentyna', 'under the top shelf')) : '');
   } else if (kk === 'open') {
-    f += nveStep(t('shelves'), b + 'shelves', s.shelves) + (num(s.shelves) > 0 ? segF(L('Lentynos', 'Shelves are'), b + 'shelfAdj', s.shelfAdj !== false, [['true', t('adj')], ['false', t('fixed')]]) : '') +
+    f += frontsSw(false) + nveStep(t('shelves'), b + 'shelves', s.shelves) + (num(s.shelves) > 0 ? segF(L('Lentynos', 'Shelves are'), b + 'shelfAdj', s.shelfAdj !== false, [['true', t('adj')], ['false', t('fixed')]]) : '') +
       (c.sections.some(function (q) { return colOf(c, q) === col && (q.kind === 'drawers' || q.kind === 'doors' || q.kind === 'cargo') && !q.fridge; }) ?
         '<div class="nve-wide">' + chk(b + 'divider', !!s.divider, L('Skiriamoji lentyna tarp nišos ir fasadų — fasadai ją uždengia', 'Dividing shelf between the niche and the fronts — the fronts cover it')) + '</div>' : '') +
       (c.type === 'ŪKINĖ' || c.robe || num(s.hang) > 0 ? nveStep(L('Pakabos vamzdžių', 'Hanging rails'), b + 'hang', s.hang || 0, L('po viršutine lentyna', 'under the top shelf')) : '');

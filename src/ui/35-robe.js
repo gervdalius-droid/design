@@ -79,7 +79,7 @@ function nvwPanel(c) {
   var d = c.robe.doors || 'hinged', ac = activeCol(c), nC = colsOf(c);
   var db = function (k, label) { return '<button type="button" class="' + (d === k ? 'on' : '') + '" data-nv="nvwDoors" data-v="' + k + '" aria-pressed="' + (d === k) + '">' + label + '</button>'; };
   return '<section class="nv-grp nvw"><h4>' + L('Spinta', 'Wardrobe') + '</h4>' +
-    '<div class="f"><span>' + L('Durys', 'Doors') + '</span><div class="seg" role="group">' + db('hinged', L('Varstomos', 'Hinged')) + db('sliding', L('Stumdomos', 'Sliding')) + db('none', L('Be durų', 'None')) + '</div></div>' +
+    '<div class="f"><span>' + L('Durys (fasadai) visoje spintoje', 'Doors (fronts), whole wardrobe') + '</span><div class="seg" role="group">' + db('hinged', L('Varstomos', 'Hinged')) + db('sliding', L('Stumdomos', 'Sliding')) + db('none', L('Be durų', 'None')) + '</div></div>' +
     (d === 'sliding' ? '<p class="nv-hint nvw-warn">' + L('Stumdomų durų ši programa neskaičiuoja: korpusas daromas be durų, o durų sistema (bėgiai, profiliai, užpildai) užsakoma atskirai. Palikite jai vietos gylyje.', 'Sliding doors are not calculated here: the carcass is made without doors and the door system (tracks, profiles, infill) is ordered separately. Leave room for it in the depth.') + '</p>' : '') +
     '<div class="f" style="margin-top:10px"><span>' + (nC > 1 ? L('Kas ' + colName(nC, ac).toLowerCase() + ' dalyje', 'What goes in the ' + colName(nC, ac).toLowerCase() + ' part') : L('Kas viduje', 'What goes inside')) + '</span><div class="nvw-chips">' +
       Object.keys(NVW_COL).map(function (k) { return '<button type="button" class="nv-btn sm" data-nv="nvwCol" data-v="' + k + '">' + L(NVW_COL[k].lt, NVW_COL[k].en) + '</button>'; }).join('') + '</div></div>' +
