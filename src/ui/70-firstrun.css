@@ -1,0 +1,27 @@
+/* 70-firstrun.css — the first ten minutes (docs/UX-AUDIT.md) */
+
+/* "✓ išsaugota …" flashes under the project name instead of taking the name's width while invisible (it left "V…" at 1024 px) */
+.nv-app .nv-proj .saved{position:absolute;left:10px;top:calc(100% - 3px);pointer-events:none;font-size:10.5px;line-height:1}
+
+/* versions and settings say what they are; on a narrow top bar only the sign stays */
+.nv-ic-l{display:none;font:600 12.5px var(--f-body);margin-left:6px}
+@media (min-width:1500px){
+  .nv-tools .nv-ic:has(.nv-ic-l){width:auto;padding:0 10px;display:inline-flex;align-items:center}
+  .nv-ic-l{display:inline}
+}
+
+/* the 3-D view's camera angles are one group, apart from the 3D / drawing switch above */
+.nv3-angles{display:inline-flex;flex-wrap:wrap;gap:4px;padding:2px;border-radius:10px;background:var(--sunk)}
+.nv3-angles .nv3-b{min-height:30px}
+
+/* topic labels in full instead of "Medžiag…": a little tighter, never cut */
+.nve-tab-l{overflow:visible;text-overflow:clip;font-size:11px;letter-spacing:-.15px}
+
+/* a blocking line on the production page has its own fix button, at its end */
+.nvm-li>span:not(.nvk-mark){flex:1;min-width:0;overflow-wrap:anywhere}
+.nvm-li .nv-btn{flex:none;margin-left:auto;align-self:center}
+
+/* the layout is optional: said beside its name where there is room */
+.nv-stage-opt{display:none;font:500 10px/1 var(--f-body);color:var(--muted);margin-left:5px}
+.nv-stage.on .nv-stage-opt{color:inherit;opacity:.75}
+@media (min-width:1300px){.nv-stage-opt{display:inline}}

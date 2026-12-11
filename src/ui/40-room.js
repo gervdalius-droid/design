@@ -16,14 +16,14 @@ function nvrIssueRow(x) {
   if (a && (a.act || a.nv)) btn = '<button type="button" class="nv-btn sm" ' + (a.act ? 'data-act="' + esc(a.act) + '"' : 'data-nv="' + esc(a.nv) + '"') + (a.v != null ? ' data-v="' + esc(a.v) + '"' : '') + (a.i != null ? ' data-i="' + esc(a.i) + '"' : '') + '>' + esc(a.label || L('Taisyti', 'Fix')) + '</button>';
   else if (c) btn = '<button type="button" class="nv-btn sm" data-nv="rsel" data-i="' + x.cab + '" title="' + esc(L('Pažymėti spintelę brėžinyje', 'Select the cabinet in the drawing')) + '">' + L('Rodyti', 'Show') + '</button>';
   return '<div class="nv-issue ' + esc(x.sev) + ' nvr-issue"><span class="nv-state ' + esc(x.sev) + '" aria-hidden="true"></span><div class="nvr-is-t">' +
-    (c ? '<b>' + (x.cab + 1) + ' · ' + esc(c.name || typeName(c)) + '</b> ' : '') + '<span>' + esc(x.msg) + '</span>' + (x.hint ? '<small>' + esc(x.hint) + '</small>' : '') + '</div>' + btn + '</div>';
+    (c ? '<b>' + (x.cab + 1) + ' · ' + esc(nvCabName(c)) + '</b> ' : '') + '<span>' + esc(x.msg) + '</span>' + (x.hint ? '<small>' + esc(x.hint) + '</small>' : '') + '</div>' + btn + '</div>';
 }
 /* everything that is fixed in another stage, as one line that leads to the check stage */
 function nvrCheckLine() {
   var n = nvCounts(nvIssues().filter(function (x) { return x.tab !== 'room'; })), tot = n.error + n.todo + n.warn; if (!tot) return '';
   var cls = n.error ? 'error' : n.todo ? 'todo' : 'warn', parts = [];
   if (n.error) parts.push(n.error + ' ' + L(nvrPl(n.error, 'klaida', 'klaidos', 'klaidų'), n.error === 1 ? 'error' : 'errors'));
-  if (n.todo) parts.push(n.todo + ' ' + L('patvirtinti', 'to confirm'));
+  if (n.todo) parts.push(n.todo + ' ' + L('laukia patvirtinimo', 'to confirm'));
   if (n.warn) parts.push(n.warn + ' ' + L(nvrPl(n.warn, 'įspėjimas', 'įspėjimai', 'įspėjimų'), n.warn === 1 ? 'warning' : 'warnings'));
   return '<button type="button" class="nvr-chkline" data-act="tab" data-v="chk" title="' + esc(parts.join(' · ')) + '"><span class="nv-state ' + cls + '" aria-hidden="true"></span><b>' + tot + ' ' +
     L(nvrPl(tot, 'dalykas laukia', 'dalykai laukia', 'dalykų laukia') + ' patikros', (tot === 1 ? 'thing waits' : 'things wait') + ' in the check') + '</b>' + (parts.length > 1 ? '<span class="nvr-chk-d">' + esc(parts.join(' · ')) + '</span>' : '') + '<span class="nvr-arrow" aria-hidden="true">→</span></button>';

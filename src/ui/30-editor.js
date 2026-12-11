@@ -131,7 +131,7 @@ function nvePanelSvg(c) {
     var ln = function (st, w) { return '<line x1="' + n(x1) + '" y1="' + n(y1) + '" x2="' + n(x2) + '" y2="' + n(y2) + '" stroke="' + st + '" stroke-width="' + w + '" vector-effect="non-scaling-stroke"/>'; };
     return '<g><title>' + esc(lab) + '</title>' + ln('#fff', 6) + ln('#1c211e', 3) + '</g>';
   };
-  return '<svg class="fr-svg" viewBox="' + n(-pad) + ' ' + n(-pad) + ' ' + n(D + 2 * pad) + ' ' + n(H + 2 * pad) + '" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + esc(c.name || typeName(c)) + '">' +
+  return '<svg class="fr-svg" viewBox="' + n(-pad) + ' ' + n(-pad) + ' ' + n(D + 2 * pad) + ' ' + n(H + 2 * pad) + '" preserveAspectRatio="xMidYMid meet" xmlns="http://www.w3.org/2000/svg" role="img" aria-label="' + esc(nvCabName(c)) + '">' +
     '<rect x="0" y="0" width="' + n(D) + '" height="' + n(H) + '" fill="' + col + '" stroke="#8b8f8a" stroke-width="1" vector-effect="non-scaling-stroke"/>' +
     edge('e1', t('pnE1'), 0, 0, 0, H) + edge('e2', t('pnE2'), D, 0, D, H) + edge('e3', t('pnE3'), 0, H, D, H) + edge('e4', t('pnE4'), 0, 0, D, 0) + '</svg>';
 }
@@ -146,7 +146,7 @@ function nveFrontSvg(c, r, label) {
 }
 /* → { html, a }: the picture with its button layer, and the proportions (width / height) of the box that holds them */
 function nvePicture(c, inf) {
-  var r = inf && inf.r, svg = nveFrontSvg(c, r, c.name || typeName(c)), m = /viewBox="([-\d.e ]+)"/.exec(svg);
+  var r = inf && inf.r, svg = nveFrontSvg(c, r, nvCabName(c)), m = /viewBox="([-\d.e ]+)"/.exec(svg);
   var vb = m ? m[1].trim().split(/\s+/).map(Number) : null;
   if (!vb || vb.length !== 4 || !(vb[2] > 0 && vb[3] > 0) || svg.indexOf('>?</text>') >= 0)
     return { a: 1.2, html: '<div class="nve-nopic"><b>' + L('Paveikslo dar nėra', 'No picture yet') + '</b><span>' + L('Įrašykite spintelės plotį, aukštį ir gylį.', 'Enter the cabinet width, height and depth.') + '</span><button type="button" class="nv-btn sm" data-nv="go" data-topic="size" data-field="' + (c.dishwasher ? 'f-c-dishWidth' : 'f-c-W') + '">' + L('Į matmenis →', 'To the size →') + '</button></div>' };
@@ -216,17 +216,17 @@ NVA.ecol = function (el, v, i) {
 function nveStrip(info) {
   return S.proj.cabinets.map(function (k, i) {
     var inf = info && info[i], list = nvIssuesFor(i), w = nvWorst(list), n = nvCounts(list), on = i === S.sel;
-    var tip = n.error ? nvePl(n.error, ['klaida', 'klaidos', 'klaidų'], ['error', 'errors']) : n.todo ? n.todo + ' ' + L('patvirtinti', 'to confirm') : n.warn ? nvePl(n.warn, ['įspėjimas', 'įspėjimai', 'įspėjimų'], ['warning', 'warnings']) : L('Viskas tvarkoje', 'All good');
+    var tip = n.error ? nvePl(n.error, ['klaida', 'klaidos', 'klaidų'], ['error', 'errors']) : n.todo ? n.todo + ' ' + L('laukia patvirtinimo', 'to confirm') : n.warn ? nvePl(n.warn, ['įspėjimas', 'įspėjimai', 'įspėjimų'], ['warning', 'warnings']) : L('Viskas tvarkoje', 'All good');
     return '<button type="button" class="nve-card' + (on ? ' on' : '') + '" data-act="sel" data-i="' + i + '"' + (on ? ' aria-current="true"' : '') + '>' +
       '<span class="nve-mini" aria-hidden="true">' + nveFrontSvg(k, inf && inf.r, '') + '</span>' +
-      '<span class="nve-ci"><span class="nve-cn"><i>' + (i + 1) + '</i><b>' + esc(k.name || typeName(k)) + '</b></span><small class="nv-num">' + nveSizeTxt(k) + '</small></span>' +
+      '<span class="nve-ci"><span class="nve-cn"><i>' + (i + 1) + '</i><b>' + esc(nvCabName(k)) + '</b></span><small class="nv-num">' + nveSizeTxt(k) + '</small></span>' +
       nveMark(w, tip) + '</button>';
   }).join('');
 }
 NVLIVE.estrip = function () { return S.proj ? nveStrip(S._info) : null; };
 
 /* ----------------------------------------------------------------- canvas */
-function nveHead(c) { return '<b><i>' + (S.sel + 1) + '</i>' + esc(c.name || typeName(c)) + '</b><span class="nv-num">' + nveSizeTxt(c) + ' mm</span>'; }
+function nveHead(c) { return '<b><i>' + (S.sel + 1) + '</i>' + esc(nvCabName(c)) + '</b><span class="nv-num">' + nveSizeTxt(c) + ' mm</span>'; }
 NVLIVE.ehead = function (c) { return c ? nveHead(c) : null; };
 /* up to three open issues of this cabinet, the worst first */
 function nveIssues() {
@@ -259,18 +259,24 @@ function nveRail(c) {
 NVLIVE.erail = function (c) { return c ? nveRail(c) : null; };
 /* where "Toliau →" leads: the next topic with something open, else the next topic; after the last one the next cabinet
    that has something open (forward only, so the road always ends), else the layout stage */
+/* (ux-first-run) Every topic a cabinet is made of is visited in order — Vidus too, even when nothing is wrong there: it
+   is what the person came to design. The optional ones (Priedai, Gręžimas) only when something is open in them. The
+   road ends at the check stage; the layout is optional and stays one click away in the stage bar. */
+var NVE_OPTIONAL = { addons: 1, cnc: 1 };
 function nveNext(c) {
   var ts = nvTopicsFor(c), tp = nvTopicCur(c), i = ts.indexOf(tp), iss = nveOpen(nvIssuesFor(S.sel)), k;
-  for (k = i + 1; k < ts.length; k++) if (iss.some(function (x) { return x.topic === ts[k].key; })) return { topic: ts[k].key, label: ts[k].label() };
-  if (i + 1 < ts.length) return { topic: ts[i + 1].key, label: ts[i + 1].label() };
+  for (k = i + 1; k < ts.length; k++) {
+    var key = ts[k].key;
+    if (!NVE_OPTIONAL[key] || iss.some(function (x) { return x.topic === key; })) return { topic: key, label: ts[k].label() };
+  }
   for (k = S.sel + 1; k < S.proj.cabinets.length; k++) if (nveOpen(nvIssuesFor(k)).length) return { cab: k };
-  return { room: true };
+  return { chk: true };
 }
 function nveFoot(c) {
   var ts = nvTopicsFor(c), tp = nvTopicCur(c), i = ts.indexOf(tp), nx = nveNext(c), prev = i > 0 ? ts[i - 1] : null, lab;
   if (nx.topic) lab = L('Toliau: ', 'Next: ') + esc(nx.label);
-  else if (nx.cab != null) { var k = S.proj.cabinets[nx.cab]; lab = L('Kita spintelė: ', 'Next cabinet: ') + (nx.cab + 1) + ' · ' + esc(k.name || typeName(k)); }
-  else lab = L('Į išdėstymą', 'To the layout');
+  else if (nx.cab != null) { var k = S.proj.cabinets[nx.cab]; lab = L('Kita spintelė: ', 'Next cabinet: ') + (nx.cab + 1) + ' · ' + esc(nvCabName(k)); }
+  else lab = L('Į patikrą', 'To the check');
   return '<button type="button" class="nv-btn ghost" id="nve-back" data-nv="eback"' + (prev ? ' title="' + esc(prev.label()) + '"' : ' disabled') + '>← ' + L('Atgal', 'Back') + '</button>' +
     '<button type="button" class="nv-btn pri" id="nve-next" data-nv="enext"><span>' + lab + '</span> →</button>';
 }
@@ -280,7 +286,7 @@ NVA.enext = function () {
   var c = cur(); if (!c) return false; var nx = nveNext(c);
   if (nx.topic) { NV.secSel = null; nvGo({ topic: nx.topic }); nveToInsp(); }
   else if (nx.cab != null) { var k = S.proj.cabinets[nx.cab], ts = nvTopicsFor(k), op = nveOpen(nvIssuesFor(nx.cab)), first = ts.filter(function (x) { return op.some(function (y) { return y.topic === x.key; }); })[0] || ts[0]; nvGo({ sel: nx.cab, topic: first ? first.key : 'size', sec: null }); }
-  else nvGo({ tab: 'room' });
+  else nvGo({ tab: 'chk' });
   return false;
 };
 NVA.eback = function () {
@@ -321,7 +327,7 @@ NVSTAGE.cab = function (info) {
       '<button type="button" class="nve-new" data-act="pick">' + t('newCab') + '</button></aside>' +
     '<section class="nve-canvas nv-card" aria-label="' + esc(L('Spintelės vaizdas', 'Cabinet picture')) + '">' +
       '<header class="nve-chead"><div class="nve-ctitle" data-live="ehead">' + nveHead(c) + '</div>' +
-        (box ? '' : '<div class="seg nve-view" role="group" aria-label="' + esc(L('Vaizdas', 'View')) + '">' + [['3d', '3D'], ['front', L('Priekis', 'Front')]].map(function (o) { var on = (NV.view === '3d' ? '3d' : 'front') === o[0]; return '<button type="button" id="nve-view-' + o[0] + '" data-nv="view" data-v="' + o[0] + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '">' + o[1] + '</button>'; }).join('') + '</div>') + '</header>' +
+        (box ? '' : '<div class="seg nve-view" role="group" aria-label="' + esc(L('Vaizdas', 'View')) + '">' + [['3d', '3D'], ['front', L('Brėžinys', 'Drawing')]].map(function (o) { var on = (NV.view === '3d' ? '3d' : 'front') === o[0]; return '<button type="button" id="nve-view-' + o[0] + '" data-nv="view" data-v="' + o[0] + '" class="' + (on ? 'on' : '') + '" aria-pressed="' + on + '">' + o[1] + '</button>'; }).join('') + '</div>') + '</header>' +
       (view3 ? '<div class="nve-3d">' + ((typeof nv3Html === 'function' && nv3Html()) || '<div id="assembly-preview"></div>') + '</div>'
         : '<div class="nve-stage' + (c.kind || c.dishwasher ? ' plain' : '') + '"><div class="nve-pic" data-live="epic" style="--a:' + pic.a.toFixed(4) + '">' + pic.html + '</div></div>' +
           (c.kind || c.dishwasher ? '' : '<p class="nve-tip">' + L('Spustelėkite sekciją, kad ją keistumėte · „+“ prideda naują viršuje', 'Click a section to change it · "+" adds a new one on top') + '</p>')) +
@@ -366,7 +372,8 @@ function nveDimIco(k) {   // which way the number goes: a small box with that ed
 function nveSize(c) {
   var b = 'c.', o = c.cnc || {}, panel = c.kind === 'panel', dish = !!c.dishwasher, h = '';
   var lab = function (k, txt) { return nveDimIco(k) + txt; };
-  h += '<section class="nv-grp nve-namegrp">' + fT(t('name'), b + 'name', c.name, null, 'grow').replace('<input ', '<input placeholder="' + esc(typeName(c)) + '" ') + '</section>';
+  h += '<section class="nv-grp nve-namegrp">' + fT(t('name'), b + 'name', c.name, null, 'grow').replace('<input ', '<input placeholder="' + esc(nvCabName({ nvPre: c.nvPre, type: c.type, kind: c.kind, dishwasher: c.dishwasher })) + '" ') +
+    '<small class="nve-fh">' + L('Neprivaloma. Įrašytas pavadinimas pridedamas prie šios spintelės CNC failų pavadinimų.', 'Optional. A name you type is added to this cabinet\'s CNC file names.') + '</small></section>';
   h += '<section class="nv-grp"><h4>' + (panel ? t('pnS1') : L('Išoriniai matmenys', 'Outer size')) + ' <small>mm</small></h4><div class="nve-dims">' +
     (panel ? fN(lab('W', t('rmThick')), b + 'W', c.W) : dish ? fN(lab('W', t('W')), b + 'dishWidth', c.dishWidth) : fN(lab('W', t('W')), b + 'W', c.W)) +
     fN(lab('H', t('H')), b + 'H', c.H) + fN(lab('D', t('D')), b + 'D', c.D) + '</div>' +

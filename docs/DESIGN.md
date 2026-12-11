@@ -60,8 +60,9 @@ Aukštos / Kita**, each with its default size; the saved-cabinet library above i
   `3d`: the live 3-D assembly view (`<div id="assembly-preview">`, mounted by the core) for looking, materials by
   drag-and-drop and connectors. Under the picture: this cabinet's open issues as compact rows ("Taisyti →").
 - **Inspector:** a rail of topics (icon, short label, state mark) and the body of the open topic `NV.topic`.
-  Footer: "← Atgal" and the primary **"Toliau →"** = next topic with something to do, else the next topic; on the last
-  topic "Kita spintelė →" / "Į išdėstymą →". The body never duplicates a binding that the page already shows.
+  Footer: "← Atgal" and the primary **"Toliau →"** = the next topic in order (every topic the cabinet is made of — Vidus
+  too; the optional Priedai / Gręžimas only when something is open there); on the last topic "Kita spintelė →" (the next
+  one with something open) / "Į patikrą →" — the layout is optional (docs/UX-AUDIT.md). The body never duplicates a binding that the page already shows.
 
 Topics of a normal cabinet (the live fields regrouped by what the person is thinking about — every field of the
 live editor must exist somewhere, docs/map/app-editor.md §5 and app-sections.md §3–9 are the inventory):

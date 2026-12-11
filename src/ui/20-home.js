@@ -295,8 +295,31 @@ function nvhOpenNew(c) {
 }
 NVA.nvhPreset = function (el, v, i) {   // the live 'preset' command, then the place to start
   if (!S.proj || !PRESETS[i]) return false;
-  var c = fromPreset(PRESETS[i]); S.proj.cabinets.push(c); nvhOpenNew(c);
+  var first = !S.proj.cabinets.length, c = fromPreset(PRESETS[i]), from = null;
+  if (!c.name) c.nvPre = PRESETS[i].k;   // shown as "Stalčių spintelė" (nvCabName); c.name stays empty, so the file names do not change
+  if (first) from = nvhCarryMats(c);
+  S.proj.cabinets.push(c); nvhOpenNew(c);
+  if (from) toast(L('Medžiagos — kaip projekte „' + from + '“. Pakeisite skiltyje Medžiagos.', 'Materials as in the project "' + from + '". Change them under Materials.'));
 };
+/* The first cabinet of a project has no earlier cabinet to take its boards and edge banding from (later ones take the
+   previous cabinet's — the live newCabinet()), so it started with four empty required fields. It takes them from the
+   project edited most recently in this browser instead; nothing is invented, and they stay editable.
+   → the name of that project, or null when there is none to take from */
+function nvhCarryMats(c) {
+  var m = c.mat || {}; if (m.carc || m.facade || c.dishwasher) return null;
+  var src = null;
+  lib().filter(function (r) { return r && r.data && r.id !== S.proj.id; })
+    .sort(function (a, b) { return String(b.updated || '').localeCompare(String(a.updated || '')); })
+    .some(function (r) {
+      var cs = (r.data.cabinets || []).filter(function (k) { return k && !k.kind && !k.dishwasher && k.mat && k.mat.carc; });
+      if (!cs.length) return false;
+      src = { name: r.name || r.data.name || '', cab: cs[cs.length - 1] }; return true;
+    });
+  if (!src) return null;
+  c.mat = Object.assign({ carc: '', facade: '', back: '' }, clone(src.cab.mat));
+  c.edge = Object.assign({ carc: '', facade: '' }, clone(src.cab.edge || {}));
+  return src.name || L('ankstesnis', 'the previous one');
+}
 NVA.nvhLibAdd = function (el, v) {      // the live 'libadd' command, then the place to start
   var la = clib().items.filter(function (it) { return it.id === v; })[0]; if (!la || !S.proj) return false;
   var nc = normCab(Object.assign(clone(la.cab), { id: uid(), libFrom: la.id }));

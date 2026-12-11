@@ -145,7 +145,11 @@ NVC.mack = function (el) { var g = nvmFresh(); nvmAckSet(el.checked && g.state !
 
 /* ----------------------------------------------------------------- the export panel */
 var NVM_LOCK = '<svg viewBox="0 0 24 24" width="24" height="24" aria-hidden="true"><rect x="5" y="10.5" width="14" height="9.5" rx="2" fill="currentColor"/><path d="M8 10.5V8a4 4 0 0 1 8 0v2.5" fill="none" stroke="currentColor" stroke-width="2.2"/></svg>';
-function nvmLine(x) { return '<li class="nvm-li ' + x.sev + '">' + nvkMark(x.sev) + '<span>' + (x.cab >= 0 && S.proj.cabinets[x.cab] ? '<b>' + esc(nvkCabName(x.cab)) + '</b> — ' : '') + esc(x.msg) + '</span></li>'; }
+/* every blocking line carries its own way to the fix — no detour through the check stage */
+function nvmLine(x) {
+  var act = x.sev === 'todo' ? nvkActBtn(x, 'sm') : '', go = !act && (x.cab >= 0 || x.tab || x.field) ? '<button type="button" class="nv-btn sm ghost nvm-fix"' + nvkGoAttrs(x) + '>' + (x.sev === 'todo' ? L('Atlikti', 'Do it') : L('Taisyti', 'Fix')) + ' →</button>' : '';
+  return '<li class="nvm-li ' + x.sev + '">' + nvkMark(x.sev) + '<span>' + (x.cab >= 0 && S.proj.cabinets[x.cab] ? '<b>' + esc(nvkCabName(x.cab)) + '</b> — ' : '') + esc(x.msg) + '</span>' + act + go + '</li>';
+}
 function nvmLines(list, max) {
   var more = list.length - max;
   return '<ul class="nvm-list">' + list.slice(0, more > 1 ? max : list.length).map(nvmLine).join('') + '</ul>' +

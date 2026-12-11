@@ -62,7 +62,7 @@ var NVK_ORDER = { error: 0, todo: 1, warn: 2, info: 3 };
 function nvkSort(list) { return list.map(function (x, k) { return [x, k]; }).sort(function (a, b) { return (NVK_ORDER[a[0].sev] - NVK_ORDER[b[0].sev]) || (a[1] - b[1]); }).map(function (p) { return p[0]; }); }
 function nvkMark(sev) { return '<span class="nvk-mark ' + sev + '" aria-hidden="true">' + ({ error: '✕', todo: '', warn: '!', info: 'i', ok: '✓' })[sev] + '</span>'; }
 function nvkSevWord(sev) { return ({ error: L('Klaida', 'Error'), todo: L('Patvirtinti', 'To confirm'), warn: L('Įspėjimas', 'Warning'), info: L('Pastaba', 'Note') })[sev] || ''; }
-function nvkCabName(i) { var c = S.proj.cabinets[i]; return c ? (i + 1) + ' · ' + (c.name || typeName(c)) : ''; }
+function nvkCabName(i) { var c = S.proj.cabinets[i]; return c ? (i + 1) + ' · ' + (nvCabName(c)) : ''; }
 /* where "Taisyti →" lands: the field in the cabinet workspace, or the stage the issue names */
 function nvkGoAttrs(x) {
   var tab = x.tab || (x.cab >= 0 ? 'cab' : x.field === 'projname' ? '' : 'cab');   // the project name is in the top bar of every stage

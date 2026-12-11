@@ -98,8 +98,8 @@ def page_ok(c, where):
 # what "Toliau →" must do, worked out apart from the page's own code
 NEXT = """(function(){var NV=__nv.NV,S=__nv.S,c=__nv.cur(),ts=__nv.topics().filter(function(t){return !t.applies||t.applies(c)}).map(function(t){return t.key});
   var open=__nv.issues().filter(function(x){return x.cab===S.sel&&/^(error|todo|warn)$/.test(x.sev)}).map(function(x){return x.topic});
-  var i=ts.indexOf(NV.topic),nx=null;for(var k=i+1;k<ts.length;k++)if(open.indexOf(ts[k])>=0){nx=ts[k];break}
-  if(!nx&&i+1<ts.length)nx=ts[i+1];
+  var opt={addons:1,cnc:1},i=ts.indexOf(NV.topic),nx=null;   /* every topic in order; the optional ones only with something open (docs/UX-AUDIT.md) */
+  for(var k=i+1;k<ts.length;k++)if(!opt[ts[k]]||open.indexOf(ts[k])>=0){nx=ts[k];break}
   return JSON.stringify({ts:ts,at:NV.topic,next:nx})})()"""
 
 
@@ -266,7 +266,7 @@ def s_frame(c):
         seen.append(at)
         page_ok(c, "topic " + at)
     ok(len(seen) >= 2 and seen[1] == "inside", "frame: Toliau walked the topics " + " → ".join(seen))
-    ok(nv(c, "S.tab") == "room", "frame: after the last topic of the last cabinet Toliau opens the layout")
+    ok(nv(c, "S.tab") == "chk", "frame: after the last topic of the last cabinet Toliau opens the check (the layout is optional)")
     js(c, "__nv.go({tab:'cab',topic:'inside',sec:null})")
     time.sleep(0.2)
     c.click("#nve-back")

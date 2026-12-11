@@ -98,7 +98,7 @@ function knSetup() {   // matpick.js loads after this page's own script
   if (!window.MatPick || knSetup.done) return; knSetup.done = true;
   MatPick.bind(function (el) { return !!knKindOf(el); }, function (el) {
     var kind = knKindOf(el), lt = S.lang !== 'en';
-    var own = (kind === 'mat' ? S.settings.materials : kind === 'wt' ? S.settings.worktops : S.settings.edges) || [];
+    var own = ((kind === 'mat' ? S.settings.materials : kind === 'wt' ? S.settings.worktops : S.settings.edges) || []).concat(Object.keys((typeof nvxUsed === 'function' && nvxUsed()[kind]) || {}));   // + what was used in the projects of this browser (70-firstrun.js)
     var tbl = kind === 'edge' ? PR.edgeMat : PR.mat, cat = {};
     MatPick.items().forEach(function (it) { if (knFits(kind, it)) cat[Kainynas.key(it.name)] = 1; });
     var mine = {}; own.forEach(function (n) { if (n && !cat[Kainynas.key(n)]) mine[n] = 1; });   // the builder's own names that the price list does not have

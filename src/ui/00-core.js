@@ -32,6 +32,9 @@ var NVA = {}, NVC = {}, NVLIVE = {}, NVSTAGE = {}, NVAFTER = [];
 var NVTOPICS = [];
 function nvTopic(def) { NVTOPICS = NVTOPICS.filter(function (x) { return x.key !== def.key; }); NVTOPICS.push(def); NVTOPICS.sort(function (a, b) { return (a.order || 0) - (b.order || 0); }); }
 function nvTopicsFor(c) { return NVTOPICS.filter(function (x) { return !x.applies || x.applies(c); }); }
+/* what a cabinet is called on screen: its own name, else the preset it was made from ("Stalčių spintelė"), else its type.
+   Only c.name goes into the CNC file names, so the preset's name is shown but never written into c.name. */
+function nvCabName(c) { return c.name || (c.nvPre && typeof T !== 'undefined' && T.lt[c.nvPre] ? t(c.nvPre) : typeName(c)); }
 function L(lt, en) { return S.lang === 'en' && en != null ? en : lt; }
 
 /* ----------------------------------------------------------------- issues (computed in 10-checks.js) */
@@ -108,7 +111,7 @@ function save() {
 /* ----------------------------------------------------------------- navigation */
 var NV_STAGES = [   // the road of a project, left to right; res / nest / drw are the three pages of "Gamyba"
   { k: 'cab',  lt: 'Spintelės',   en: 'Cabinets' },
-  { k: 'room', lt: 'Išdėstymas',  en: 'Layout' },
+  { k: 'room', lt: 'Išdėstymas',  en: 'Layout', opt: true },   // optional: worktops, plinths and wall drawings — the road (Toliau →) passes it by
   { k: 'chk',  lt: 'Patikra',     en: 'Check' },
   { k: 'res',  lt: 'Gamyba',      en: 'Production' }
 ];
@@ -119,7 +122,7 @@ function nvGo(o) {
   S.home = false;
   if (o.tab) S.tab = o.tab;
   if (o.sel != null && S.proj.cabinets[o.sel]) { if (S.sel !== o.sel) { S.colSel = 0; NV.secSel = null; } S.sel = o.sel; S.picking = false; }
-  if (o.topic) NV.topic = o.topic;
+  if (o.topic) { NV.topic = o.topic; if (o.topic === 'inside') NV.view = 'front'; }   // Vidus is edited on the drawing: sections are clicked and dragged there
   if (o.sec !== undefined) NV.secSel = o.sec;
   if (o.col != null) S.colSel = o.col;
   NV.flash = o.field || null;
@@ -138,38 +141,43 @@ function nvFlash() {
 
 /* ----------------------------------------------------------------- the shell */
 function nvStatusHtml() {
+  if (S.proj && !S.proj.cabinets.length) return '<span class="nv-st-dot"></span><span>' + L('Pradėkite nuo spintelės', 'Start with a cabinet') + '</span>';   // nothing done yet is not an error
   var n = nvCounts(), cls = n.error ? 'bad' : n.todo ? 'todo' : n.warn ? 'warn' : 'ok';
   var txt = n.error ? n.error + ' ' + L(n.error === 1 ? 'klaida' : 'klaidos', n.error === 1 ? 'error' : 'errors')
-    : n.todo ? n.todo + ' ' + L('patvirtinti', 'to confirm')
+    : n.todo ? n.todo + ' ' + L('laukia patvirtinimo', 'to confirm')
     : n.warn ? n.warn + ' ' + L(n.warn === 1 ? 'įspėjimas' : 'įspėjimai', n.warn === 1 ? 'warning' : 'warnings')
     : L('Viskas tvarkoje', 'All good');
-  var extra = n.error && n.todo ? ' · ' + n.todo + ' ' + L('patvirtinti', 'to confirm') : '';
+  var extra = n.error && n.todo ? ' · ' + n.todo + ' ' + L('laukia patvirtinimo', 'to confirm') : '';
   return '<span class="nv-st-dot ' + cls + '"></span><span>' + txt + extra + '</span>';
 }
 NVLIVE.status = function () { return nvStatusHtml(); };
 function nvStageBadge(k) {
-  if (k === 'cab') return '<i class="nv-sb">' + S.proj.cabinets.length + '</i>';
-  if (k === 'chk') { var n = nvCounts(); return n.block ? '<i class="nv-sb bad">' + n.block + '</i>' : n.warn ? '<i class="nv-sb warn">' + n.warn + '</i>' : S.proj.cabinets.length ? '<i class="nv-sb ok">✓</i>' : ''; }
-  if (k === 'res') { var pc = 0; try { pc = partCount(S._info || []); } catch (e) {} return pc ? '<i class="nv-sb">' + pc + '</i>' : ''; }
+  /* a stage badge counts only what is open: the number of cabinets or parts is shown where they are listed */
+  if (k === 'chk') { if (!S.proj.cabinets.length) return ''; var n = nvCounts(); return n.block ? '<i class="nv-sb bad">' + n.block + '</i>' : n.warn ? '<i class="nv-sb warn">' + n.warn + '</i>' : S.proj.cabinets.length ? '<i class="nv-sb ok">✓</i>' : ''; }
   return '';
 }
 NVLIVE.stagebadge = function (c, inf, arg) { return nvStageBadge(arg); };
+/* where the project is kept: signed in to the workshop cloud, or only in this browser — "saved" alone hid that */
+function nvSavedWhere() {
+  var W = window.WorkshopAuth, on = false; try { on = !!(W && W.signedIn && W.signedIn()); } catch (e) {}
+  return on ? L('išsaugota debesyje', 'saved in the cloud') : L('išsaugota šiame kompiuteryje', 'saved on this computer');
+}
 function nvHeader() {
   var H = NV.hist, st = nvStageOf(S.tab);
   return '<header class="nv-top"><div class="nv-top-in">' +
     '<button type="button" class="nv-brand" data-act="home" title="' + esc(L('Visi projektai', 'All projects')) + '"><span class="logo"><span class="dbl" role="img" aria-label="Dėdės Baldai"></span></span><span class="nv-brand-t">' + L('Projektai', 'Projects') + '</span></button>' +
     '<label class="nv-proj" title="' + esc(L('Projekto pavadinimas — juo vadinamos CNC programos ir failai', 'Project name — the CNC programs and files are named after it')) + '">' +
       '<input id="projname" type="text" data-bind="p.name" value="' + esc(S.proj.name) + '" placeholder="' + esc(t('projPh')) + '" autocomplete="off" spellcheck="false"' + (S.proj.name ? '' : ' aria-invalid="true"') + '>' +
-      '<span class="saved" id="saved" title="' + esc(t('autosaveT')) + '">✓ ' + t('autosaved') + '</span></label>' + (typeof nvpPill === 'function' ? nvpPill() : '') +
+      '<span class="saved" id="saved" title="' + esc(t('autosaveT')) + '">✓ ' + nvSavedWhere() + '</span></label>' + (typeof nvpPill === 'function' ? nvpPill() : '') +
     '<nav class="nv-stages" aria-label="' + esc(L('Projekto eiga', 'Project steps')) + '">' + NV_STAGES.map(function (s, i) {
-      return (i ? '<span class="nv-stage-sep" aria-hidden="true"></span>' : '') + '<button type="button" data-act="tab" data-v="' + s.k + '" class="nv-stage' + (st === s.k ? ' on' : '') + '"' + (st === s.k ? ' aria-current="step"' : '') + '><span class="nv-stage-n">' + (i + 1) + '</span><span class="nv-stage-l">' + L(s.lt, s.en) + '</span><span data-live="stagebadge" data-live-arg="' + s.k + '">' + nvStageBadge(s.k) + '</span></button>';
+      return (i ? '<span class="nv-stage-sep" aria-hidden="true"></span>' : '') + '<button type="button" data-act="tab" data-v="' + s.k + '" class="nv-stage' + (st === s.k ? ' on' : '') + '"' + (st === s.k ? ' aria-current="step"' : '') + '><span class="nv-stage-n">' + (i + 1) + '</span><span class="nv-stage-l">' + L(s.lt, s.en) + (s.opt ? '<small class="nv-stage-opt">' + L('neprivaloma', 'optional') + '</small>' : '') + '</span><span data-live="stagebadge" data-live-arg="' + s.k + '">' + nvStageBadge(s.k) + '</span></button>';
     }).join('') + '</nav>' +
     '<div class="nv-tools">' +
       '<button type="button" class="nv-status" data-act="tab" data-v="chk" data-live="status" title="' + esc(L('Atidaryti patikrą', 'Open the check')) + '">' + nvStatusHtml() + '</button>' +
       '<span class="nv-ur"><button type="button" class="nv-ic" data-nv="undo"' + (H.past.length ? '' : ' disabled') + ' title="' + esc(L('Atšaukti (Ctrl+Z)', 'Undo (Ctrl+Z)')) + '" aria-label="' + esc(L('Atšaukti', 'Undo')) + '">↶</button>' +
       '<button type="button" class="nv-ic" data-nv="redo"' + (H.future.length ? '' : ' disabled') + ' title="' + esc(L('Grąžinti (Ctrl+Shift+Z)', 'Redo (Ctrl+Shift+Z)')) + '" aria-label="' + esc(L('Grąžinti', 'Redo')) + '">↷</button></span>' +
-      '<button type="button" class="nv-ic" data-act="pver" title="' + esc(t('verT')) + '" aria-label="' + esc(t('verT')) + '">🕘</button>' +
-      '<button type="button" class="nv-ic' + (S.tab === 'set' ? ' on' : '') + '" data-act="tab" data-v="set" title="' + esc(t('tSet')) + '" aria-label="' + esc(t('tSet')) + '">⚙</button>' +
+      '<button type="button" class="nv-ic" data-act="pver" title="' + esc(t('verT')) + '" aria-label="' + esc(t('verT')) + '">🕘<span class="nv-ic-l">' + t('verBtn') + '</span></button>' +
+      '<button type="button" class="nv-ic' + (S.tab === 'set' ? ' on' : '') + '" data-act="tab" data-v="set" title="' + esc(t('tSet')) + '" aria-label="' + esc(t('tSet')) + '">⚙<span class="nv-ic-l">' + esc(t('tSet')) + '</span></button>' +
       (S.admin ? '<button type="button" class="nv-ic nv-admin" data-act="tab" data-v="set" title="' + esc(L('Administratoriaus režimas — kainos matomos', 'Admin mode — prices shown')) + '">€</button>' : '') +
       langBtns() +
     '</div></div></header>';
@@ -311,7 +319,7 @@ NVA.go = function (el) {
   if (g('col') != null) o.col = +g('col');
   nvGo(o); return false;
 };
-NVA.topic = function (el, v) { NV.topic = v; NV.secSel = null; };
+NVA.topic = function (el, v) { NV.topic = v; NV.secSel = null; if (v === 'inside') NV.view = 'front'; };
 NVA.view = function (el, v) { NV.view = v; };
 
 /* ----------------------------------------------------------------- stage views: until a src/ui file gives its own, the live app's view is shown */
@@ -322,7 +330,7 @@ NVSTAGE.cab = function (info) {
   var cabs = S.proj.cabinets;
   if (S.picking || !cabs.length) return typeof nvPicker === 'function' ? nvPicker() : viewPick();
   var c = cur(), inf = info[S.sel], ts = nvTopicsFor(c), tp = nvTopicCur(c);
-  var list = '<aside class="nv0-list">' + cabs.map(function (k, i) { var w = nvWorst(nvIssuesFor(i)); return '<button type="button" class="nv0-cab' + (i === S.sel ? ' on' : '') + '" data-act="sel" data-i="' + i + '"><span class="nv-state ' + w + '"></span><b>' + (i + 1) + ' · ' + esc(k.name || typeName(k)) + '</b></button>'; }).join('') + '<button type="button" class="nv-btn pri" data-act="pick">' + t('newCab') + '</button></aside>';
+  var list = '<aside class="nv0-list">' + cabs.map(function (k, i) { var w = nvWorst(nvIssuesFor(i)); return '<button type="button" class="nv0-cab' + (i === S.sel ? ' on' : '') + '" data-act="sel" data-i="' + i + '"><span class="nv-state ' + w + '"></span><b>' + (i + 1) + ' · ' + esc(nvCabName(k)) + '</b></button>'; }).join('') + '<button type="button" class="nv-btn pri" data-act="pick">' + t('newCab') + '</button></aside>';
   var body = tp ? '<nav class="nv0-topics">' + ts.map(function (x) { var w = nvWorst(nvIssuesFor(S.sel).filter(function (y) { return y.topic === x.key; })); return '<button type="button" data-nv="topic" data-v="' + x.key + '" class="' + (x.key === tp.key ? 'on' : '') + '"><span class="nv-state ' + w + '"></span>' + esc(x.label()) + '</button>'; }).join('') + '</nav><div class="nv-card nv0-body">' + tp.body(c, inf) + '</div>'
     : cabBar(c) + stepNav(c, inf) + oneStep(viewEditor(c), c, inf);
   return '<div class="nv0-ws">' + list + '<section class="nv0-ed editor">' + body + '</section><aside class="nv0-pic"><div id="assembly-preview"></div></aside></div>';
