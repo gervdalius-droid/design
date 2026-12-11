@@ -298,6 +298,7 @@ NVA.nvhPreset = function (el, v, i) {   // the live 'preset' command, then the p
   var first = !S.proj.cabinets.length, c = fromPreset(PRESETS[i]), from = null;
   if (!c.name) c.nvPre = PRESETS[i].k;   // shown as "Stalčių spintelė" (nvCabName); c.name stays empty, so the file names do not change
   if (first) from = nvhCarryMats(c);
+  try { localStorage.setItem('nvx.lastPre', PRESETS[i].k); } catch (e) {}   // "Kaip praeitą kartą" (70-firstrun.js)
   S.proj.cabinets.push(c); nvhOpenNew(c);
   if (from) toast(L('Medžiagos — kaip projekte „' + from + '“. Pakeisite skiltyje Medžiagos.', 'Materials as in the project "' + from + '". Change them under Materials.'));
 };
@@ -307,6 +308,12 @@ NVA.nvhPreset = function (el, v, i) {   // the live 'preset' command, then the p
    → the name of that project, or null when there is none to take from */
 function nvhCarryMats(c) {
   var m = c.mat || {}; if (m.carc || m.facade || c.dishwasher) return null;
+  var pm = S.proj.nvMats;   // chosen with the project (70-firstrun.js): those first
+  if (pm && (pm.carc || pm.facade)) {
+    c.mat = Object.assign({ carc: '', facade: '', back: '' }, c.mat || {}, { carc: pm.carc || '', facade: pm.facade || '' });
+    c.edge = Object.assign({ carc: '', facade: '' }, c.edge || {}, { carc: pm.eC || '', facade: pm.eF || '' });
+    return '';
+  }
   var src = null;
   lib().filter(function (r) { return r && r.data && r.id !== S.proj.id; })
     .sort(function (a, b) { return String(b.updated || '').localeCompare(String(a.updated || '')); })

@@ -76,6 +76,7 @@ function nvkGoAttrs(x) {
 }
 function nvkActBtn(x, cls) {
   var a = nvkAct(x); if (!a || !(a.act || a.nv)) return '';
+  if (/^(jc|ec)(open|room)$/.test(a.act || '')) a = { nv: 'rvGo', v: /^jc/.test(a.act) ? 'joints' : 'edges', label: L('Peržiūrėti ir patvirtinti', 'Review and confirm') };   // both are confirmed in the cabinet's Peržiūra (70-firstrun.js)
   return '<button type="button" class="nv-btn sm' + (cls ? ' ' + cls : '') + '" ' + (a.nv ? 'data-nv="' + esc(a.nv) + '"' : 'data-act="' + esc(a.act) + '"') +
     (a.v != null ? ' data-v="' + esc(a.v) + '"' : '') + (a.i != null ? ' data-i="' + esc(a.i) + '"' : '') + (x.cab >= 0 ? ' data-nvk-cab="' + x.cab + '"' : '') + '>' + esc(a.label || L('Sutvarkyti', 'Fix')) + '</button>';
 }

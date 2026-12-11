@@ -15,7 +15,7 @@ nvTopic({ key: 'edges', order: 36, icon: nvtIcon('<rect x="4" y="6" width="16" h
 /* the picture follows the topic: edge mode is on while — and only while — "Kraštai" is open */
 var nvkCab = NVSTAGE.cab;
 NVSTAGE.cab = function (info) {
-  var c = cur(), on = !S.picking && nvkHas(c) && NV.topic === 'edges';
+  var c = cur(), on = !S.picking && nvkHas(c) && (NV.topic === 'edges' || (NV.topic === 'review' && NV.rvLook === 'edges'));   // Peržiūra shows them too (70-firstrun.js)
   if (on) { NV.view = '3d'; if (NV.r3off) NV.r3off = null; }
   if (!!NV.kOn !== on) { NV.kOn = on; NV3.edges = on; NV3.focus = null; if (on) { NV3.joints = false; NV3.full = false; } }
   return nvkCab(info);

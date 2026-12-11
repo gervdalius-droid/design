@@ -235,6 +235,7 @@ function nveIssues() {
   if (!all.length) return '<div class="nve-ir ok">' + nveMark('ok') + '<span class="nve-im">' + L('Šioje spintelėje nieko taisyti nereikia.', 'Nothing to fix in this cabinet.') + '</span></div>';
   var at = function (x) {
     var a = '';
+    if (x.act && /^(jc|ec)(open|room)$/.test(x.act.act || '')) x = Object.assign({}, x, { act: { nv: 'rvGo', v: /^jc/.test(x.act.act) ? 'joints' : 'edges', label: L('Peržiūrėti ir patvirtinti', 'Review and confirm') } });   // confirmed in Peržiūra (70-firstrun.js)
     if (x.act && (x.act.act || x.act.nv)) a = '<button type="button" class="nv-btn sm" ' + (x.act.act ? 'data-act="' + esc(x.act.act) + '"' : 'data-nv="' + esc(x.act.nv) + '"') + (x.act.v != null ? ' data-v="' + esc(x.act.v) + '"' : '') + (x.act.i != null ? ' data-i="' + esc(x.act.i) + '"' : '') + '>' + esc(x.act.label || L('Taisyti', 'Fix')) + '</button>';
     if ((!a || (x.act && x.act.nv === 'ack')) && (x.topic || x.field || x.tab)) a += '<button type="button" class="nv-btn sm" data-nv="go"' + (x.tab ? ' data-tab="' + esc(x.tab) + '"' : '') + (x.topic ? ' data-topic="' + esc(x.topic) + '"' : '') + (x.field ? ' data-field="' + esc(x.field) + '"' : '') + (x.sec != null ? ' data-sec="' + x.sec + '"' : '') + (x.col != null ? ' data-col="' + x.col + '"' : '') + '>' + L('Taisyti →', 'Fix →') + '</button>';
     return a;
@@ -252,7 +253,8 @@ function nveRail(c) {
   var ts = nvTopicsFor(c), tp = nvTopicCur(c);
   return ts.map(function (x, n) {
     var w = nveTopicState(x.key), on = tp && x.key === tp.key, lab = x.label ? x.label() : x.key;
-    return '<button type="button" class="nve-tab' + (on ? ' on' : '') + '" data-nv="topic" data-v="' + esc(x.key) + '"' + (on ? ' aria-current="page"' : '') + ' title="' + esc(lab) + '">' +
+    var first = NVE_OPTIONAL[x.key] && !(n && NVE_OPTIONAL[ts[n - 1].key]);   // a line above the optional topics
+    return '<button type="button" class="nve-tab' + (on ? ' on' : '') + (first ? ' nve-opt1' : '') + (NVE_OPTIONAL[x.key] ? ' nve-optt' : '') + '" data-nv="topic" data-v="' + esc(x.key) + '"' + (on ? ' aria-current="page"' : '') + ' title="' + esc(lab) + '">' +
       '<span class="nve-tab-ic">' + (x.icon || '<em>' + (n + 1) + '</em>') + '</span><span class="nve-tab-l">' + esc(lab) + '</span>' + nveMark(w) + '</button>';
   }).join('');
 }
@@ -262,12 +264,14 @@ NVLIVE.erail = function (c) { return c ? nveRail(c) : null; };
 /* (ux-first-run) Every topic a cabinet is made of is visited in order — Vidus too, even when nothing is wrong there: it
    is what the person came to design. The optional ones (Priedai, Gręžimas) only when something is open in them. The
    road ends at the check stage; the layout is optional and stays one click away in the stage bar. */
-var NVE_OPTIONAL = { addons: 1, cnc: 1 };
+var NVE_OPTIONAL = { joints: 1, edges: 1, addons: 1, cnc: 1 };   // their confirmations are made in Peržiūra; the road visits them only for a real problem
 function nveNext(c) {
   var ts = nvTopicsFor(c), tp = nvTopicCur(c), i = ts.indexOf(tp), iss = nveOpen(nvIssuesFor(S.sel)), k;
+  var rv = ts.filter(function (x) { return x.key === 'review'; })[0];
+  if (tp && NVE_OPTIONAL[tp.key] && rv && ts.indexOf(rv) < i && nveOpen(nvIssuesFor(S.sel)).length) return { topic: 'review', label: rv.label() };   // a side topic: back to the review while something is open
   for (k = i + 1; k < ts.length; k++) {
     var key = ts[k].key;
-    if (!NVE_OPTIONAL[key] || iss.some(function (x) { return x.topic === key; })) return { topic: key, label: ts[k].label() };
+    if (!NVE_OPTIONAL[key] || iss.some(function (x) { return x.topic === key && !(typeof nvtIsConfirm === 'function' && nvtIsConfirm(x)); })) return { topic: key, label: ts[k].label() };
   }
   for (k = S.sel + 1; k < S.proj.cabinets.length; k++) if (nveOpen(nvIssuesFor(k)).length) return { cab: k };
   return { chk: true };
@@ -320,6 +324,7 @@ NVSTAGE.cab = function (info) {
   NV.eScroll = keep && { key: c.id + '|' + NV.topic + '|' + NV.eSid, was: keep };
   var box = c.kind === 'box', view3 = box || NV.view === '3d', body;
   try { body = tp ? tp.body(c, inf) : '<div class="editor nve-live">' + (c.kind ? '' : cabBar(c)) + stepNav(c, inf) + oneStep(viewEditor(c), c, inf) + '</div>'; } catch (e) { if (window.console) console.error(e); body = '<div class="nv-issue error">' + L('Šios temos parodyti nepavyko: ', 'This topic could not be shown: ') + esc(String(e && e.message || e)) + '</div>'; }
+  if (typeof nvxFirst === 'function') body = nvxFirst(c) + body;   // the first cabinet's checklist (70-firstrun.js)
   var pic = view3 ? null : nvePicture(c, inf);
   return '<div class="nve-ws' + (NV.topic === 'joints' ? ' nve-joints' : '') + '">' +
     '<aside class="nve-strip" aria-label="' + esc(t('cabs')) + '"><div class="nve-strip-h"><span>' + t('cabs') + '</span><b class="nv-num">' + cabs.length + '</b></div>' +

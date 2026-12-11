@@ -13,7 +13,7 @@ nvTopic({ key: 'joints', order: 35, icon: nvtIcon('<path d="M4 5h7v14H4zM11 9h9v
 /* the picture follows the topic: joints are shown while — and only while — "Jungtys" is open */
 var nvjCab = NVSTAGE.cab;
 NVSTAGE.cab = function (info) {
-  var c = cur(), on = !S.picking && nvjHas(c) && NV.topic === 'joints';
+  var c = cur(), on = !S.picking && nvjHas(c) && (NV.topic === 'joints' || (NV.topic === 'review' && NV.rvLook === 'joints'));   // Peržiūra shows them too (70-firstrun.js)
   if (on) { NV.view = '3d'; if (NV.r3off) NV.r3off = null; }
   if (!!NV3.joints !== on) { NV3.joints = on; if (on) { NV3.edges = false; NV3.focus = null; NV3.full = false; } else NV3.jSel = null; }
   return nvjCab(info);

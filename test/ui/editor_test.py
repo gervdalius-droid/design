@@ -98,8 +98,9 @@ def page_ok(c, where):
 # what "Toliau →" must do, worked out apart from the page's own code
 NEXT = """(function(){var NV=__nv.NV,S=__nv.S,c=__nv.cur(),ts=__nv.topics().filter(function(t){return !t.applies||t.applies(c)}).map(function(t){return t.key});
   var open=__nv.issues().filter(function(x){return x.cab===S.sel&&/^(error|todo|warn)$/.test(x.sev)}).map(function(x){return x.topic});
-  var opt={addons:1,cnc:1},i=ts.indexOf(NV.topic),nx=null;   /* every topic in order; the optional ones only with something open (docs/UX-AUDIT.md) */
-  for(var k=i+1;k<ts.length;k++)if(!opt[ts[k]]||open.indexOf(ts[k])>=0){nx=ts[k];break}
+  var real=__nv.issues().filter(function(x){return x.cab===S.sel&&/^(error|todo|warn)$/.test(x.sev)&&!(x.sev==='todo'&&/^(joints|edges)$/.test(x.topic))}).map(function(x){return x.topic});
+  var opt={joints:1,edges:1,addons:1,cnc:1},i=ts.indexOf(NV.topic),nx=null;   /* the road: every core topic in order; the optional ones only for a real problem (docs/UX-AUDIT.md) */
+  for(var k=i+1;k<ts.length;k++)if(!opt[ts[k]]||real.indexOf(ts[k])>=0){nx=ts[k];break}
   return JSON.stringify({ts:ts,at:NV.topic,next:nx})})()"""
 
 

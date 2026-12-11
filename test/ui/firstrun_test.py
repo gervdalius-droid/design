@@ -64,6 +64,7 @@ def main():
 
         # ---- a new project: no error before anything is done
         c.type('#np-name', 'VIRTUVE_TEST')
+        ok(js(c, "document.getElementById('np-m-carc').value") == 'Egger W1000 ST9 18', 'the new project card offers the last project\'s carcass board')
         c.click('.nvh-new [data-act="pcreate"]')
         c.wait("!!document.querySelector('.nvh-pre')")
         st = text(c, '.nv-status')
@@ -75,6 +76,7 @@ def main():
         c.wait("__nv.S.proj.cabinets.length === 1 && !!document.querySelector('.nve-card')")
         time.sleep(0.4)
         cab = js(c, "JSON.parse(JSON.stringify(__nv.S.proj.cabinets[0]))")
+        ok(js(c, "(__nv.S.proj.nvMats||{}).eF") == 'ABS 1 U702', 'the project keeps its materials')
         ok(cab.get('name') == '', 'c.name stays empty (it would rename the CNC files): %r' % cab.get('name'))
         ok(cab.get('nvPre') == 'pDrawers', 'the preset is remembered: %r' % cab.get('nvPre'))
         ok('Stalčių spintelė' in text(c, '.nve-card'), 'the strip card says "Stalčių spintelė": ' + text(c, '.nve-card'))
@@ -82,7 +84,6 @@ def main():
         ok(cab['mat'].get('carc') == 'Egger W1000 ST9 18' and cab['mat'].get('facade') == 'Egger U702 ST9 18', 'materials taken from the last project: %r' % cab['mat'])
         ok(cab['edge'].get('carc') == 'ABS 0.8 W1000' and cab['edge'].get('facade') == 'ABS 1 U702', 'edge banding taken from the last project: %r' % cab['edge'])
         ok(js(c, "!__nv.issues().filter(function(x){return x.cab===0}).some(function(x){return /^(mat|edge)\\.(carc|facade)$/.test(x.id)})"), 'no material errors on the first cabinet')
-        ok('SENAS_PROJEKTAS' in js(c, "(document.querySelector('.toast')||{}).textContent||''"), 'a toast says where the materials came from')
         files = js(c, "__nv.S._info[0].r.panels.map(function(p){return p.name})")
         ok(all(f.startswith('VIRTUVE_TEST_1_') and 'STALCIU' not in f.upper() for f in files if f), 'file names unchanged by the label: %r' % files[:3])
         c.shot(os.path.join(SHOTS, '1-first-cab.png'))
@@ -104,11 +105,14 @@ def main():
             if seen[-1] == 'inside':
                 ok(js(c, "__nv.NV.view") == 'front', 'Vidus opens on the drawing')
                 ok(js(c, "!!document.querySelector('.nve-hit')"), 'the sections can be clicked on the drawing')
-        core = [t for t in seen if t in ('size', 'inside', 'body', 'mats', 'joints', 'edges', 'review')]
-        ok(core[:4] == ['size', 'inside', 'body', 'mats'], 'Toliau walks Dydis → Vidus → Korpusas → Medžiagos: %r' % seen)
-        ok('addons' not in seen and 'cnc' not in seen, 'optional topics with nothing open are passed by: %r' % seen)
+        ok(seen == ['size', 'inside', 'body', 'mats', 'review'], 'Toliau walks Dydis → Vidus → Korpusas → Medžiagos → Peržiūra: %r' % seen)
+        ok(not set(seen) & {'joints', 'edges', 'addons', 'cnc'}, 'optional topics with nothing open are passed by: %r' % seen)
         ok(seen[-1] == 'review', 'the last topic is the review: %r' % seen)
         ok('patikr' in text(c, '#nve-next').lower(), 'the last button leads to the check: ' + text(c, '#nve-next'))
+        ok(js(c, "!!document.querySelector('.nvx-first')"), 'the first cabinet has its checklist')
+        # a confirmation in the list under the picture goes to Peržiūra, not to the old window
+        bad = js(c, "[].map.call(document.querySelectorAll('.nv-app [data-act=jcopen],.nv-app [data-act=ecopen],.nv-app [data-act=jcroom],.nv-app [data-act=ecroom]'),function(e){return e.className+' | '+e.textContent+' | '+(e.closest('[class]').parentNode.className)}).join(' ;; ')")
+        ok(not bad and js(c, "!!document.querySelector('[data-nv=rvGo]')"), 'confirmations lead to Peržiūra: %s' % bad)
         c.click('#nve-next'); time.sleep(0.5)
         ok(js(c, "__nv.S.tab") == 'chk', 'after the last topic: the check stage, not the layout (%s)' % js(c, "__nv.S.tab"))
 
@@ -125,7 +129,21 @@ def main():
         c.shot(os.path.join(SHOTS, '2-make.png'))
         if n_btn:
             c.click('.nvm-panel .nvm-li .nv-btn'); time.sleep(0.6)
-            ok(js(c, "__nv.S.tab") == 'cab', 'the fix button leads to the cabinet (%s)' % js(c, "__nv.S.tab"))
+            ok(js(c, "__nv.S.tab") == 'cab' and js(c, "__nv.NV.topic") == 'review', 'the first fix button opens the cabinet\'s Peržiūra (%s / %s)' % (js(c, "__nv.S.tab"), js(c, "__nv.NV.topic")))
+
+        # ---- Peržiūra: joints and edges looked at, then confirmed, in one step
+        js(c, "__nv.go({tab:'cab',sel:0,topic:'review'}), __nv.NV.rvLook = null, __nv.NV.rvSeen = {}, __nv.render(), true"); time.sleep(0.6)
+        ok(js(c, "!!document.querySelector('.nvx-rv [data-nv=rvOk][data-v=joints][disabled]')"), 'Peržiūra: confirming waits until the joints were looked at')
+        c.click('[data-nv=rvLook][data-v=joints]'); time.sleep(0.8)
+        ok(js(c, "__nv.NV3.joints === true && __nv.NV.topic === 'review'"), 'Peržiūra: "Rodyti modelyje" shows the joints without leaving the step')
+        c.click('[data-nv=rvOk][data-v=joints]'); time.sleep(0.5)
+        c.click('[data-nv=rvLook][data-v=edges]'); time.sleep(0.8)
+        ok(js(c, "__nv.NV3.edges === true"), 'Peržiūra: the edges on the model')
+        c.click('[data-nv=rvOk][data-v=edges]'); time.sleep(0.6)
+        ok(js(c, "!__nv.issues().some(function(x){return x.cab===0&&x.sev==='todo'})"), 'Peržiūra: both confirmed, nothing waits')
+        ok('Viskas tvarkoje' in text(c, '.nv-status'), 'the status: ' + text(c, '.nv-status'))
+        # ---- the "Rodyti" menu holds the overlays and angles
+        ok(js(c, "!!document.querySelector('.nv3-menu .nv3-pop [data-nv3=dims]') && !!document.querySelector('.nv3-menu .nv3-angles') && !document.querySelector('.nv3-foot [data-nv3]')"), 'Rodyti ▾ holds dimensions, hardware and the angles')
 
         # ---- the layout's texts no longer name the old builder
         c.click('[data-act=tab][data-v=room]'); time.sleep(0.8)

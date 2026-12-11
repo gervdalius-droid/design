@@ -25,3 +25,69 @@
 .nv-stage-opt{display:none;font:500 10px/1 var(--f-body);color:var(--muted);margin-left:5px}
 .nv-stage.on .nv-stage-opt{color:inherit;opacity:.75}
 @media (min-width:1300px){.nv-stage-opt{display:inline}}
+
+/* ---- the 3-D toolbar's "Rodyti ▾" menu */
+.nv3-tools{overflow:visible}
+.nv3-menu{position:relative}
+.nv3-menu>summary{list-style:none;cursor:pointer;user-select:none}
+.nv3-menu>summary::-webkit-details-marker{display:none}
+.nv3-menu[open]>summary{background:var(--ink);color:var(--panel)}
+.nv3-pop{position:absolute;z-index:30;top:calc(100% + 6px);left:0;min-width:300px;display:flex;flex-direction:column;gap:10px;padding:14px;background:var(--panel);border:1px solid var(--line2);border-radius:12px;box-shadow:0 12px 32px rgba(20,18,14,.16)}
+.nv3-pg{display:flex;flex-direction:column;gap:7px}
+.nv3-pg>b{font:600 11px/1 var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.nv3-pg .chk{display:flex;align-items:center;gap:8px;font-size:14px}
+.nv3-pb,.nv3-pop .nv3-angles{display:flex;flex-wrap:wrap;gap:6px}
+.nv3-pop .nv3-sep{width:auto;height:1px;margin:0}
+.nv3-pop .nv3-fs{display:flex;flex-wrap:wrap;align-items:center;gap:6px}
+.nv3-pop .nv3-fs>span{flex-basis:100%;font:600 11px/1 var(--f-body);letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}
+.nv3-pop .nv3-fs select{flex:1;min-width:0}
+
+/* ---- Peržiūra: joints and edges, looked at then confirmed */
+.nvx-rv{border:1px solid var(--line2);border-radius:12px;padding:12px 14px;margin:0 0 10px;background:var(--panel)}
+.nvx-rv.todo{border-color:color-mix(in srgb,var(--accent) 45%,var(--line2));background:color-mix(in srgb,var(--accent) 5%,var(--panel))}
+.nvx-rv.on{box-shadow:0 0 0 2px var(--accent)}
+.nvx-rv-h{display:flex;gap:10px;align-items:flex-start}
+.nvx-rv-h .nvt-cf-tx{flex:1;min-width:0;display:flex;flex-direction:column;gap:2px}
+.nvx-rv-h .nv-btn{flex:none}
+.nvx-rv-ok{display:flex;align-items:center;gap:10px;flex-wrap:wrap;margin-top:10px}
+.nvx-rv-ok small{color:var(--muted)}
+.nvx-rv-edit{display:inline-block;margin-top:8px;padding:0;border:0;background:none;color:var(--muted);font:500 13px var(--f-body);cursor:pointer;text-decoration:underline;text-underline-offset:2px}
+.nvx-why{margin-top:8px;font-size:13px}
+.nvx-why>summary{cursor:pointer;color:var(--accent);font-weight:600;width:max-content}
+.nvx-why p{margin:6px 0 0;color:var(--ink2,var(--ink));line-height:1.45}
+
+/* ---- the first cabinet's checklist */
+.nvx-first{position:relative;margin:0 0 14px;padding:12px 36px 12px 14px;border-radius:12px;background:color-mix(in srgb,var(--accent) 7%,var(--panel));border:1px solid color-mix(in srgb,var(--accent) 30%,var(--line2))}
+.nvx-first.done{background:color-mix(in srgb,var(--ok) 9%,var(--panel));border-color:color-mix(in srgb,var(--ok) 40%,var(--line2))}
+.nvx-first>b{display:block;font-size:14px}
+.nvx-first>small{display:block;color:var(--muted);margin-top:3px}
+.nvx-first-x{position:absolute;top:8px;right:8px;width:24px;height:24px;border:0;background:none;color:var(--muted);cursor:pointer;border-radius:6px}
+.nvx-first-x:hover{background:var(--sunk)}
+.nvx-first-s{display:flex;flex-wrap:wrap;gap:4px 2px;margin:8px 0 10px;padding:0;list-style:none;font-size:12.5px}
+.nvx-first-s li:not(:last-child)::after{content:'→';color:var(--muted);margin:0 3px}
+.nvx-first-s button{border:0;background:none;padding:2px 4px;border-radius:6px;font:inherit;color:var(--muted);cursor:pointer}
+.nvx-first-s li.ok button{color:var(--ok)}
+.nvx-first-s li.on button{color:var(--ink);font-weight:700;background:var(--panel)}
+.nvx-first-bar{display:block;height:4px;border-radius:2px;background:var(--line)}
+.nvx-first-bar i{display:block;height:100%;border-radius:2px;background:var(--accent);transition:width .3s}
+.nvx-first.done .nvx-first-bar i{background:var(--ok)}
+
+/* ---- the rail: the road first, then the optional topics under a line */
+.nve-tab.nve-opt1{margin-top:12px}
+.nve-tab.nve-opt1::before{content:'';position:absolute;top:-7px;left:14px;right:14px;height:1px;background:var(--line2)}
+.nve-tab.nve-optt:not(.on){opacity:.82}
+
+/* ---- the new project's materials */
+.nvx-pm{border:0;margin:14px 0 4px;padding:14px 0 0;border-top:1px solid var(--line)}
+.nvx-pm legend{padding:0;font-weight:700;font-size:15px}
+.nvx-pm .nvh-sub{margin:4px 0 10px}
+.nvx-pm-g{display:grid;grid-template-columns:1fr;gap:8px}
+.nvx-pm-g .nvh-field input{font-size:14px}
+@media (max-width:560px){.nvx-pm-g{grid-template-columns:1fr}}
+.nvx-pmt .nv-hint{margin:0 0 8px}
+.nvx-last{margin:0 0 18px}
+
+/* ---- messages top right, away from the drawing's hints */
+.toast{left:auto;right:20px;top:72px;bottom:auto;transform:none;max-width:420px;pointer-events:none;opacity:.97}   /* never in the way of a click: only its own button takes one */
+.toast .toast-act{pointer-events:auto}
+@media (max-width:700px){.toast{left:12px;right:12px;top:auto;bottom:calc(20px + env(safe-area-inset-bottom,0px));max-width:none}}

@@ -34,7 +34,22 @@ A person who knows cabinets but has never opened the builder: new project → fi
 | 9 | Every blocking line on Gamyba has its own button (Peržiūrėti sujungimus / Taisyti →). | `60-make.js` |
 | 10 | "✓ išsaugota šiame kompiuteryje / debesyje" floats under the name instead of taking its width. | `00-core.js`, `70-firstrun.css` |
 
-Test: `test/ui/firstrun_test.py`.
+## Second pass — the mockup built in (same day)
+
+| Change | Where |
+|---|---|
+| **Materials chosen with the project**: the new-project card asks for carcass, fronts and both edge bands, filled in from the last project. Kept with the project (`S.proj.nvMats`); the first cabinet takes them. Medžiagos has "Visam projektui — Taikyti visoms spintelėms". | `70-firstrun.js`, `20-home.js` |
+| **One Peržiūra step** right after Medžiagos: joints and edges each with "Rodyti modelyje" (shown on the 3-D model without leaving the step), "Ką tikrinti?", and "Peržiūrėjau ir tvirtinu", which opens only after looking. Every "review the joints / edges" button (under the picture, Patikra, Gamyba) leads there. Jungtys and Kraštai stay as optional topics for changing them. | `31-topics.js`, `49-joints.js`, `49-ktopic.js`, `50-check.js`, `30-editor.js`, `70-firstrun.js` |
+| **The road** is Dydis → Vidus → Korpusas → Medžiagos → Peržiūra; the optional topics sit under a line in the rail. | `30-editor.js` |
+| **"Rodyti ▾"**: dimensions, hardware, handles, Kraštai / Jungtys, the front style and the camera angles in one menu; the toolbar keeps Surinkta / Be fasadų, Braižyti and Išplėsti. | `48-view3.js` |
+| **First-cabinet checklist** "Pirmoji spintelė · 2 iš 5", gone after the first cabinet is ready (or ✕). | `70-firstrun.js` |
+| **"↺ Kaip praeitą kartą"** at the top of the cabinet picker. | `70-firstrun.js` |
+| Messages top right, never catching a click. | `70-firstrun.css` |
+
+Not built from the mockup: the inspector beside the drawing under 1200 px (C5), neutral "Liko" for empty required fields (Q5),
+the cloud chip in the header (Q6, `cloud.js`). "Paruošta gamybai" with the ZIP already existed.
+
+Test: `test/ui/firstrun_test.py`; `conn_test.py` and `gate_test.py` follow Peržiūra (gate now passes in full).
 
 ## Not changed, on purpose
 

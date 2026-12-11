@@ -31,11 +31,20 @@ function nv3Html() {
   var plain = c.kind === 'panel'; if (plain) NV3.joints = false;   // a loose board: no fronts, joints or opening
   return '<div class="nv3' + (NV3.full ? ' full' : '') + '" id="nv3"><div class="nv3-tools">' +
       (plain ? '' : b('m:assembly', L('Surinkta', 'Assembled'), NV3.mode === 'assembly') + b('m:interior', L('Be fasadų', 'No fronts'), NV3.mode === 'interior')) +
+      /* one "Rodyti ▾" menu: what is drawn on the model, the front style (48-view3fs.js puts it at the separator), the angle */
+      '<details class="nv3-menu"' + (NV3.menu ? ' open' : '') + '><summary class="nv3-b">' + L('Rodyti', 'Show') + ' ▾</summary><div class="nv3-pop">' +
+        '<div class="nv3-pg"><b>' + L('Modelyje', 'On the model') + '</b>' +
+          '<label class="chk"><input type="checkbox" data-nv3="dims"' + (NV3.dims ? ' checked' : '') + '> ' + L('Matmenys', 'Dimensions') + '</label>' +
+          (plain ? '' : '<label class="chk"><input type="checkbox" data-nv3="hw"' + (NV3.hw ? ' checked' : '') + '> ' + L('Furnitūra', 'Hardware') + '</label><label class="chk"><input type="checkbox" data-nv3="handles"' + (NV3.handles ? ' checked' : '') + '> ' + L('Rankenos', 'Handles') + '</label>') +
+          '<span class="nv3-pb">' +
       b('edges', '▭ ' + L('Kraštai', 'Edges'), NV3.edges, L('Kraštų laminavimas: spustelėkite kraštą modelyje', 'Edge banding: click an edge on the model')) +
       (plain || c.dishwasher ? '' : b('joints', '⊙ ' + L('Jungtys', 'Joints'), NV3.joints, L('Jungtys: spustelėkite jungtį modelyje, tempkite tašką', 'Connectors: click a joint on the model, drag a point'))) +
+          '</span></div>' +
+        '<span class="nv3-sep"></span>' +
+        '<div class="nv3-pg"><b>' + L('Žiūrėti', 'Look') + '</b><span class="nv3-angles" role="group">' + b('v:front', L('Iš priekio', 'From the front')) + b('v:iso', L('Kampu', 'Angled')) + b('v:under', L('Iš apačios', 'From below')) + b('v:back', L('Iš galo', 'From the back')) + '</span></div>' +
+      '</div></details>' +
       (c.dishwasher ? '' : '<button type="button" class="nv3-b" data-act="skopen" title="' + esc(L('Detalių operacijos: braižykite ant detalės — išpjovos, frezavimas, gręžimas', 'Part operations: draw on a part — cutouts, routing, drilling')) + '">✎ ' + L('Braižyti', 'Draw') + (skCount(c) ? ' <b>' + skCount(c) + '</b>' : '') + '</button>') +
       (c.kind === 'box' ? '<button type="button" class="nv3-b" data-nv="nv3old" title="' + esc(L('Plokštes dėti ir stumdyti modelyje', 'Place and move the boards in the model')) + '">▣ ' + L('Plokštės', 'Boards') + '</button>' : '') +
-      '<span class="nv3-sep"></span>' + '<span class="nv3-angles" role="group" aria-label="' + esc(L('Žiūrėti', 'Look')) + '">' + b('v:front', L('Iš priekio', 'From the front')) + b('v:iso', L('Kampu', 'Angled')) + b('v:under', L('Iš apačios', 'From below')) + b('v:back', L('Iš galo', 'From the back')) + '</span>' +
       '<span class="nv3-grow"></span>' + (NV3.joints ? '' : b('full', NV3.full ? L('Uždaryti ✕', 'Close ✕') : L('Išplėsti ⤢', 'Expand ⤢'), NV3.full)) + '</div>' +
     (NV3.edges ? '<div class="nv3-bar">' + (fp ? '<b>' + L('Kraštai', 'Edges') + ' — ' + esc(typeof nvpName === 'function' ? nvpName({ kind: 'panel', role: fp.role }, fp) : fp.short) + '</b> <span class="nv-muted">' + fmt(fp.L) + ' × ' + fmt(fp.W) + '</span>' : '<b>' + L('Kraštų laminavimas', 'Edge banding') + '</b>') +
       ' <span class="nv3-leg"><i style="background:#1f5fbf"></i>' + esc(c.edge.carc || L('karkaso kraštas', 'carcass edge')) + ' <i style="background:#d9730d"></i>' + L('pagal fasadą', 'as the fronts') + ' <i style="background:#b9b4a8"></i>' + L('nelaminuojama', 'not banded') + '</span>' +
@@ -43,13 +52,22 @@ function nv3Html() {
       '<button type="button" class="nv-btn sm pri" data-nv="nv3" data-v="edges">' + L('Gerai', 'Done') + '</button></div>' : '') +
     '<div class="nv3-stage" id="nv3-stage"><div class="nv3-cam"><button type="button" data-nv="nv3" data-v="z:0.8" aria-label="+">+</button><button type="button" data-nv="nv3" data-v="z:1.25" aria-label="−">−</button><button type="button" data-nv="nv3" data-v="v:iso" aria-label="reset">↺</button></div>' +
       '<div class="nv3-hint">' + (NV3.joints ? L('Spustelėkite jungties liniją ar tašką · tempkite tašką išilgai · spustelėjus liniją pridedama jungtis · pažymėjus ekscentriką — „Pakeisti puses“', 'Click a joint line or a point · drag a point along it · a click on the line adds a connector · with a cam picked — “Swap sides”') : NV3.edges ? L('Spustelėkite kraštą: nelaminuojama → karkaso kraštas → pagal fasadą', 'Click an edge: not banded → carcass edge → as the fronts') : L('Tempkite — sukite · ratukas — mastelis · dešinys klavišas — perstumti · spustelėkite detalę — keisti', 'Drag to turn · wheel to zoom · right button to pan · click a board to change it')) + '</div></div>' +
-    (NV3.joints ? '' : '<div class="nv3-foot">' + (plain ? '' : '<label class="nv3-range"><span>' + L('Atidarymas', 'Opening') + '</span><input type="range" min="0" max="100" step="1" value="' + Math.round(NV3.open * 100) + '" id="nv3-open"><output id="nv3-open-o">' + Math.round(NV3.open * 100) + '%</output></label>') +
-      (plain ? '' : '<label class="chk"><input type="checkbox" data-nv3="hw"' + (NV3.hw ? ' checked' : '') + '> ' + L('Furnitūra', 'Hardware') + '</label>') + '<label class="chk"><input type="checkbox" data-nv3="dims"' + (NV3.dims ? ' checked' : '') + '> ' + L('Matmenys', 'Dimensions') + '</label>' + (plain ? '' : '<label class="chk"><input type="checkbox" data-nv3="handles"' + (NV3.handles ? ' checked' : '') + '> ' + L('Rankenos', 'Handles') + '</label>') + '</div>') +
+    (NV3.joints || plain ? '' : '<div class="nv3-foot">' + (plain ? '' : '<label class="nv3-range"><span>' + L('Atidarymas', 'Opening') + '</span><input type="range" min="0" max="100" step="1" value="' + Math.round(NV3.open * 100) + '" id="nv3-open"><output id="nv3-open-o">' + Math.round(NV3.open * 100) + '%</output></label>') +
+      '</div>') +
     '<span data-live="nv3" hidden></span></div>';
 }
 NVLIVE.nv3 = function () { nv3Build(); return ''; };
+/* the menu stays open while its boxes are ticked; a click outside, Escape or an angle closes it */
+app.addEventListener('toggle', function (e) { if (e.target && e.target.classList && e.target.classList.contains('nv3-menu')) NV3.menu = e.target.open; }, true);
+document.addEventListener('click', function (e) {
+  var m = document.querySelector('.nv3-menu[open]'); if (!m) return;
+  var t = e.target, inMenu = m.contains(t);
+  if (!inMenu || (t.closest && t.closest('.nv3-pop [data-v^="v:"], .nv3-pop [data-v="edges"], .nv3-pop [data-v="joints"]'))) { NV3.menu = false; m.open = false; }
+}, true);
+document.addEventListener('keydown', function (e) { if (e.key === 'Escape') { var m = document.querySelector('.nv3-menu[open]'); if (m) { NV3.menu = false; m.open = false; } } });
 NVA.nv3 = function (el, v) {
   if (v.indexOf('m:') === 0) { NV3.mode = v.slice(2); if (NV.topic === 'joints') NV.topic = NV.jPrev || 'body'; return; }
+  if (v === 'edges' && NV.topic === 'review' && NV.rvLook === 'edges') { NV.rvLook = null; return; }   // "Gerai" while Peržiūra shows the edges
   if (v === 'edges') { if (typeof nvkToggle === 'function') return nvkToggle(); NV3.edges = !NV3.edges; NV3.focus = null; if (NV.topic === 'joints') NV.topic = NV.jPrev || 'body'; return; }   // the topic "Kraštai" is the place; the picture follows it (49-ktopic.js)
   if (v === 'unfocus') { NV3.focus = null; return; }
   if (v === 'ecall') { S.echeck = true; S.jcheck = false; return; }
