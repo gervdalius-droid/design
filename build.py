@@ -340,6 +340,8 @@ def arg(name):
     return sys.argv[sys.argv.index(name) + 1] if name in sys.argv and sys.argv.index(name) + 1 < len(sys.argv) else None
 
 def main():
+    # every correction (this file's and the *_patches.py modules'), for the drawings program (db repo, drawings/builder_sheets.py) that rebuilds the live modules
+    import json as _json; open(os.path.join(R, 'patches.json'), 'w', encoding='utf-8').write(_json.dumps([list(p) for p in PATCHES], ensure_ascii=False))
     app_live = rd('src/lib/app.js'); app = patched('app', app_live)
     if app.count(BOOT) != 1:
         sys.exit("build.py: the boot line of src/lib/app.js was not found exactly once — the live app changed its start-up; adjust BOOT.")

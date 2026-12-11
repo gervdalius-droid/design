@@ -464,7 +464,8 @@ function nvcInsideRules(out, X) {
           if (d0.h > LM.doorMaxH) nvcAdd(out, { id: 'door.tall', cab: i, c: c, topic: 'inside', sec: k, col: col,
             msg: L('Sekcija ' + nm + ': durys ' + nvcMm(d0.h) + ' mm aukščio — tokios aukštos durys išsikraipo', 'Section ' + nm + ': a door ' + nvcMm(d0.h) + ' mm high — a door this tall warps'),
             hint: L('Dalinkite į dvi sekcijas arba dėkite durų tiesintuvą.', 'Split it into two sections or fit a door straightener.') });
-          if (hn >= 2 && hn < needN) nvcAdd(out, { id: 'door.hinges', cab: i, c: c, topic: 'inside', sec: k, col: col, field: nvcFid(b + 'hingeN'),
+          var hpT = String(s.hingePos == null ? '' : s.hingePos).split(/[ ,;]+/).filter(function (v) { return +v > 0; }).length;
+          if (hpT < 2 && hn >= 2 && hn < needN) nvcAdd(out, { id: 'door.hinges', cab: i, c: c, topic: 'inside', sec: k, col: col, field: nvcFid(b + 'hingeN'),
             msg: L('Sekcija ' + nm + ': ' + nvcMm(d0.h) + ' mm durims reikia ' + needN + ' lankstų, nurodyta ' + hn, 'Section ' + nm + ': a ' + nvcMm(d0.h) + ' mm door needs ' + needN + ' hinges, ' + hn + ' are set'),
             act: { label: L('Skaičiuoti pagal aukštį', 'Count by height'), nv: 'nvcfix', v: 'hingen:' + k, i: i } });
         }
