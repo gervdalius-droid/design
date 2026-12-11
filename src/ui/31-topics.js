@@ -262,15 +262,23 @@ function nvtLeds(c) {
 /* the extra parts (live extrasBlock) as cards — a table of eight columns does not fit the inspector */
 function nvtExtra(c, x, i) {
   var b = 'c.extras.' + i + '.', inv = function (html, k) { return num(x[k]) > 0 ? html : html.replace('data-num="1"', 'data-num="1" aria-invalid="true"'); };
-  var eb = ['e1', 'e2', 'e3', 'e4'].map(function (e, j) { return chk(b + e, x[e], ['L1', 'L2', 'W1', 'W2'][j]); }).join('');
+  var ebL = x.kind === 'board' ? (x.or === 'V' ? [L('Priekis', 'Front'), L('Galas', 'Back'), L('Apačia', 'Bottom'), L('Viršus', 'Top')] : x.or === 'F' ? [L('Kairė', 'Left'), L('Dešinė', 'Right'), L('Apačia', 'Bottom'), L('Viršus', 'Top')]
+    : [L('Priekis', 'Front'), L('Galas', 'Back'), L('Kairė', 'Left'), L('Dešinė', 'Right')]) : ['L1', 'L2', 'W1', 'W2'];
+  var eb = ['e1', 'e2', 'e3', 'e4'].map(function (e, j) { return chk(b + e, x[e], ebL[j]); }).join('');
   var more = '';
   if (x.kind === 'side') more = '<div class="nvt-x-more">' + nvtSegF(t('exWhere'), b + 'side', x.side === 'L' || x.side === 'R' ? x.side : '', [['L', t('rmSideL')], ['R', t('rmSideR')], ['', t('exSideNone')]]) +
     '<div class="nv-fields">' + fN(t('exZb'), b + 'zb', x.zb == null ? 0 : x.zb, 's') + fN(t('exYf'), b + 'yf', x.yf == null ? '' : x.yf, 's') + '</div>' +
     nvtNote(L('Šoninė plokštė stovi prie spintelės šono. Apačia žemiau 0 — plokštė leidžiasi žemiau spintelės (iki grindų).', 'A side panel stands against the cabinet side. A bottom below 0 takes it below the cabinet (to the floor).')) + '</div>';
+  else if (x.kind === 'board') more = '<div class="nvt-x-more">' + nvtSegF(L('Padėtis', 'Lies'), b + 'or', x.or === 'V' || x.or === 'F' ? x.or : 'H', [['H', L('Gulsčia', 'Flat')], ['V', L('Kaip šonas', 'As a side')], ['F', L('Kaip nugara', 'As a back')]]) +
+    '<div class="nv-fields">' + fN('X', b + 'x', x.x == null ? 0 : x.x, 's') + fN('Y', b + 'y', x.y == null ? 0 : x.y, 's') + fN('Z', b + 'z', x.z == null ? 0 : x.z, 's') + '</div>' +
+    nvtSegF(L('Jungtys', 'Joints'), b + 'join', ['confirmat', 'dowel', 'cam', 'none'].indexOf(x.join) >= 0 ? x.join : 'confirmat', [['confirmat', L('Konfirmatai', 'Confirmats')], ['dowel', L('Kaiščiai', 'Dowels')], ['cam', L('Ekscentrikai', 'Cams')], ['none', L('Be jungčių', 'None')]]) +
+    (x.join === 'cam' ? nvtSegF(L('Ekscentrikai pusėje', 'Cams on face'), b + 'camFace', x.camFace === 'B' ? 'B' : 'A', [['A', L('Viršutinėje / vidinėje (A)', 'Top / inner (A)')], ['B', L('Kitoje (B)', 'Other (B)')]]) : '') +
+    nvtNote(L('X, Y, Z — plokštės kampas arčiausiai kairės, priekio ir apačios: X nuo korpuso kairės pusės (į kairę — minusas), Y nuo korpuso priekio gilyn, Z nuo korpuso apačios (be kojelių; žemiau — minusas). Gulsčia: ilgis į šoną, plotis gilyn. Kaip šonas: ilgis aukštyn, plotis gilyn. Kaip nugara: ilgis į šoną, plotis aukštyn. Kur plokštės kraštas remiasi į spintelės ar kitos papildomos plokštės plokštumą, jungtis gręžiama abiejose — matosi 3D ir programose.',
+      'X, Y, Z — the board\'s corner nearest the left, front and bottom: X from the carcass\' left face (minus to the left), Y from its front backwards, Z from its bottom (without legs; minus below). Flat: length sideways, width backwards. As a side: length up, width backwards. As a back: length sideways, width up. Where its edge rests on a face of the cabinet or of another extra board, the joint is drilled in both — see the 3D and the programs.')) + '</div>';
   else if (x.kind === 'plinth') more = '<div class="nvt-x-more"><div class="nv-fields">' + fN(t('plYf'), b + 'yf', x.yf == null ? '' : x.yf, 's') + '<span class="nvt-side">' + t('plYfH') + '</span></div></div>';
-  return '<div class="nvt-x' + (x.kind === 'side' ? ' side' : '') + '"><div class="nvt-x-h">' + fT(t('exName'), b + 'name', x.name, null, 'grow') +
+  return '<div class="nvt-x' + (x.kind === 'side' || x.kind === 'board' ? ' side' : '') + '"><div class="nvt-x-h">' + fT(t('exName'), b + 'name', x.name, null, 'grow') +
       '<button type="button" class="xbtn" data-act="rmx" data-i="' + i + '" aria-label="' + esc(t('rm')) + '" title="' + esc(t('rm')) + '">✕</button></div>' +
-    '<div class="nv-fields nvt-x-dims">' + inv(fN(t('cL'), b + 'L', x.L, 's'), 'L') + inv(fN(t('cW'), b + 'W', x.W, 's'), 'W') + fN(t('cT'), b + 'T', x.T, 's') + fN(t('cQ'), b + 'qty', x.qty, 's') + '</div>' +
+    '<div class="nv-fields nvt-x-dims">' + inv(fN(t('cL'), b + 'L', x.L, 's'), 'L') + inv(fN(t('cW'), b + 'W', x.W, 's'), 'W') + fN(t('cT'), b + 'T', x.T, 's') + (x.kind === 'board' ? '' : fN(t('cQ'), b + 'qty', x.qty, 's')) + '</div>' +
     '<div class="nv-fields">' + fT(t('cMat'), b + 'mat', x.mat, 'dl-mat') + '</div>' + nvtEdges(t('exEdges'), eb, true) + more + '</div>';
 }
 function nvtExtras(c) {
@@ -282,7 +290,8 @@ function nvtExtras(c) {
   if (!xs.length) h += '<p class="nv-hint nvt-none">' + t('exNone') + '</p>';
   h += '<div class="nvt-add"><button type="button" class="nv-btn sm" data-act="addx" data-v="part">＋ ' + t('exAdd') + '</button>' +
     (pi >= 0 ? '' : '<button type="button" class="nv-btn sm" data-act="addx" data-v="plinth">＋ ' + t('exPlinth') + '</button>') +   // a plinth that Korpusas shows is switched there
-    '<button type="button" class="nv-btn sm" data-act="addx" data-v="side">＋ ' + t('exSideAdd') + '</button></div>';
+    '<button type="button" class="nv-btn sm" data-act="addx" data-v="side">＋ ' + t('exSideAdd') + '</button>' +
+    '<button type="button" class="nv-btn sm" data-act="addx" data-v="board">＋ ' + L('Plokštė su jungtimis', 'Board with joints') + '</button></div>';
   return h;
 }
 function nvtPlinthFit(c) {
@@ -295,7 +304,7 @@ function nvtAddons(c) {
   if (wt) h += nvtGrp(t('wtL'), '', wt, 'nvt-wt');
   if (kind === 'dish') return h + '</div>';
   if (kind === 'normal') h += nvtGrp(t('ledT'), L('įleidžiamo profilio griovelis 16 × 8 mm, frezuojamas CNC', 'a 16 × 8 mm groove for a recessed profile, routed on the CNC'), nvtLeds(c), 'nvt-led');
-  h += nvtGrp(t('s6'), L('tik pjaunamos, be skylių', 'cut only, no holes'),
+  h += nvtGrp(t('s6'), L('tik pjaunamos, be skylių — arba plokštės su jungtimis', 'cut only, no holes — or boards with joints'),
     '<p class="nv-hint nvt-lead">' + L('Detalės, kurių nėra konstrukcijoje: apdailos plokštė, papildoma lentyna, šoninė plokštė…', 'Parts that are not in the construction: a cover panel, an extra shelf, a side panel…') + '</p>' + nvtExtras(c) + nvtPlinthFit(c), 'nvt-extras');
   return h + '</div>';
 }
