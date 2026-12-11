@@ -326,9 +326,11 @@ function nvtCncRows(c) {
   if (has(function (s) { return s.kind === 'doors' && s.hinge !== 'BE FURNITŪROS'; })) rows.push(nvtOp(b + 'hinges', o.hinges, t('oHinge'),
     L('Duryse išgręžiami Ø35 lizdai lankstams, šonuose pažymimos jų plokštelės.', 'Ø35 cups for the hinges are drilled in the doors, their plates are marked in the sides.'),
     nvtSegF(L('Lanksto puodelis', 'Hinge cup'), b + 'hingeFix', o.hingeFix, [['screw', t('hfScrew')], ['press', t('hfPress')]])));
-  if (has(function (s) { return (s.kind === 'doors' || s.kind === 'open') && num(s.shelves) > 0 && s.shelfAdj !== false; })) rows.push(nvtOp(b + 'pinsOn', o.pins !== 'off', t('oPins'),
+  if (has(function (s) { var sf = s.shelfFix || {}; return (s.kind === 'doors' || s.kind === 'open') && num(s.shelves) > 0 && (s.shelfAdj !== false || Object.keys(sf).some(function (k) { return sf[k] === 'adj' && +k < num(s.shelves); })); })) rows.push(nvtOp(b + 'pinsOn', o.pins !== 'off', t('oPins'),
     L('Šonuose išgręžiamos Ø5 skylės kilnojamų lentynų laikikliams.', 'Ø5 holes for the supports of the adjustable shelves are drilled in the sides.'),
-    nvtSegF(L('Kiek skylių', 'How many holes'), b + 'pins', o.pins, [['shelf', t('pinShelf')], ['row', t('pinRow')]])));
+    nvtSegF(L('Kiek skylių', 'How many holes'), b + 'pins', o.pins, [['shelf', t('pinShelf')], ['row', t('pinRow')]]) +
+    (o.pins === 'row' ? '<div class="nv-fields">' + fN(L('Skylių eilėje', 'Holes in the row'), b + 'pinsN', num(o.pinsN) > 0 ? o.pinsN : 5, 's') + '</div>' +
+      '<p class="nv-hint">' + L('Iš viso skylių vienoje eilėje (3, 5, 7…): viena po lentyna, kitos kas 32 mm žemyn ir aukštyn.', 'Holes in one row in all (3, 5, 7…): one under the shelf, the rest every 32 mm down and up.') + '</p>' : '')));
   return rows;
 }
 function nvtCnc(c) {

@@ -312,3 +312,4 @@ button.nve-more:hover{color:var(--ink);text-decoration:underline}
 .nve-fgh:hover,.nve-fgh.drag{opacity:1;background:#c96a00}
 .nve-fgtip{position:absolute;z-index:7;transform:translate(-50%,-190%);background:#1c211e;color:#fff;font:600 12px var(--f-body);padding:4px 9px;border-radius:8px;white-space:nowrap;pointer-events:none}
 .nve-fg .fgblk .row{gap:10px}
+.shpos .fh{grid-template-columns:30px 84px 116px auto;gap:5px}.shpos .fh input{min-width:0;width:100%}.shpos .fh-fix{font-size:13px;height:34px}

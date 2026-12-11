@@ -326,6 +326,8 @@ from kitchen_patches import INLINE as KITCHEN_INLINE
 PATCHES = PATCHES + KITCHEN_PATCHES + KITCHEN_INLINE
 from extra_patches import PATCHES as EXTRA_PATCHES   # extra boards with joints (c.extras kind 'board')
 PATCHES = PATCHES + EXTRA_PATCHES
+from shelf_patches import PATCHES as SHELF_PATCHES   # per-shelf fixed / adjustable, shelf-pin row of any length
+PATCHES = PATCHES + SHELF_PATCHES
 
 def patched(n, t):
     for (m, old, new) in PATCHES:
