@@ -86,6 +86,17 @@ function nv3dStop(D, a, ext, lo, hi) {   // sliding along axis a the board stops
   });
   return hit;
 }
+/* where the board may stand on axis a: where it is asked to, when that cuts into no part (parts it was already through at the start
+   do not count); else touching one of the parts in its way — the touching place nearest to where it was asked */
+function nv3dFree(D, a, ext) {
+  var e0 = D.ext0, ov = function (q, x, i) { return Math.min(x[i][1], q.ext[i][1]) - Math.max(x[i][0], q.ext[i][0]) > 0.5; };
+  var parts = D.others.filter(function (q) { return ![0, 1, 2].every(function (i) { return ov(q, e0, i); }) && [0, 1, 2].every(function (i) { return i === a || ov(q, ext, i); }); });
+  var clear = function (sh) { var x = ext.map(function (r) { return r.slice(); }); x[a][0] += sh; x[a][1] += sh; return !parts.some(function (q) { return ov(q, x, a); }); };
+  if (clear(0)) return null;
+  var best = null;
+  parts.forEach(function (q) { [q.ext[a][0] - ext[a][1], q.ext[a][1] - ext[a][0]].forEach(function (sh) { if (clear(sh) && (!best || Math.abs(sh) < Math.abs(best.sh))) best = { sh: sh, q: q }; }); });
+  return best || { sh: 0 };
+}
 function nv3dTip(e, txt) {
   var tip = document.getElementById('nv3d-tip');
   if (!tip) { tip = document.createElement('div'); tip.id = 'nv3d-tip'; document.body.appendChild(tip); }
@@ -110,8 +121,8 @@ function nv3dMove(e) {
   } else {
     ext[a][0] += dv; ext[a][1] += dv; D.ext = ext;
     sn = nv3dSnap(D, a, [ext[a][0], ext[a][1]], e.shiftKey); if (sn) { ext[a][0] += sn.s; ext[a][1] += sn.s; }
-    var st = e.shiftKey ? null : nv3dStop(D, a, ext, dv < 0, dv > 0);   // it does not go through a part: it stops against it
-    if (st) { var sh = st.s ? st.f - ext[a][1] : st.f - ext[a][0]; ext[a][0] += sh; ext[a][1] += sh; sn = { s: 0, q: st.q }; }
+    var st = e.shiftKey ? null : nv3dFree(D, a, ext);   // it never sits inside a part: the free place nearest the pointer — against the part, or past it once the pointer is past it
+    if (st) { ext[a][0] += st.sh; ext[a][1] += st.sh; if (st.q) sn = { s: 0, q: st.q }; }
   }
   [0, 1].forEach(function (k) { ext[a][k] = Math.round(ext[a][k] * 2) / 2; });
   D.ext = ext;
