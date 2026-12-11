@@ -202,7 +202,7 @@ function nv3Screws(r, root, expOff) {
       var cam = !h.op && !h.mark && !h.through && Math.abs(h.d - 15) < 0.1, conf = !h.op && !h.mark && h.through && Math.abs(h.d - 8) < 0.1, pin = h.op === 'pin'; if (!cam && !conf && !pin) return;
       var face = conf ? (outA ? 'A' : (h.face === 'B' ? 'A' : 'B')) : (h.face || 'A'), sg = face === 'B' ? -1 : 1, n = new T.Vector3(pl.n[0] * sg, pl.n[1] * sg, pl.n[2] * sg);
       var o = new T.Vector3(pl.o[0] + pl.u[0] * h.x + pl.v[0] * h.y + pl.n[0] * (face === 'B' ? -p.T : 0), pl.o[1] + pl.u[1] * h.x + pl.v[1] * h.y + pl.n[1] * (face === 'B' ? -p.T : 0), pl.o[2] + pl.u[2] * h.x + pl.v[2] * h.y + pl.n[2] * (face === 'B' ? -p.T : 0));
-      if (expOff) { var eo = expOff([0, 1, 2].map(function (i) { return pl.o[i] + pl.u[i] * p.L / 2 + pl.v[i] * p.W / 2 - pl.n[i] * p.T / 2; })); o.x += eo[0]; o.y += eo[1]; o.z += eo[2]; }
+      if (expOff) { var eo = expOff([0, 1, 2].map(function (i) { return pl.o[i] + pl.u[i] * p.L / 2 + pl.v[i] * p.W / 2 - pl.n[i] * p.T / 2; }), p); o.x += eo[0]; o.y += eo[1]; o.z += eo[2]; }
       var qn = new T.Quaternion().setFromUnitVectors(up, n), K = 1, put = function (g, color, off, opt) { var m = new T.Mesh(g, nv3Mat(color, opt || steel)); m.position.copy(o).addScaledVector(n, off * K); m.quaternion.copy(qn); m.scale.setScalar(K); root.add(m); return m; };   // true size, also when pulled apart: what is seen beside a board's edge is what will be drilled there
       var model = function (kind, lift) { var g = nv3ConnModel(kind); g.position.copy(o).addScaledVector(n, lift); g.quaternion.copy(qn); g.scale.setScalar(K); root.add(g); return g; };
       if (conf) model('confirmat', expOff ? 50 * K + 14 : 0);   // pulled apart: the whole screw, out of its hole, on the side it is driven from
@@ -301,10 +301,17 @@ function nv3Build() {
   var jKeep = null;
   if (jm && NV3.jSel) { var jj = (r.joints || []).filter(function (x) { return x.key === NV3.jSel.key; })[0]; jKeep = [];
     (r.seams || []).forEach(function (s0) { if (s0.key === NV3.jSel.key && (!jj || jj.single || NV3.jBoth || !s0.side || s0.side === NV3.jSel.side)) jKeep = jKeep.concat(nv3JKeys(r, s0)); }); }
-  var ex = NV3.edges && !focus && NV3.eExp !== false, jx = (jm && NV3.jExp !== false) || ex, expOff = function (cen) { return [0, 1, 2].map(function (i) { return Math.max(-1, Math.min(1, (cen[i] - mid[i]) / Math.max(1, ext[i] / 2))) * Math.max(130, Math.max(W, H, D) * 0.09); }); };   // the same gap whatever the cabinet's size   // joints: the boards pulled apart so every joint shows what goes into what
+  var ex = NV3.edges && !focus && NV3.eExp !== false, jx = (jm && NV3.jExp !== false) || ex, expOff = function (cen, p) {   // the boards pulled apart as an assembly drawing: the shell (sides, top, bottom, back) out along its own normal, the boards inside
+      // only across (a shelf sideways from the sides and partitions, never up or down off its joints), a board outside the carcass one more step out
+      var g = Math.max(130, Math.max(W, H, D) * 0.09), nx = -1; if (p && p.place) { var pn = p.place.n; nx = 0; [1, 2].forEach(function (i) { if (Math.abs(pn[i]) > Math.abs(pn[nx])) nx = i; }); }
+      return [0, 1, 2].map(function (i) { var rt = (cen[i] - mid[i]) / Math.max(1, ext[i] / 2), cl = Math.max(-1, Math.min(1, rt));
+        if (nx < 0) return cl * g;
+        if (cen[i] < -1 || cen[i] > ext[i] + 1) return (rt < 0 ? -2 : 2) * g;   // an extra board beside the carcass
+        if (i === nx) return Math.abs(rt) >= 0.85 ? (rt < 0 ? -g : g) : 0;     // along its normal: only the shell moves
+        return cl * g; }); };   // the same gap whatever the cabinet's size   // joints: the boards pulled apart so every joint shows what goes into what
   (r.panels || []).forEach(function (p) { if (!p.place || isFront(p) || (p.drawerOf && !(focus && p.key === focus))) return;   // a drawer's own board comes out of its drawer when its edges are set
     var bm = nv3Board(p, MC(p.mat, '#e9e6de'), { dim: (jm && !jx) || (focus && p.key !== focus) || !!(jx && jKeep && jKeep.indexOf(p.key) < 0) });
-    if (jx) { var eo = expOff(bm.userData.cen), eg = new T.Group(); eg.position.set(eo[0], eo[1], eo[2]); eg.add(bm); root.add(eg); } else root.add(place(bm, p)); });
+    if (jx) { var eo = expOff(bm.userData.cen, p), eg = new T.Group(); eg.position.set(eo[0], eo[1], eo[2]); eg.add(bm); root.add(eg); } else root.add(place(bm, p)); });
   if (jm) nv3Seams(r, root, jx ? expOff : null);
   var faint = focus ? { transparent: true, opacity: 0.16, depthWrite: false } : null;
   if (c.hang !== true && !jx) (r.legs || []).forEach(function (l) {
@@ -521,7 +528,7 @@ function nv3Seams(r, root, expOff) {
       var M = [0, 1, 2].map(function (i) { return s.o[i] + d.getComponent(i) * s.w / 2; }), found = [];
       boards.forEach(function (p) { var pl = p.place, rel = [0, 1, 2].map(function (i) { return M[i] - pl.o[i]; }), dot = function (v) { return rel[0] * v[0] + rel[1] * v[1] + rel[2] * v[2]; }, a1 = dot(pl.u), b1 = dot(pl.v), t1 = -dot(pl.n);
         if (a1 < -2 || a1 > p.L + 2 || b1 < -2 || b1 > p.W + 2 || t1 < -2 || t1 > p.T + 2) return;
-        var cen = [0, 1, 2].map(function (i) { return pl.o[i] + pl.u[i] * p.L / 2 + pl.v[i] * p.W / 2 - pl.n[i] * p.T / 2; }), o1 = expOff(cen);
+        var cen = [0, 1, 2].map(function (i) { return pl.o[i] + pl.u[i] * p.L / 2 + pl.v[i] * p.W / 2 - pl.n[i] * p.T / 2; }), o1 = expOff(cen, p);
         o1.key = p.key; o1.cen = cen; o1.edge = Math.abs(t1 - p.T / 2) < p.T / 4;   // the joint runs down the middle of this board's edge
         if (!found.some(function (f) { return Math.hypot(f[0] - o1[0], f[1] - o1[1], f[2] - o1[2]) < 1; })) found.push(o1); });
       if (found.length) offs = found.slice(0, 2);
