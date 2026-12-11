@@ -55,6 +55,7 @@ function nv3dStart(e) {
   var others = r.panels.filter(function (q) { return q.place && q !== G.p && q.frontOf == null && !q.drawerOf && !/^(FASADAS|DURYS)$/.test(q.role); }).map(function (q) { return { name: q.name, ext: nv3dExt(q) }; });
   NV3.xdrag = { xi: G.xi, top: top, ext0: G.ext, hp: G.hp, th: G.th, edge: G.edge, others: others, sx: e.clientX, sy: e.clientY, ax: G.edge ? G.edge.a : null, moved: false, ext: G.ext, ghost: [], lit: [] };
   NV3.ctl.enabled = false; try { NV3.R.domElement.setPointerCapture(e.pointerId); } catch (x) {}
+  NV3.fly = null; NV3.down = [e.clientX, e.clientY];   // the view's own handler is skipped: a plain click must still select (mark) the board
   e.stopImmediatePropagation();
 }
 function nv3dPickAxis(D, e) {   // the model axis whose picture on the screen runs most like the pointer's way

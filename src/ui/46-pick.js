@@ -21,7 +21,7 @@ function nvpOpen(part, x, y) {
   var matNow = part.kind === 'worktop' ? (c.worktop && c.worktop.mat) || '' : part.kind === 'plinth' ? (pi >= 0 ? c.extras[pi].mat : '') || '' : (p && p.mat) || '';
   var size = p ? fmt(p.L) + ' × ' + fmt(p.W) + ' × ' + fmt(p.T) + ' mm' : part.kind === 'worktop' && wt ? fmt(wt.L) + ' × ' + fmt(wt.y1 - wt.y0) + ' × ' + fmt(wt.T) + ' mm' : '';
   var b = function (k, label, cls) { return '<button type="button" class="nv-btn sm ' + (cls || '') + '" data-nvp="' + k + '">' + label + '</button>'; }, acts = '';
-  var scope = tg ? (tg[0] === 'carc' || /^side/.test(tg[0]) ? L('keičia visą karkasą', 'changes the whole carcass') : tg[0] === 'facade' ? L('keičia visus fasadus', 'changes all fronts') : tg[0] === 'back' ? L('keičia nugarą', 'changes the back') : '') : '';
+  var scope = tg ? (tg[0] === 'carc' || /^side/.test(tg[0]) ? L('keičia visą karkasą', 'changes the whole carcass') : tg[0] === 'facade' ? L('keičia visus fasadus', 'changes all fronts') : tg[0] === 'back' ? L('keičia nugarą', 'changes the back') : /^x:/.test(tg[0]) ? L('tik ši plokštė', 'this board only') : '') : '';
   if (/^(NUGARA|PLAUSAS)/.test(role)) acts += b('backswap', /^NUGARA/.test(role) ? L('Keisti į plaušą', 'Make it fibreboard') : L('Keisti į kietą 18 mm', 'Make it solid 18 mm')) + b('backoff', L('Pašalinti nugarą', 'Remove the back'), 'danger');
   if (/^JUOSTA/.test(role)) acts += b('railoff', L('Pašalinti juostą', 'Remove this rail'), 'danger');
   if (/^(KAIRE|DESINE)/.test(role)) { var sd = /^KAIRE/.test(role) ? 'L' : 'R', on = !!(c.vis && c.vis[sd]); acts += b('vis' + sd, on ? L('Nebe matomas šonas', 'Not a visible side') : L('Matomas šonas (fasadų medžiaga)', 'Visible side (front material)')); }
