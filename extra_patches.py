@@ -33,6 +33,7 @@ ENGINE_BLOCK = r'''  /* ---- extra boards with joints (c.extras kind 'board'): a
             /* edges by where they face: H e1 front, e2 back, e3 left, e4 right; V e1 front, e2 back, e3 bottom, e4 top; F e1 left, e2 right, e3 bottom, e4 top */
       var ebK = ax === 0 ? ['x0', 'x1', 'y0', 'y1'] : ['y0', 'y1', 'x0', 'x1'];
       p.eb = p.eb || {}; ['e1', 'e2', 'e3', 'e4'].forEach(function (e, j) { p.eb[ebK[j]] = x[e] ? em : ''; });
+      p.xi = q.i;   // the 3D drags it by this index
       out.push(p); made.push({ p:p, x:x, ax:ax, ext:ext, fr:fr, type:type, lbl:lbl, T:T });
     });
     var others = out.filter(function (p) { return p.place && !p.drawerOf && p.frontOf == null && !/^(FASADAS|DURYS)$/.test(p.role); });
