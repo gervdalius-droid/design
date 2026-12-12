@@ -343,6 +343,8 @@ from space_patches import PATCHES as SPACE_PATCHES   # 3-D construction as a tre
 PATCHES = PATCHES + SPACE_PATCHES
 from warn_en_patches import PATCHES as WARN_EN_PATCHES   # the engine's sentences in English (wTxt)
 PATCHES = PATCHES + WARN_EN_PATCHES
+from file_patches import PATCHES as FILE_PATCHES   # the project list changes only on Save / Save as (src/ui/15-file.js, docs/SAVING.md)
+PATCHES = PATCHES + FILE_PATCHES
 
 def patched(n, t):
     for (m, old, new) in PATCHES:

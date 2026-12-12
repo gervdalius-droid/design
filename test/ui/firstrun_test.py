@@ -170,7 +170,8 @@ def main():
 
         # ---- the next project: the card asks for the carcass and front boards; the drawer board named here comes along
         #      (20-home.js nvhCarryMats), so its warning does not return in every new project
-        js(c, "__dbk.saveNow(), true"); time.sleep(0.3)
+        c.click('#nvf-save'); time.sleep(0.3)   # saved (15-file.js): the list is what the next project takes its boards from
+        ok(js(c, "!__nv.file.dirty()"), 'Išsaugoti: the project is in the list')
         c.click('[data-act=home]'); c.wait("__nv.S.home && !!document.getElementById('np-name')")
         c.type('#np-name', 'VIRTUVE_ANTRA')
         c.click('.nvh-new [data-act="pcreate"]'); c.wait("!!document.querySelector('.nvh-pre')")

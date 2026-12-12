@@ -1,0 +1,62 @@
+/* 15-file.css — the standard bar (⌂ · Failas · 💾 · ↶ · ↷ · the name with its dot), the File menu and its dialogs (15-file.js),
+   the same pieces as the offer app's bar. */
+.nvf-bar{display:flex;align-items:center;gap:2px;flex:none}
+.nvf-ib{width:34px;height:34px;display:inline-grid;place-items:center;border:0;background:none;border-radius:8px;color:var(--ink);cursor:pointer;padding:0}
+.nvf-ib:hover:not(:disabled){background:var(--sunk)}
+.nvf-ib:disabled{opacity:.3;cursor:default}
+.nvf-ib svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
+.nvf-menu-b{font:500 14px var(--f-body);border:0;background:none;color:var(--ink);padding:7px 11px;border-radius:8px;cursor:pointer}
+.nvf-menu-b:hover,.nvf-menu-b[aria-expanded="true"]{background:var(--sunk)}
+.nvf-sep{width:1px;height:22px;background:var(--line2);margin:0 6px}
+/* the document: its name, a dot while it has unsaved changes */
+/* the field as wide as the name, so the dot sits right after it (older browsers: the usual width, the dot at its end) */
+.nvf-doc{gap:2px;flex:0 1 auto;min-width:0}
+.nvf-doc input{field-sizing:content;min-width:110px;max-width:min(320px,30vw)}
+@supports not (field-sizing:content){.nvf-doc{flex:0 1 260px}}
+.nvf-dot{width:8px;height:8px;border-radius:50%;background:var(--ink);flex:none;visibility:hidden}
+.nvf-dot.on,body.nvf-dirty .nvf-dot{visibility:visible}
+.nvf-dot.fail{visibility:visible;background:var(--bad);box-shadow:0 0 0 3px var(--bad-bg)}
+.nvf-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
+/* the menu */
+#nvf-layer .nvf-fmenu{position:fixed;z-index:80;min-width:280px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:5px;box-shadow:0 12px 32px rgba(0,0,0,.18)}
+#nvf-layer .nvf-fmenu button{display:flex;align-items:center;width:100%;gap:10px;border:0;background:none;padding:7px 10px;min-height:32px;border-radius:7px;font:14px var(--f-body);color:var(--ink);cursor:pointer;text-align:left}
+#nvf-layer .nvf-fmenu button:hover:not(:disabled),#nvf-layer .nvf-fmenu button:focus-visible{background:var(--accent-soft);outline:0}
+#nvf-layer .nvf-fmenu button:disabled{opacity:.4;cursor:default}
+#nvf-layer .nvf-fmenu button>span{overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+#nvf-layer .nvf-fmenu kbd{margin-left:auto;font:12px var(--f-body);color:var(--muted);letter-spacing:.3px}
+#nvf-layer .nvf-fmenu small{margin-left:auto;font-size:11px;color:var(--muted);white-space:nowrap}
+#nvf-layer .nvf-fmenu hr{border:0;border-top:1px solid var(--line);margin:4px 2px}
+#nvf-layer .nvf-mh{font-size:11px;font-weight:600;color:var(--muted);padding:6px 10px 2px;text-transform:uppercase;letter-spacing:.4px}
+/* the dialogs */
+#nvf-layer .nvf-scrim{position:fixed;inset:0;z-index:90;background:rgba(20,22,20,.32)}
+#nvf-layer .nvf-dlg{position:fixed;z-index:91;left:50%;top:12vh;transform:translateX(-50%);width:min(640px,calc(100vw - 24px));max-height:76vh;display:flex;flex-direction:column;background:var(--panel);border-radius:16px;box-shadow:0 24px 64px rgba(0,0,0,.28);font:14px/1.5 var(--f-body);color:var(--ink)}
+#nvf-layer .nvf-asdlg,#nvf-layer .nvf-askdlg{width:min(480px,calc(100vw - 24px))}
+#nvf-layer .nvf-dh{display:flex;align-items:center;gap:8px;padding:16px 18px;border-bottom:1px solid var(--line)}
+#nvf-layer .nvf-dh h2{margin:0;font-size:17px;letter-spacing:-.2px}
+#nvf-layer .nvf-x{width:32px;height:32px;border:0;background:none;border-radius:8px;cursor:pointer;font-size:15px;color:var(--muted)}
+#nvf-layer .nvf-x:hover{background:var(--sunk);color:var(--ink)}
+#nvf-layer .nvf-db{padding:16px 18px;overflow:auto}
+#nvf-layer .nvf-q{width:100%;box-sizing:border-box;border:1px solid var(--line2);border-radius:10px;padding:9px 12px;font:14px var(--f-body);margin:0 0 10px}
+#nvf-layer .nvf-q:focus{border-color:var(--accent);outline:0;box-shadow:0 0 0 3px var(--accent-soft)}
+#nvf-layer .nvf-list{display:flex;flex-direction:column;gap:2px}
+#nvf-layer .nvf-row{display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:0;background:none;border-radius:9px;padding:8px 10px;cursor:pointer;color:var(--ink);font:inherit}
+#nvf-layer .nvf-row:hover,#nvf-layer .nvf-row:focus-visible{background:var(--accent-soft);outline:0}
+#nvf-layer .nvf-row small{color:var(--muted);font-size:12px}
+#nvf-layer .nvf-row.cur b::after{content:" ✓"}
+#nvf-layer .nvf-none{margin:6px 2px;color:var(--muted)}
+#nvf-layer .nvf-f{display:flex;flex-direction:column;gap:4px}
+#nvf-layer .nvf-f>span{font-size:12px;font-weight:600;color:var(--muted)}
+#nvf-layer .nvf-f input{border:1px solid var(--line2);border-radius:9px;min-height:38px;padding:7px 10px;font:600 15px var(--f-body);color:var(--ink);background:var(--panel)}
+#nvf-layer .nvf-f input:focus{border-color:var(--accent);outline:0;box-shadow:0 0 0 3px var(--accent-soft)}
+#nvf-layer .nvf-f input[aria-invalid="true"]{border-color:var(--bad);background:var(--bad-bg)}
+#nvf-layer .nvf-err{color:var(--bad);font-size:13px;margin:8px 0 0}
+#nvf-layer .nvf-note{color:var(--muted);font-size:13px;margin:10px 0 0}
+#nvf-layer p{margin:0}
+#nvf-layer .nvf-acts{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-top:16px}
+#nvf-layer .btn{border:1px solid var(--line2);background:var(--panel);color:var(--ink);border-radius:10px;min-height:36px;padding:6px 14px;font:600 14px var(--f-body);cursor:pointer}
+#nvf-layer .btn:hover{border-color:var(--ink)}
+#nvf-layer .btn.pri{background:var(--ink);border-color:var(--ink);color:#fff}
+@media (max-width:1100px){.nvf-sep{margin:0 3px}}
+@media (max-width:760px){.nvf-menu-b{padding:7px 8px}.nvf-bar .nvf-sep{display:none}.nvf-doc{flex:1 1 120px}.nvf-doc input{max-width:none}}
+@media (hover:none),(max-width:760px){#nvf-layer .nvf-fmenu kbd{display:none}}   /* no keyboard: no shortcuts */
+@media print{#nvf-layer{display:none}}

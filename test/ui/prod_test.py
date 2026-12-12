@@ -57,7 +57,7 @@ with Chrome(1440, 900) as c:
     ok(c.eval(BAR) == 'same' and J(c, "window.DBEngine.R.merivo.up") == pr['rules']['merivo']['up'] and J(c, "__nv.S.settings.rules.merivo.up") == 60, 'workshop settings changed while it is open (the settings page, the cloud sync) do not change a produced project')
     # ---- an earlier version cannot be restored over it; a copy of it is a project of its own
     c.eval("__dbk.VER.snap(__nv.S.proj,'x')"); time.sleep(.5)
-    clk(c, '[data-act=pver]'); time.sleep(1.5)
+    clk(c, '#nvf-file'); time.sleep(.3); clk(c, '#nvf-layer [data-nvf=ver]'); time.sleep(1.5)   # Failas → Atkurti ankstesnę būseną…
     has = c.eval("!!document.querySelector('#verdlg [data-vact=restore]')")
     clk(c, '#verdlg [data-vact=restore]'); time.sleep(.5); clk(c, '#verdlg [data-vact=restore]'); time.sleep(.8)
     ok(has and J(c, "!!__nv.S.proj.prod") and 'užrakintas' in c.eval("document.getElementById('toast').textContent"), 'the version history cannot restore an earlier state over a produced project')

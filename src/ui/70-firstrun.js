@@ -149,7 +149,7 @@ document.addEventListener('click', function (e) {   // before the live 'pcreate'
 }, true);
 NVAFTER.push(function () {
   if (!NV.pendMats || S.home || !S.proj) return;
-  if (!S.proj.cabinets.length && !S.proj.nvMats) { S.proj.nvMats = NV.pendMats; save(); }
+  if (!S.proj.cabinets.length && !S.proj.nvMats) { S.proj.nvMats = NV.pendMats; save(); clearTimeout(libTimer); libSave(); }   // part of creating it: into the list too (15-file.js — no dot on a project just made)
   NV.pendMats = null; S.npMats = null;
 });
 

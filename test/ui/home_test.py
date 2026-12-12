@@ -169,7 +169,9 @@ def desktop():
         ok(js(c, "__dbk.clib().items.length") == 0 and js(c, "!!document.querySelector('.nvh-libnone')"), 'the live library delete (two clicks) still works inside the chooser')
         js(c, "__nv.S.picking = false; __nv.render(); true")
 
-        # ---- 7. home lists the project
+        # ---- 7. saved (15-file.js; leaving it unsaved would ask first — test/ui/file_test.py), then home lists the project
+        c.click('#nvf-save'); time.sleep(0.3)
+        ok(js(c, "!__nv.file.dirty() && __dbk.lib()[0].n === 11"), 'Išsaugoti: the project and its 11 cabinets are in the list')
         go_home(c)
         ok(cards(c) == 1 and js(c, "!document.querySelector('.nvh-road')"), 'home: one project card')
         ok(js(c, "(function () { var b = document.querySelector('.prow-main[data-act=\"popen\"][data-v]'); return !!b && b.getAttribute('data-v') === __nv.S.proj.id && !!b.querySelector('b'); })()"), 'the card keeps .prow-main[data-act=popen][data-v] with a <b> (locks.js)')

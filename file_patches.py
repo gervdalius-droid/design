@@ -1,0 +1,27 @@
+# Projects and saving as in a standard program (src/ui/15-file.js, docs/SAVING.md): the project list (dbKurejas.lib) — and the
+# cloud, which follows it — changes only on Save / Save as. The live app also wrote the open project to the list whenever one
+# left it (Home, "new project", opening another, the Back button); those writes go. Opening another project while the open one
+# has unsaved changes asks first (15-file.js catches the clicks; the Back button asks here). The working copy
+# (dbKurejas.current) is still kept after every change, as before.
+PATCHES = [
+    ('app', "    case 'home': if (S.proj) { clearTimeout(libTimer); libSave(); } S.home = true; S.confirm = null; window.scrollTo(0, 0); break;",
+            "    case 'home': S.home = true; S.confirm = null; window.scrollTo(0, 0); break;   /* builder2: the working copy stays as it is (15-file.js) */"),
+    ('app', "    case 'pnew': if (S.proj) { clearTimeout(libTimer); libSave(); VER.flush(); } S.home = true;",
+            "    case 'pnew': if (S.proj) VER.flush(); S.home = true;"),
+    ('app', "if (rec) { if (S.proj && S.proj.id !== rec.id) { clearTimeout(libTimer); libSave(); VER.flush(); } openProject(rec.data); } break; }",
+            "if (rec) { if (S.proj && S.proj.id !== rec.id) VER.flush(); openProject(rec.data); } break; }   /* unsaved changes were asked about first (15-file.js) */"),
+    ('app', "      if (v.h) { if (S.proj) { clearTimeout(libTimer); libSave(); } S.home = true; S.confirm = null; }",
+            "      if (v.h) { S.home = true; S.confirm = null; }"),
+    ('app', "          if (S.proj) { clearTimeout(libTimer); libSave(); VER.flush(); }\n          openProject(rec.data);",
+            "          if (S.proj && nvfDirty()) { nvfLeave(function () { VER.flush(); openProject(rec.data); S.home = false; S.tab = v.t || 'cab'; S.sel = v.s || 0; S.picking = !!v.k; render(); window.scrollTo(0, 0); }); return; }   /* builder2: unsaved changes ask first */\n"
+            "          if (S.proj) VER.flush();\n          openProject(rec.data);"),
+    # versions one at a time: two snapshots of a project at once (the changes not saved, then the flush of the project being
+    # left) both read the same list, and the second one's write took the first one away
+    ('app', "  function snap(p, label, why) {\n    if (!p || !p.id || !(p.cabinets || []).length && !label) return Promise.resolve(null);",
+            "  var chain = Promise.resolve();   /* builder2: one at a time (file_patches.py) */\n"
+            "  function snap(p, label, why) { var d = p && p.id ? clone(p) : p, r = chain.then(function () { return snap1(d, label, why); }); chain = r.catch(function () {}); return r; }\n"
+            "  function snap1(p, label, why) {\n    if (!p || !p.id || !(p.cabinets || []).length && !label) return Promise.resolve(null);"),
+    # a version restored into the open project replaces the working copy; Save writes it (the state before is kept as a version)
+    ('app', "      if (isOpen) { var tab0 = S.tab; openProject(np); S.tab = tab0; libSave(); }",
+            "      if (isOpen) { var tab0 = S.tab; openProject(np); S.tab = tab0; }   /* builder2: the working copy — Save writes it (15-file.js) */"),
+]

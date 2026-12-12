@@ -21,10 +21,6 @@ button.nv-brand:hover{background:var(--sunk)}
 .nv-proj input:hover{border-color:var(--line2);background:var(--panel)}
 .nv-proj input:focus{border-color:var(--accent);background:var(--panel);outline:0;box-shadow:0 0 0 3px var(--accent-soft)}
 .nv-proj input[aria-invalid="true"]{border-color:var(--bad);background:var(--bad-bg)}
-.nv-app .saved{display:inline;font:500 11px var(--f-body);color:var(--ok);opacity:0;white-space:nowrap;transition:opacity .2s}
-.nv-app .saved.flash{animation:nvSaved 1.6s ease-out}
-.nv-app .saved.fail{opacity:1;color:var(--bad)}
-@keyframes nvSaved{0%{opacity:0}12%{opacity:1}75%{opacity:1}100%{opacity:0}}
 
 .nv-stages{display:flex;align-items:center;gap:2px;margin:0 auto;padding:0 6px}
 .nv-stage{display:inline-flex;align-items:center;gap:8px;border:0;background:none;padding:7px 12px;border-radius:999px;cursor:pointer;color:var(--muted);font-weight:600;font-size:13.5px;white-space:nowrap}
@@ -48,7 +44,6 @@ button.nv-brand:hover{background:var(--sunk)}
 .nv-ic:hover:not(:disabled){background:var(--sunk);border-color:var(--line)}
 .nv-ic:disabled{opacity:.28;cursor:default}
 .nv-ic.on{background:var(--ink);color:#fff}
-.nv-ur{display:inline-flex}
 .nv-admin{color:#80500e;font-weight:700}
 .nv-app .lang{display:inline-flex;margin-left:4px}
 .nv-app .lang button{border:1px solid var(--line2);background:var(--panel);padding:5px 8px;font:600 11px var(--f-body);cursor:pointer;color:var(--muted)}

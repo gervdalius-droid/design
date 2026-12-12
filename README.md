@@ -5,7 +5,8 @@ The cabinet logic, the CNC engine, the part list, the report and the drawings ar
 (`src/lib/`); the same project gives the same parts and the same `.XXL` programs, text for text (`test/ui/golden_test.py`).
 
 **Try it:** `python3 tools/serve.py` → http://127.0.0.1:8765/ (the untouched live app is at `/legacy/` for comparison).
-Local only for now: projects are kept in this browser; the workshop sign-in and cloud save are not wired in yet.
+Projects are saved as in any program — **Failas → Išsaugoti** (Ctrl+S), Save as, Open (Ctrl+O), a dot while there are
+unsaved changes — in this browser and, signed in to the workshop, in the cloud (`docs/SAVING.md`).
 
 ## What is different
 - One road: **Spintelės → Išdėstymas → Patikra → Gamyba**, with the project's state always in the top bar.
@@ -14,12 +15,14 @@ Local only for now: projects are kept in this browser; the workshop sign-in and 
 - Checks at the field, on the cabinet, on the stage — and a gate: errors and open confirmations lock the downloads,
   warnings have to be acknowledged (`docs/CHECKS.md`).
 - Undo / redo for everything (Ctrl+Z).
+- A standard **File** menu: New, Open (with search), Recent, Save, Save as, import / export `.json`, earlier states;
+  leaving a project with unsaved changes asks first (`docs/SAVING.md`).
 - A free construction is drawn as **spaces**: drag a line across a space for a shelf, up and down for a partition;
   sizes are mm, %, formulas and variables, so a new width or height recalculates every board, joint and program
   (`docs/SPACES.md`).
 
 ## For development
-`docs/ARCHITECTURE.md` (how the new interface sits on the live code), `docs/DESIGN.md` (the design), `docs/SPACES.md` (constructions drawn as spaces),
+`docs/ARCHITECTURE.md` (how the new interface sits on the live code), `docs/DESIGN.md` (the design), `docs/SPACES.md` (constructions drawn as spaces), `docs/SAVING.md` (projects and saving),
 `docs/map/` (the map of the live app this was built from).
 
 ```

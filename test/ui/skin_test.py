@@ -196,7 +196,7 @@ def s_ec(c):   # the live "review the edges" way from the layout stage: it lands
 
 def s_ver(c):
     js(c, go("room")); time.sleep(0.3)
-    c.click("[data-act=pver]"); time.sleep(0.6)
+    c.click("#nvf-file"); time.sleep(0.2); c.click("#nvf-layer [data-nvf=ver]"); time.sleep(0.6)   # Failas → Atkurti ankstesnę būseną…
     return "#verdlg .verbox"
 
 

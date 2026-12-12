@@ -154,7 +154,7 @@ function nvhCard(r, t0) {
   return '<article class="nvh-card' + (isCur ? ' cur' : '') + (open ? ' menu-open' : '') + '">' +
     '<button type="button" class="prow-main nvh-open" data-act="popen" data-v="' + id + '" title="' + esc(L('Atidaryti projektą', 'Open the project')) + '">' +
       '<span class="nvh-pics"' + (tile == null ? ' data-wait="' + id + '"' : '') + '>' + (tile == null ? '<span class="nvh-skel"></span>' : tile) + '</span>' +
-      '<b><span class="nvh-name">' + esc(r.name || t('noName')) + '</span>' + (isCur ? '<span class="nv-badge ok">' + t('prOpenNow') + '</span>' : '') + (typeof nvpBadge === 'function' ? nvpBadge(r) : '') + '</b>' +
+      '<b><span class="nvh-name">' + esc(r.name || t('noName')) + '</span>' + (isCur ? '<span class="nv-badge ok">' + t('prOpenNow') + '</span>' : '') + (r.unsaved ? '<span class="nv-badge warn" title="' + esc(L('Yra neišsaugotų pakeitimų — atidarykite ir išsaugokite (Ctrl+S)', 'Unsaved changes — open it and save (Ctrl+S)')) + '">' + L('neišsaugota', 'not saved') + '</span>' : '') + (typeof nvpBadge === 'function' ? nvpBadge(r) : '') + '</b>' +
       '<small title="' + esc(t('prUpdated') + ' ' + ago(r.updated)) + '">' + nvhCabs(r.n || 0) + ' · ' + esc(nvhAgo(r.updated)) + '</small>' +
     '</button>' +
     '<button type="button" class="nv-ic nvh-dots" data-nv="nvhMenu" data-v="' + id + '" aria-haspopup="menu" aria-expanded="' + open + '" title="' + esc(L('Kopijuoti, atsarginė kopija, versijos, ištrinti', 'Copy, backup, versions, delete')) + '" aria-label="' + esc(L('Projekto veiksmai', 'Project actions')) + '">⋯</button>' +
@@ -224,13 +224,14 @@ function nvhListHtml(all) {
     (shown.length ? '<div class="nvh-grid">' + shown.map(function (r) { return nvhCard(r, t0); }).join('') + '</div>'
       : '<div class="nv-empty nvh-none"><p>' + L('Projekto tokiu pavadinimu nėra.', 'No project with such a name.') + '</p><button type="button" class="nv-btn sm" data-nv="nvhClearQ">' + L('Rodyti visus', 'Show all') + '</button></div>') +
     (hit.length > shown.length ? '<button type="button" class="nv-btn nvh-all" data-nv="nvhAll">' + L('Rodyti visus', 'Show all') + ' (' + hit.length + ')</button>' : '') +
-    '<p class="nvh-foot">' + t('prHint2') + '</p></section>';
+    '<p class="nvh-foot">' + L('Projektas išsaugomas mygtuku „Išsaugoti“ (' + nvfK('S') + ') — šioje naršyklėje, o prisijungus — ir debesyje (matomi visuose kompiuteriuose). Neišsaugoti pakeitimai lieka šioje naršyklėje, kol juos išsaugosite. Atsarginei kopijai ar kitam kompiuteriui — Failas → Eksportuoti.',
+      'A project is saved with “Save” (' + nvfK('S') + ') — in this browser and, when signed in, in the cloud (on every computer). Changes not saved stay in this browser until you save them. For a backup or another computer — File → Export.') + '</p></section>';
 }
 NVSTAGE.home = function () {
-  var all = nvhSorted();
+  var all = nvfList();   // the saved projects; the open one as it is now, when it has unsaved changes (15-file.js)
   return '<div class="nvh' + (all.length ? '' : ' nvh-first') + '">' +
     '<header class="nvh-hello"><h1 class="nv-h1">' + L('Sveiki! Ką šiandien gaminame?', 'Hello! What are we making today?') + '</h1>' +
-      '<p class="nv-lead">' + (all.length ? L('Pradėkite naują projektą arba tęskite pradėtą. Viskas išsaugoma savaime.', 'Start a new project or carry on with one. Everything is saved by itself.')
+      '<p class="nv-lead">' + (all.length ? L('Pradėkite naują projektą arba tęskite pradėtą.', 'Start a new project or carry on with one.')
         : L('Nuo spintelės iki CNC programos — vienoje vietoje. Pradėkite nuo projekto pavadinimo.', 'From a cabinet to its CNC program — in one place. Start with the name of the project.')) + '</p></header>' +
     '<div class="nvh-cols">' + nvhNewHtml(all) + (all.length ? nvhListHtml(all) : nvhRoadHtml()) + '</div></div>';
 };

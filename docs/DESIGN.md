@@ -13,7 +13,8 @@ card that is green while confirmations are open, and export buttons that always 
 ## Principles
 
 1. **One road, always visible.** Project → **Spintelės** → **Išdėstymas** → **Patikra** → **Gamyba**. The top bar shows
-   where you are and what state the project is in (the status pill). You may jump anywhere; the primary button of every
+   where you are and what state the project is in (the status pill); on its left, as in every program: ⌂ · Failas · 💾 · ↶ · ↷
+   and the project's name, with a dot while there are unsaved changes (`docs/SAVING.md`). You may jump anywhere; the primary button of every
    screen ("Toliau →") always leads to the next thing that actually needs doing.
 2. **The picture is the editor.** The cabinet is drawn from its real parts; you click what you want to change.
 3. **Show only what matters now.** The inspector shows the selected thing. Workshop standards are pre-filled; rarely

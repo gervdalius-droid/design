@@ -1,0 +1,356 @@
+/* =====================================================================
+   15-file.js — projects and saving as in a standard program, the same as the offer app (/offer/, "Failas"):
+
+     the bar   ⌂ · Failas · 💾 · ↶ · ↷ · the project's name, a dot after it while there are unsaved changes
+     Failas    Naujas projektas · Atidaryti… (Ctrl+O, with search) · Naujausi · Išsaugoti (Ctrl+S) ·
+               Išsaugoti kaip… (Ctrl+Shift+S) · import / export .json · Atkurti ankstesnę būseną… · the cloud
+
+   Two copies of the open project:
+     • the working copy — what is on the screen; kept in this browser after every change (dbKurejas.current, as before),
+       so a reload, a crash or a closed tab loses nothing: it opens again, with its dot;
+     • the saved project — the project list (dbKurejas.lib) and, signed in, the cloud (cloud.js follows the list), which
+       other computers and Nesting read. It changes only on Save / Save as (and on the commands that make a project:
+       create, the example, import, copy, marking as produced and its new version).
+   Putting another project in place of the open one (open, create, the example, import, Back) while it has unsaved
+   changes asks first: Išsaugoti / Neišsaugoti / Atšaukti. "Neišsaugoti" keeps the changes as a version (Atkurti ankstesnę
+   būseną) and goes back to the saved project. The start screen keeps the working copy as it is: its card shows it, says
+   "neišsaugota" and opens it again. The live app's own writes to the list on leaving a project are taken out by build.py
+   (file_patches.py); save() in 00-core.js no longer writes the list. docs/SAVING.md.
+   ===================================================================== */
+var NVF = { gen: 0, saved: null, cur: null, menu: false, ask: null, as: null, open: null, pass: false, dupOk: null, pt: null, fail: false, back: null };
+
+/* ----------------------------------------------------------------- what is saved, and is the working copy different */
+/* every write of the list (here, the live commands, the cloud's pull, another tab) makes the saved copy be read again */
+(function () {
+  var inner = window.__dbkOnStore;   // cloud.js sets its own after this; it is kept and called
+  try {
+    Object.defineProperty(window, '__dbkOnStore', { configurable: true,
+      get: function () { return function (k) { if (k === 'dbKurejas.lib') NVF.gen++; if (inner) return inner(k); }; },
+      set: function (f) { inner = f; } });
+  } catch (e) { if (window.console) console.error(e); }
+})();
+window.addEventListener('storage', function (e) { if (e.key === 'dbKurejas.lib') { NVF.gen++; nvfPaintSoon(); } });
+/* a project as text, without the time of its last change. Both copies are compared as the app fills them in by itself:
+   the cabinets as openProject() reads them (normCab), the layout the Layout stage makes the first time it is shown (room.js ensure) —
+   looking at a project is not a change to it. */
+function nvfNorm(d) { var p = clone(d); p.cabinets = (p.cabinets || []).map(normCab); return p; }
+function nvfBody(p) {   // both copies the same way (a cabinet just added from a preset is not normalised yet; one read back from the list is)
+  var q = nvfNorm(p);
+  try { if (typeof RM !== 'undefined' && RM && RM.ensure) RM.ensure(q); } catch (e) {}
+  return JSON.stringify(q, function (k, v) { return k === 'updated' ? undefined : v; });
+}
+function nvfSaved() {   // the saved record of the open project (the list is read again only after it was written)
+  if (!S.proj) return null;
+  var id = S.proj.id, s = NVF.saved;
+  if (!s || s.id !== id || s.gen !== NVF.gen) {
+    var rec = lib().filter(function (r) { return r.id === id; })[0] || null, body = null;
+    if (rec) { try { body = nvfBody(rec.data); } catch (e) { body = ''; } }
+    s = NVF.saved = { id: id, gen: NVF.gen, rec: rec, body: body };
+  }
+  return s;
+}
+function nvfHasWork(p) { return !!(p && ((p.cabinets || []).length || String(p.name || '').trim())); }
+function nvfNeverSaved() { var s = nvfSaved(); return !s || !s.rec; }
+/* unsaved changes: the working copy is not the saved project (one never saved: as soon as it has anything) */
+function nvfDirty() {
+  if (!S.proj || S.ro) return false;
+  var s = nvfSaved(), c = NVF.cur;
+  if (!c || c.obj !== S.proj || c.at !== S.proj.updated || c.gen !== s.gen) {
+    c = NVF.cur = { obj: S.proj, at: S.proj.updated, gen: s.gen, dirty: s.rec ? nvfBody(S.proj) !== s.body : nvfHasWork(S.proj) };
+  }
+  return c.dirty;
+}
+/* the dot, its words and the page's title follow — after every save (typing redraws only parts of the page) and render */
+function nvfPaint() {
+  var d = nvfDirty(), b = document.body, home = S.home || !S.proj;
+  if (b) b.classList.toggle('nvf-dirty', d && !home);
+  var dot = document.getElementById('nvf-dot');
+  if (dot) { dot.title = NVF.fail ? L('Neišsaugota — naršyklės atmintis pilna', 'Not saved — the browser storage is full') : d ? L('Yra neišsaugotų pakeitimų — Išsaugoti (', 'Unsaved changes — Save (') + nvfK('S') + ')' : nvSavedWhere(); dot.className = 'nvf-dot' + (d ? ' on' : '') + (NVF.fail ? ' fail' : ''); }
+  var sr = document.querySelector('.nvf-doc .nvf-sr'), srt = d ? L('neišsaugota', 'not saved') : ''; if (sr && sr.textContent !== srt) sr.textContent = srt;   // said by a screen reader
+  var nm = home ? '' : String(S.proj.name || '').trim() || L('Be pavadinimo', 'Untitled');
+  document.title = (nm ? (d ? '• ' : '') + nm + ' — ' : '') + t('app');
+}
+function nvfPaintSoon() { clearTimeout(NVF.pt); NVF.pt = setTimeout(nvfPaint, 120); }
+NVAFTER.push(nvfPaint);
+
+/* a key as this computer writes it: ⌘S on a Mac, Ctrl+S elsewhere */
+var NVF_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent || '');
+function nvfK(k, shift) { return NVF_MAC ? (shift ? '⇧' : '') + '⌘' + k : 'Ctrl+' + (shift ? 'Shift+' : '') + k; }
+
+/* ----------------------------------------------------------------- save, save as */
+function nvfCloudOn() { var W = window.WorkshopAuth; try { return !!(W && W.signedIn && W.signedIn()); } catch (e) { return false; } }
+function nvfWrite() {   // the working copy → the project list (and, signed in, the cloud after it)
+  NVF.fail = false; clearTimeout(libTimer); libSave(); NVF.cur = null;
+  if (typeof VER !== 'undefined' && VER.flush) VER.flush();
+}
+/* the live saveFailed() marked the "✓ išsaugota" label, which is gone: the dot says it now, and Save does not say "saved" */
+function saveFailed() {
+  NVF.fail = true; nvfPaint();
+  if (saveFailShown) return; saveFailShown = true;
+  toast(L('Naršyklės atmintis pilna — projektas neišsaugotas. Eksportuokite jį (Failas → Eksportuoti į failą) ir ištrinkite senus projektus.', 'Browser storage is full — the project was not saved. Export it (File → Export to a file) and delete old projects.'), true);
+}
+function nvfSaved1(nm) { if (NVF.fail) return; toast((nvfCloudOn() ? L('Išsaugota — ir debesyje', 'Saved — and in the cloud') : L('Išsaugota šiame kompiuteryje', 'Saved on this computer')) + (nm ? ': ' + nm : '')); }
+function nvfSave(then) {   // the keys and the menu offer it only in a project; the question before leaving may come on the start screen
+  if (!S.proj) return false;
+  if (S.ro && S.ro.checking) { toast(L('Dar tikrinama, ar projekto neredaguoja kitas žmogus — po akimirkos.', 'Still checking that nobody else is editing it — a moment.')); return false; }   // locks.js
+  if (S.ro) { toast(L('Šį projektą dabar redaguoja kitas žmogus — išsaugokite jį kitu pavadinimu.', 'Someone else is editing this project — save it under another name.'), true); nvfSaveAs(then); return false; }
+  if (nvfNeverSaved() || !String(S.proj.name || '').trim()) { nvfSaveAs(then); return false; }
+  if (nvfDirty()) nvfWrite();   // nothing changed: nothing to write (the list's time and order stay)
+  nvfPaint(); nvfSaved1('');
+  if (typeof then === 'function') then();
+  return false;
+}
+function nvfSaveAs(then) {
+  if (!S.proj) return false;
+  NVF.menu = false; NVF.open = null; NVF.as = { then: typeof then === 'function' ? then : null }; NVF.dupOk = null; nvfDlg();
+  return false;
+}
+/* a name another saved project has (the start screen's rule: the names its CNC files get, 20-home.js) */
+function nvfNameTaken(nm) { var k = nvhKey(nm), me = S.proj && S.proj.id; return !!k && lib().some(function (r) { return r.id !== me && nvhKey(r.name) === k; }); }
+function nvfDoSaveAs() {
+  var f = document.getElementById('nvf-as-name'), nm = String(f && f.value || '').trim(), as = NVF.as;
+  if (!as || !S.proj) return;
+  if (!nm) { nvfAsErr(L('Įrašykite pavadinimą — juo vadinamos CNC programos ir failai.', 'Type a name — the CNC programs and files are named after it.')); return; }
+  if (nvfNameTaken(nm) && NVF.dupOk !== nvhKey(nm)) { NVF.dupOk = nvhKey(nm); nvfAsErr(L('Projektas tokiu pavadinimu jau yra — jų failai vadintųsi vienodai. Paspauskite „Išsaugoti“ dar kartą, kad išsaugotumėte vis tiek.', 'A project with this name already exists — their files would be named the same. Press “Save” again to save anyway.')); return; }
+  var s = nvfSaved(), first = !s || !s.rec, same = !first && !S.ro && nvhKey(nm) === nvhKey(s.rec.name);
+  if (first || same) { S.proj.name = nm; save(); }
+  else {   // a saved project under another name (or one someone else edits): the open project becomes the new one, the saved one stays as it was
+    var cp = clone(S.proj), tab = S.tab, sel = S.sel, pk = S.picking;
+    cp.id = uid(); cp.name = nm; cp.updated = new Date().toISOString(); delete cp.prod;
+    S.ro = null; S.roDirty = false;
+    openProject(cp); S.tab = tab === 'set' ? 'cab' : tab; S.sel = Math.min(sel, Math.max(0, cp.cabinets.length - 1)); S.picking = pk;
+  }
+  nvfWrite(); NVF.as = null; nvfDlg(); render(); nvfSaved1(nm);
+  if (as.then) as.then();
+}
+function nvfAsErr(msg) {
+  var e = document.getElementById('nvf-as-err'); if (e) { e.textContent = msg; e.hidden = false; }
+  var f = document.getElementById('nvf-as-name'); if (f) { f.setAttribute('aria-invalid', 'true'); f.focus(); }
+}
+
+/* ----------------------------------------------------------------- leaving a project that has unsaved changes */
+/* go(): what puts something else in place of the working copy. Unsaved changes ask first. */
+function nvfLeave(go) {
+  if (!S.proj || !nvfDirty()) { go(); return; }
+  NVF.menu = false; NVF.open = null; NVF.ask = { go: go }; nvfDlg();
+}
+function nvfDiscard() {   // "Neišsaugoti": the changes become a version; the working copy goes back to the saved project
+  var s = nvfSaved();
+  if ((S.proj.cabinets || []).length) { try { VER.snap(S.proj, '', L('neišsaugoti pakeitimai', 'changes not saved')); } catch (e) {} }
+  if (s && s.rec) { S.proj = nvfNorm(s.rec.data); store('dbKurejas.current', S.proj); }
+  else { S.proj = null; try { localStorage.removeItem('dbKurejas.current'); } catch (e) {} }
+  NVF.cur = null;
+}
+function nvfAnswer(a) {
+  var q = NVF.ask; if (!q) return; NVF.ask = null; nvfDlg();
+  if (a === 'save') nvfSave(q.go);
+  else if (a === 'drop') { nvfDiscard(); q.go(); render(); }
+}
+/* the live commands that put another project in place of the open one ask first (capture phase: before 20-home.js and the
+   live handler). The open project's own card shows the working copy: it opens it again, its copy and backup are of it. */
+app.addEventListener('click', function (e) {
+  if (NVF.pass) return;
+  var el = e.target && e.target.closest ? e.target.closest('[data-act]') : null; if (!el || !S.proj) return;
+  var a = el.getAttribute('data-act'), v = el.getAttribute('data-v'), mine = v === S.proj.id;
+  if (a === 'popen' && mine) { e.stopPropagation(); e.preventDefault(); S.home = false; S.confirm = null; NV.hMenu = null; render(); window.scrollTo(0, 0); return; }
+  if ((a === 'pdup' || a === 'pjson') && mine && nvfDirty()) {
+    e.stopPropagation(); e.preventDefault(); NV.hMenu = null;
+    if (a === 'pjson') nvfExport();
+    else { var cp = clone(S.proj); cp.id = uid(); cp.name = (cp.name || '') + ' ' + t('copySfx'); cp.updated = new Date().toISOString(); delete cp.prod; libSet([libRec(cp)].concat(lib())); toast(t('prDupDone')); }
+    render(); return;
+  }
+  if (!/^(popen|pcreate|psample|pimport)$/.test(a) || !nvfDirty()) return;
+  if (a === 'pcreate') { var st = nvhNameState((document.getElementById('np-name') || {}).value || ''); if (st.k === 'need' || (st.k === 'dup' && NV.hDupOk !== st.key)) return; }   // the name is not right yet: 20-home.js says so first, nothing is replaced
+  e.stopPropagation(); e.preventDefault();
+  nvfLeave(function () { NVF.pass = true; try { el.click(); } finally { NVF.pass = false; } });
+}, true);
+
+/* ----------------------------------------------------------------- the start screen's list: the open project as it is now */
+function nvfList() {
+  var all = nvhSorted();
+  if (!S.proj || S.ro) return all;
+  var s = nvfSaved(), d = nvfDirty();
+  if (s.rec && !d) return all;
+  if (!s.rec && !nvfHasWork(S.proj)) return all;
+  var me = Object.assign(libRec(S.proj), { unsaved: true });
+  return [me].concat(all.filter(function (r) { return r.id !== me.id; }));
+}
+
+/* ----------------------------------------------------------------- new, open, import, export */
+function nvfNew() {   // the start screen's "new project" (a name first: the CNC files are named after it)
+  if (S.proj) { try { VER.flush(); } catch (e) {} }
+  S.home = true; S.focusNew = true; S.confirm = null; NV.hMenu = null; render(); window.scrollTo(0, 0);
+}
+function nvfOpenRec(id) {
+  NVF.open = null; nvfDlg();
+  if (S.proj && S.proj.id === id) { S.home = false; S.confirm = null; render(); window.scrollTo(0, 0); return; }
+  var rec = lib().filter(function (r) { return r.id === id; })[0]; if (!rec) return;
+  nvfLeave(function () { if (S.proj) { try { VER.flush(); } catch (e) {} } openProject(rec.data); NVF.cur = null; render(); window.scrollTo(0, 0); });
+}
+function nvfImport() {
+  nvfLeave(function () {
+    var fi = document.getElementById('nvf-imp');
+    if (!fi) { fi = document.createElement('input'); fi.type = 'file'; fi.id = 'nvf-imp'; fi.accept = '.json,application/json'; fi.hidden = true; document.body.appendChild(fi);
+      fi.addEventListener('change', function () { var f = fi.files && fi.files[0]; fi.value = ''; if (f) importFile(f); }); }
+    fi.click();
+  });
+}
+function nvfExport() {   // what is on the screen
+  if (!S.proj) return;
+  saveFile(E.safeName(S.proj.name || 'PROJEKTAS') + '_projektas.json', JSON.stringify(S.proj, null, 1));
+}
+
+/* ----------------------------------------------------------------- the bar */
+var NVF_IC = {
+  home: '<path d="M3.2 9.6 10 3.6l6.8 6M5.2 8.4V16.4h3.6v-4.2h2.4v4.2h3.6V8.4"/>',
+  save: '<path d="M4 3.5h9.6l2.9 2.9v10.1H4z"/><path d="M7 3.5v4.2h5.6V3.5M6.6 16.5v-5h6.8v5"/>',
+  undo: '<path d="M7.5 4.5 4 8l3.5 3.5"/><path d="M4 8h7.5a4.5 4.5 0 0 1 0 9H9"/>',
+  redo: '<path d="M12.5 4.5 16 8l-3.5 3.5"/><path d="M16 8H8.5a4.5 4.5 0 0 0 0 9H11"/>'
+};
+function nvfIc(k) { return '<svg viewBox="0 0 20 20" aria-hidden="true">' + NVF_IC[k] + '</svg>'; }
+/* in a project: ⌂ · Failas · 💾 · ↶ · ↷ — on the start screen: Failas */
+function nvfBar(home) {
+  var H = NV.hist, b = function (attrs, k, lt, en, key) { return '<button type="button" class="nvf-ib" ' + attrs + ' title="' + esc(L(lt, en) + (key ? ' (' + key + ')' : '')) + '" aria-label="' + esc(L(lt, en)) + '">' + nvfIc(k) + '</button>'; };
+  return '<div class="nvf-bar">' +
+    (home ? '' : b('data-act="home"', 'home', 'Pradžia — visi projektai', 'Start — all projects') + '<span class="nvf-sep" aria-hidden="true"></span>') +
+    '<button type="button" class="nvf-menu-b" id="nvf-file" data-nv="nvfMenu" aria-haspopup="menu" aria-expanded="' + (NVF.menu ? 'true' : 'false') + '">' + L('Failas', 'File') + '</button>' +
+    (home ? '' : b('data-nv="nvfSave" id="nvf-save"', 'save', 'Išsaugoti', 'Save', nvfK('S')) +
+      b('data-nv="undo"' + (H.past.length ? '' : ' disabled'), 'undo', 'Atšaukti', 'Undo', nvfK('Z')) +
+      b('data-nv="redo"' + (H.future.length ? '' : ' disabled'), 'redo', 'Grąžinti', 'Redo', nvfK('Z', true)) +
+      '<span class="nvf-sep" aria-hidden="true"></span>') +
+    '</div>';
+}
+/* the project's name; the dot after it while there are unsaved changes */
+function nvfDoc() {
+  var d = nvfDirty();
+  return '<label class="nv-proj nvf-doc" title="' + esc(L('Projekto pavadinimas — juo vadinamos CNC programos ir failai', 'Project name — the CNC programs and files are named after it')) + '">' +
+    '<input id="projname" type="text" data-bind="p.name" value="' + esc(S.proj.name) + '" placeholder="' + esc(t('projPh')) + '" autocomplete="off" spellcheck="false"' + (S.proj.name ? '' : ' aria-invalid="true"') + '>' +
+    '<i id="nvf-dot" class="nvf-dot' + (d ? ' on' : '') + (NVF.fail ? ' fail' : '') + '" title="' + esc(NVF.fail ? L('Neišsaugota — naršyklės atmintis pilna', 'Not saved — the browser storage is full') : d ? L('Yra neišsaugotų pakeitimų — Išsaugoti (', 'Unsaved changes — Save (') + nvfK('S') + ')' : nvSavedWhere()) + '"></i>' +
+    '<span class="nvf-sr" aria-live="polite">' + (d ? L('neišsaugota', 'not saved') : '') + '</span></label>';
+}
+
+/* ----------------------------------------------------------------- the File menu and the dialogs (one layer outside the page) */
+function nvfMenuHtml() {
+  var open = !!S.proj && !S.home, rec = nvfList().slice(0, 6), cur = S.proj && S.proj.id, k = function (s) { return '<kbd>' + s + '</kbd>'; };
+  var it = function (a, lbl, key, dis) { return '<button type="button" role="menuitem" data-nvf="' + a + '"' + (dis ? ' disabled' : '') + '><span>' + lbl + '</span>' + (key || '') + '</button>'; };
+  var cloud = window.BuilderCloud && window.WorkshopAuth ? (nvfCloudOn() ? L('Debesis: prisijungta — atsijungti…', 'Cloud: signed in — sign out…') : L('Debesis: prisijungti…', 'Cloud: sign in…')) : '';
+  return it('new', L('Naujas projektas', 'New project'), '') + it('open', L('Atidaryti…', 'Open…'), k(nvfK('O'))) +
+    (rec.length ? '<div class="nvf-mh" role="presentation">' + L('Naujausi', 'Recent') + '</div>' + rec.map(function (r) {
+      return '<button type="button" role="menuitem" data-nvf="rec" data-v="' + esc(r.id) + '"><span>' + esc(r.name || t('noName')) + (r.id === cur ? ' ✓' : '') + '</span><small>' + (r.unsaved ? L('neišsaugota', 'not saved') : esc(nvhAgo(r.updated))) + '</small></button>'; }).join('') : '') +
+    '<hr>' + it('save', L('Išsaugoti', 'Save'), k(nvfK('S')), !open) + it('saveas', L('Išsaugoti kaip…', 'Save as…'), k(nvfK('S', true)), !open) +
+    '<hr>' + it('import', L('Importuoti iš failo (.json)…', 'Import from a file (.json)…'), '') + it('export', L('Eksportuoti į failą (.json)', 'Export to a file (.json)'), '', !open) +
+    '<hr>' + it('ver', L('Atkurti ankstesnę būseną…', 'Restore an earlier state…'), '', !open) + (cloud ? it('cloud', cloud, '') : '');
+}
+function nvfOpenHtml() {
+  var q = String(NVF.open.q || '').trim().toLowerCase(), words = q.split(/\s+/).filter(Boolean), cur = S.proj && S.proj.id, all = nvfList();
+  var rows = all.filter(function (r) { var h = String(r.name || '').toLowerCase(); return words.every(function (w) { return h.indexOf(w) >= 0; }); });
+  return '<div class="nvf-dlg nvf-opendlg" role="dialog" aria-modal="true" aria-labelledby="nvf-open-h"><div class="nvf-dh"><h2 id="nvf-open-h">' + L('Atidaryti projektą', 'Open project') + '</h2><span class="nv-grow"></span>' +
+    '<button type="button" class="btn" data-nvf="import">' + L('Iš failo…', 'From a file…') + '</button><button type="button" class="nvf-x" data-nvf="close" aria-label="' + esc(L('Uždaryti', 'Close')) + '">✕</button></div>' +
+    '<div class="nvf-db"><input type="search" id="nvf-q" class="nvf-q" value="' + esc(NVF.open.q || '') + '" placeholder="' + esc(L('Ieškoti projekto…', 'Search projects…')) + '" autocomplete="off" aria-label="' + esc(L('Ieškoti projekto', 'Search projects')) + '">' +
+    (rows.length ? '<div class="nvf-list">' + rows.map(function (r) {
+      var me = r.id === cur;
+      return '<button type="button" class="nvf-row' + (me ? ' cur' : '') + '" data-nvf="rec" data-v="' + esc(r.id) + '"><b>' + esc(r.name || t('noName')) + '</b>' +
+        '<small>' + nvhCabs(r.n || 0) + ' · ' + esc(nvhAgo(r.updated)) + (me ? ' · ' + (r.unsaved ? L('atidarytas, neišsaugota', 'open, not saved') : L('atidarytas', 'open')) : '') + '</small></button>'; }).join('') + '</div>'
+      : '<p class="nvf-none">' + (all.length ? L('Projekto tokiu pavadinimu nėra.', 'No project with such a name.') : L('Išsaugotų projektų dar nėra.', 'No saved projects yet.')) + '</p>') + '</div></div>';
+}
+function nvfAsHtml() {
+  var s = nvfSaved(), nm = S.proj ? String(S.proj.name || '') : '', other = s && s.rec && !S.ro;
+  return '<div class="nvf-dlg nvf-asdlg" role="dialog" aria-modal="true" aria-labelledby="nvf-as-h"><div class="nvf-dh"><h2 id="nvf-as-h">' + L('Išsaugoti kaip', 'Save as') + '</h2><span class="nv-grow"></span><button type="button" class="nvf-x" data-nvf="close" aria-label="' + esc(L('Uždaryti', 'Close')) + '">✕</button></div>' +
+    '<div class="nvf-db"><label class="nvf-f"><span>' + L('Projekto pavadinimas', 'Project name') + '</span><input id="nvf-as-name" type="text" value="' + esc(nm) + '" autocomplete="off" spellcheck="false" aria-describedby="nvf-as-err"></label>' +
+    '<p class="nvf-err" id="nvf-as-err" role="alert" hidden></p>' +
+    (other ? '<p class="nvf-note">' + L('Kitu pavadinimu išsaugomas naujas projektas ir lieka atidarytas; „' + esc(s.rec.name || t('noName')) + '“ lieka toks, koks buvo išsaugotas.', 'Under another name a new project is saved and stays open; “' + esc(s.rec.name || t('noName')) + '” stays as it was saved.') + '</p>' : '') +
+    '<div class="nvf-acts"><button type="button" class="btn" data-nvf="close">' + L('Atšaukti', 'Cancel') + '</button><button type="button" class="btn pri" data-nvf="asok">' + L('Išsaugoti', 'Save') + '</button></div></div></div>';
+}
+function nvfAskHtml() {
+  var nm = S.proj && String(S.proj.name || '').trim();
+  return '<div class="nvf-dlg nvf-askdlg" role="alertdialog" aria-modal="true" aria-labelledby="nvf-ask-h" aria-describedby="nvf-ask-d"><div class="nvf-dh"><h2 id="nvf-ask-h">' + L('Išsaugoti pakeitimus?', 'Save the changes?') + '</h2></div>' +
+    '<div class="nvf-db"><p id="nvf-ask-d">' + (nm ? L('Projekte „' + esc(nm) + '“ yra neišsaugotų pakeitimų.', '“' + esc(nm) + '” has unsaved changes.') : L('Šis projektas dar neišsaugotas.', 'This project has not been saved yet.')) + ' ' +
+      L('Jei neišsaugosite, pakeitimai nedings — juos rasite: Failas → Atkurti ankstesnę būseną.', 'If you do not save them they are not lost — they are under File → Restore an earlier state.') + '</p>' +
+    '<div class="nvf-acts"><button type="button" class="btn" data-nvf="cancel">' + L('Atšaukti', 'Cancel') + '</button><span class="nv-grow"></span><button type="button" class="btn" data-nvf="drop">' + L('Neišsaugoti', 'Don’t save') + '</button><button type="button" class="btn pri" data-nvf="keep">' + L('Išsaugoti', 'Save') + '</button></div></div></div>';
+}
+function nvfLayer() {
+  var box = document.getElementById('nvf-layer');
+  if (!box) { box = document.createElement('div'); box.id = 'nvf-layer'; document.body.appendChild(box); box.addEventListener('click', nvfClick); box.addEventListener('input', nvfInput); box.addEventListener('keydown', nvfKeys); }
+  return box;
+}
+function nvfDlg() {
+  var box = nvfLayer(), h = '', focus = null, k = NVF.ask ? 'ask' : NVF.as ? 'as' : NVF.open ? 'open' : NVF.menu ? 'menu' : '';
+  if (k === 'ask') { h = nvfAskHtml(); focus = '[data-nvf=keep]'; }
+  else if (k === 'as') { h = nvfAsHtml(); focus = '#nvf-as-name'; }
+  else if (k === 'open') { h = nvfOpenHtml(); focus = '#nvf-q'; }
+  if (h) h = '<div class="nvf-scrim" data-nvf="scrim"></div>' + h;
+  else if (k === 'menu') h = '<div class="nvf-fmenu" role="menu" aria-labelledby="nvf-file">' + nvfMenuHtml() + '</div>';
+  var was = box.getAttribute('data-k') || '';
+  if (!was && k) NVF.back = document.activeElement;   // where the focus goes back to
+  box.innerHTML = h; box.setAttribute('data-k', k);
+  var fb = document.getElementById('nvf-file'); if (fb) fb.setAttribute('aria-expanded', k === 'menu' ? 'true' : 'false');
+  if (k === 'menu' && fb) { var m = box.querySelector('.nvf-fmenu'), r = fb.getBoundingClientRect(); m.style.left = Math.max(8, Math.min(r.left, innerWidth - m.offsetWidth - 8)) + 'px'; m.style.top = (r.bottom + 4) + 'px'; }
+  if (focus && was !== k) { var f = box.querySelector(focus); if (f) { f.focus(); if (k === 'as' && f.select) f.select(); } }
+  if (!k && was) { var bk = NVF.back; NVF.back = null; if (bk && bk.isConnected && bk.focus && !box.contains(bk)) bk.focus(); }
+}
+function nvfClose() { NVF.menu = false; NVF.open = null; NVF.as = null; NVF.ask = null; nvfDlg(); }
+function nvfClick(e) {
+  var b = e.target.closest ? e.target.closest('[data-nvf]') : null; if (!b || b.disabled) return;
+  var a = b.getAttribute('data-nvf'), v = b.getAttribute('data-v');
+  if (a === 'scrim') { if (!NVF.ask) nvfClose(); return; }   // the question is answered with its buttons
+  if (a === 'close' || a === 'cancel') { nvfClose(); return; }
+  if (a === 'keep') { nvfAnswer('save'); return; }
+  if (a === 'drop') { nvfAnswer('drop'); return; }
+  if (a === 'asok') { nvfDoSaveAs(); return; }
+  NVF.menu = false;
+  if (a === 'open') { NVF.open = { q: '' }; nvfDlg(); return; }
+  if (a === 'saveas') { nvfSaveAs(); return; }
+  NVF.open = null; nvfDlg();
+  if (a === 'new') nvfNew();
+  else if (a === 'rec') nvfOpenRec(v);
+  else if (a === 'save') nvfSave();
+  else if (a === 'import') nvfImport();
+  else if (a === 'export') nvfExport();
+  else if (a === 'ver') { if (S.proj) verOpen(S.proj.id); }
+  else if (a === 'cloud') {
+    var W = window.WorkshopAuth;
+    if (nvfCloudOn()) { if (confirm(L('Atsijungti nuo debesies? Projektai liks šioje naršyklėje.', 'Sign out of the cloud? Projects stay in this browser.'))) { W.logout(); render(); } }
+    else if (window.BuilderCloud && window.BuilderCloud.signIn) window.BuilderCloud.signIn();
+  }
+}
+function nvfInput(e) {
+  if (e.target.id === 'nvf-q' && NVF.open) {
+    NVF.open.q = e.target.value; var list = document.querySelector('#nvf-layer .nvf-db'), tmp = document.createElement('div'); tmp.innerHTML = nvfOpenHtml();
+    var nl = tmp.querySelector('.nvf-db'); if (list && nl) { [].slice.call(list.children).forEach(function (c) { if (c.id !== 'nvf-q') c.remove(); }); [].slice.call(nl.children).forEach(function (c) { if (c.id !== 'nvf-q') list.appendChild(c); }); }
+  }
+  if (e.target.id === 'nvf-as-name') { NVF.dupOk = null; var er = document.getElementById('nvf-as-err'); if (er) er.hidden = true; e.target.removeAttribute('aria-invalid'); }
+}
+function nvfKeys(e) {
+  e.stopPropagation();   // the page's own keys (Esc, arrows, Enter) do not act behind a dialog or the menu
+  if (e.key === 'Escape') { e.preventDefault(); var wasMenu = NVF.menu && !NVF.open && !NVF.as && !NVF.ask; nvfClose(); if (wasMenu) { var fb = document.getElementById('nvf-file'); if (fb) fb.focus(); } return; }
+  if (e.key === 'Enter' && e.target.id === 'nvf-as-name') { e.preventDefault(); nvfDoSaveAs(); return; }
+  if (e.key === 'Enter' && e.target.id === 'nvf-q') { var first = document.querySelector('#nvf-layer .nvf-row'); if (first) { e.preventDefault(); first.click(); } return; }
+  if (e.key === 'Tab' && (NVF.ask || NVF.as || NVF.open)) {   // the focus stays in the dialog
+    var fs = [].slice.call(document.querySelectorAll('#nvf-layer .nvf-dlg button:not(:disabled), #nvf-layer .nvf-dlg input')), i0 = fs.indexOf(document.activeElement);
+    if (fs.length) { e.preventDefault(); fs[(i0 + (e.shiftKey ? -1 : 1) + fs.length) % fs.length].focus(); } return;
+  }
+  if (NVF.menu && (e.key === 'ArrowDown' || e.key === 'ArrowUp' || e.key === 'Home' || e.key === 'End' || e.key === 'Tab')) {
+    var items = [].slice.call(document.querySelectorAll('#nvf-layer .nvf-fmenu button:not(:disabled)')), i = items.indexOf(document.activeElement);
+    if (e.key === 'Tab') { NVF.menu = false; nvfDlg(); return; }
+    e.preventDefault(); var n = e.key === 'Home' ? items[0] : e.key === 'End' ? items[items.length - 1] : items[(i + (e.key === 'ArrowDown' ? 1 : -1) + items.length) % items.length]; if (n) n.focus();
+  }
+}
+document.addEventListener('pointerdown', function (e) {   // a click anywhere else closes the menu
+  if (!NVF.menu) return; var l = document.getElementById('nvf-layer');
+  if (l && l.contains(e.target)) return; if (e.target.closest && e.target.closest('#nvf-file')) return;
+  NVF.menu = false; nvfDlg();
+}, true);
+NVA.nvfMenu = function () { NVF.menu = !NVF.menu; nvfDlg(); if (NVF.menu) { var f = document.querySelector('#nvf-layer .nvf-fmenu button:not(:disabled)'); if (f) f.focus(); } return false; };
+NVA.nvfSave = function () { return nvfSave(); };
+
+/* ----------------------------------------------------------------- the keys every program has */
+document.addEventListener('keydown', function (e) {
+  if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
+  var k = (e.key || '').toLowerCase(); if (k !== 's' && k !== 'o') return;
+  e.preventDefault();   // not the browser's "save page" / "open file"
+  if (NVF.ask) return;
+  if (k === 'o') { NVF.menu = false; NVF.as = null; NVF.open = { q: '' }; nvfDlg(); return; }
+  if (NVF.as) { if (!e.shiftKey) nvfDoSaveAs(); return; }
+  if (!S.proj || S.home) return;
+  if (e.shiftKey) nvfSaveAs(); else { NVF.open = null; NVF.menu = false; nvfDlg(); nvfSave(); }
+}, true);

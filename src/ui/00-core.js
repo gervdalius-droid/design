@@ -93,7 +93,8 @@ function nvUndo() { var H = NV.hist; if (typeof nvpIs === 'function' && nvpIs(S.
 function nvRedo() { var H = NV.hist; if (typeof nvpIs === 'function' && nvpIs(S.proj)) return false;
   if (!H.future.length) return false; H.past.push(H.last); nvRestore(H.future.pop()); toast(L('Grąžinta', 'Redone')); return true; }
 
-/* the live save(), plus the undo note */
+/* the live save(), plus the undo note. It keeps the working copy (dbKurejas.current) after every change; the project list —
+   and the cloud after it — is written only by Save / Save as (15-file.js), not here. */
 function save() {
   if (!S.proj) return;
   if (typeof nvpGuard === 'function' && nvpGuard()) return;   // produced and locked (65-produced.js) — also while only viewing
@@ -104,8 +105,7 @@ function save() {
   S.proj.updated = new Date().toISOString();
   nvHistNote();
   if (store('dbKurejas.current', S.proj) === false) { saveFailed(); return; }
-  clearTimeout(libTimer); libTimer = setTimeout(libSave, 250);
-  var sv = document.getElementById('saved'); if (sv) { sv.classList.remove('flash'); void sv.offsetWidth; sv.classList.add('flash'); }
+  if (typeof nvfPaintSoon === 'function') { NVF.cur = null; nvfPaintSoon(); }   // the dot of unsaved changes
 }
 
 /* ----------------------------------------------------------------- navigation */
@@ -163,27 +163,21 @@ function nvSavedWhere() {
   return on ? L('išsaugota debesyje', 'saved in the cloud') : L('išsaugota šiame kompiuteryje', 'saved on this computer');
 }
 function nvHeader() {
-  var H = NV.hist, st = nvStageOf(S.tab);
+  var st = nvStageOf(S.tab);
   return '<header class="nv-top"><div class="nv-top-in">' +
-    '<button type="button" class="nv-brand" data-act="home" title="' + esc(L('Visi projektai', 'All projects')) + '"><span class="logo"><span class="dbl" role="img" aria-label="Dėdės Baldai"></span></span><span class="nv-brand-t">' + L('Projektai', 'Projects') + '</span></button>' +
-    '<label class="nv-proj" title="' + esc(L('Projekto pavadinimas — juo vadinamos CNC programos ir failai', 'Project name — the CNC programs and files are named after it')) + '">' +
-      '<input id="projname" type="text" data-bind="p.name" value="' + esc(S.proj.name) + '" placeholder="' + esc(t('projPh')) + '" autocomplete="off" spellcheck="false"' + (S.proj.name ? '' : ' aria-invalid="true"') + '>' +
-      '<span class="saved" id="saved" title="' + esc(t('autosaveT')) + '">✓ ' + nvSavedWhere() + '</span></label>' + (typeof nvpPill === 'function' ? nvpPill() : '') +
+    nvfBar(false) + nvfDoc() + (typeof nvpPill === 'function' ? nvpPill() : '') +   /* ⌂ · Failas · 💾 · ↶ · ↷ · the name and its dot (15-file.js) */
     '<nav class="nv-stages" aria-label="' + esc(L('Projekto eiga', 'Project steps')) + '">' + NV_STAGES.map(function (s, i) {
       return (i ? '<span class="nv-stage-sep" aria-hidden="true"></span>' : '') + '<button type="button" data-act="tab" data-v="' + s.k + '" class="nv-stage' + (st === s.k ? ' on' : '') + '"' + (st === s.k ? ' aria-current="step"' : '') + '><span class="nv-stage-n">' + (i + 1) + '</span><span class="nv-stage-l">' + L(s.lt, s.en) + (s.opt ? '<small class="nv-stage-opt">' + L('neprivaloma', 'optional') + '</small>' : '') + '</span><span data-live="stagebadge" data-live-arg="' + s.k + '">' + nvStageBadge(s.k) + '</span></button>';
     }).join('') + '</nav>' +
     '<div class="nv-tools">' +
       '<button type="button" class="nv-status" data-act="tab" data-v="chk" data-live="status" title="' + esc(L('Atidaryti patikrą', 'Open the check')) + '">' + nvStatusHtml() + '</button>' +
-      '<span class="nv-ur"><button type="button" class="nv-ic" data-nv="undo"' + (H.past.length ? '' : ' disabled') + ' title="' + esc(L('Atšaukti (Ctrl+Z)', 'Undo (Ctrl+Z)')) + '" aria-label="' + esc(L('Atšaukti', 'Undo')) + '">↶</button>' +
-      '<button type="button" class="nv-ic" data-nv="redo"' + (H.future.length ? '' : ' disabled') + ' title="' + esc(L('Grąžinti (Ctrl+Shift+Z)', 'Redo (Ctrl+Shift+Z)')) + '" aria-label="' + esc(L('Grąžinti', 'Redo')) + '">↷</button></span>' +
-      '<button type="button" class="nv-ic" data-act="pver" title="' + esc(t('verT')) + '" aria-label="' + esc(t('verT')) + '">🕘<span class="nv-ic-l">' + t('verBtn') + '</span></button>' +
       '<button type="button" class="nv-ic' + (S.tab === 'set' ? ' on' : '') + '" data-act="tab" data-v="set" title="' + esc(t('tSet')) + '" aria-label="' + esc(t('tSet')) + '">⚙<span class="nv-ic-l">' + esc(t('tSet')) + '</span></button>' +
       (S.admin ? '<button type="button" class="nv-ic nv-admin" data-act="tab" data-v="set" title="' + esc(L('Administratoriaus režimas — kainos matomos', 'Admin mode — prices shown')) + '">€</button>' : '') +
       langBtns() +
     '</div></div></header>';
 }
 function nvHomeShell() {
-  return '<header class="nv-top nv-top-home"><div class="nv-top-in"><span class="nv-brand"><span class="logo"><span class="dbl" role="img" aria-label="Dėdės Baldai"></span></span><span class="nv-brand-t">' + t('app') + '</span></span><span class="nv-grow"></span><div class="nv-tools">' + langBtns() + '</div></div></header>' +
+  return '<header class="nv-top nv-top-home"><div class="nv-top-in"><span class="nv-brand"><span class="logo"><span class="dbl" role="img" aria-label="Dėdės Baldai"></span></span><span class="nv-brand-t">' + t('app') + '</span></span>' + nvfBar(true) + '<span class="nv-grow"></span><div class="nv-tools">' + langBtns() + '</div></div></header>' +
     '<main class="nv-main nv-home">' + (NVSTAGE.home ? NVSTAGE.home() : viewHome()) + '</main>';
 }
 

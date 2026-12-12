@@ -24,9 +24,10 @@ every `src/ui/*.js` file **inside that closure**, in file-name order, just befor
 
 | File | Owner / content |
 |---|---|
-| `src/ui/00-core.js` | state `NV`, registries, `render()`, `refreshLive()`, `save()` (+undo), shell, `nvGo`, issue plumbing |
+| `src/ui/00-core.js` | state `NV`, registries, `render()`, `refreshLive()`, `save()` (+undo; the working copy only — the list is written by Save), shell, `nvGo`, issue plumbing |
 | `src/ui/00-tokens.css`, `01-shell.css`, `02-logo.css` | palette, shell, shared building blocks |
 | `src/ui/10-checks.js` | `nvComputeIssues(proj, info)` — the check engine |
+| `src/ui/15-file.js/.css` | the bar (⌂ · Failas · 💾 · ↶ · ↷ · name and dot), the File menu, Save / Save as / Open, "save the changes?" (`docs/SAVING.md`) |
 | `src/ui/20-home.js/.css` | start screen (`NVSTAGE.home`), new-cabinet chooser `nvPicker()` |
 | `src/ui/30-editor.js/.css` | cabinet workspace (`NVSTAGE.cab`): strip, picture, inspector frame; topics `size`, `inside` |
 | `src/ui/31-topics.js/.css` | topics `body`, `mats`, `addons`, `cnc`, `review`; box / panel / dishwasher variants |
@@ -36,7 +37,7 @@ every `src/ui/*.js` file **inside that closure**, in file-name order, just befor
 | `src/ui/99-export.js` | `window.__nv` for tests |
 
 Name every top-level function / variable of your file with your file's prefix so nothing collides
-(checks `nvc…`, home `nvh…`, editor `nve…`, topics `nvt…`, room/skin `nvr…`, check stage `nvk…`, make `nvm…`).
+(checks `nvc…`, file `nvf…`, home `nvh…`, editor `nve…`, topics `nvt…`, room/skin `nvr…`, check stage `nvk…`, make `nvm…`).
 `build.py` stops on a function declared twice inside `src/ui`.
 
 ## State and rendering
