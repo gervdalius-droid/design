@@ -3,6 +3,7 @@
 .nvf-bar{display:flex;align-items:center;gap:2px;flex:none}
 .nvf-ib{width:34px;height:34px;display:inline-grid;place-items:center;border:0;background:none;border-radius:8px;color:var(--ink);cursor:pointer;padding:0}
 .nvf-ib:hover:not(:disabled){background:var(--sunk)}
+a.nvf-ib{text-decoration:none}
 .nvf-ib:disabled{opacity:.3;cursor:default}
 .nvf-ib svg{width:20px;height:20px;fill:none;stroke:currentColor;stroke-width:1.6;stroke-linecap:round;stroke-linejoin:round}
 .nvf-menu-b{font:500 14px var(--f-body);border:0;background:none;color:var(--ink);padding:7px 11px;border-radius:8px;cursor:pointer}

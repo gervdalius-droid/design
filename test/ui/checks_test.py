@@ -186,6 +186,12 @@ MACHINE = [
     ('1-JUOSTA-PRIEKIS: pasuktoje programoje X ilgis tik 100 mm (staklių min. 200) — patikrinkite prispaudimą', 'eng.clampShort', 'info'),
     ('1-DUGNAS: plotis 1000 mm > 900 — netelpa į stakles, NEPROGRAMUOTA', 'eng.tooBig', 'error'),
     ('1-DUGNAS: ilgis 5000 mm > 3050 — netelpa į stakles, NEPROGRAMUOTA', 'eng.tooBig', 'error'),
+    # holes the engine leaves out stop production too (test/engine/ops_check.js excuses exactly these, and only these)
+    ('lentyna 320 mm aukštyje: laikiklio skylė kliūna už kitos skylės (lankstas/bėgelis) — praleista, perkelkite lentyną', 'eng.pinClash', 'error'),
+    ('lentyna 320 mm aukštyje: laikiklio skylė pertvaroje kliūna už kitos skylės — praleista, perkelkite lentyną', 'eng.pinClash', 'error'),
+    ('bėgelio BLUM TANDEMBOX L=500 žymė 453 mm netelpa šone (300 mm) — praleista, rinkitės trumpesnį bėgelį', 'eng.runnerMarkOut', 'error'),
+    ('nugaros konfirmatų Ø5 skylės šonų gale negali būti gręžiamos CNC (šonas 2082 mm > 900) — nugarai pasirinkite ekscentrikus arba kaiščius', 'eng.backConf', 'error'),
+    ('nugaros viduje Ø5 skylės ilguose kraštuose negali būti gręžiamos CNC (> 900 mm) — nugarai pasirinkite ekscentrikus arba kaiščius', 'eng.backConf', 'error'),
 ]
 SEV_OF = {'B': ('error',), 'E': ('error', 'warn'), 'A': ('warn', 'info', 'error'), 'U': ('info',), 'I': ('info', 'warn', 'error')}
 

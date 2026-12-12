@@ -1,14 +1,21 @@
-/* 67-offerfeed.js — what the offer app (Pasiūlymai, /offer/) needs to price this project, kept up to date while you design.
-   After every full render the project's quantities are published — no prices, the offer app has those:
+/* 67-offerfeed.js — what the offer app (Pasiūlymai, /offer/) needs to price this project: the SAVED project, as the project
+   list and the cloud have it (docs/SAVING.md). Published when it is saved (15-file.js calls nvoPublishSaved) and after a full
+   render while the screen shows the saved project — not while there are unsaved changes, which would price what may be
+   thrown away. The quantities, no prices (the offer app has those):
      • every board by material: m², whether it counts in the m² the overheads follow (backs and the worktop do not);
        a carcass part in the front material (a visible side) is a front board;
      • cutting metres, banding metres per edge material (karkaso / PAGAL FASADA / …);
      • drawer boxes the shop makes besides the parts (as the offer app's drawerBox), the worktop, every fitting with its quantity.
-   Same browser: localStorage 'dbKurejas.offerFeed' (project id → feed), so an open offer updates at once (storage event).
+   Same browser: localStorage 'dbKurejas.offerFeed' (project id → feed), so an open offer updates at once on Save (storage event).
    Other computers: the workspaces row 'builder-offer-<project id>' (signed in). Priced in the offer app by
    offer/builder-sync.js — the same model as the admin prices here (app.js priceCabinet). */
 var NVO = { timer: null, cloudT: null, sig: {} };
-NVAFTER.push(function () { if (!S.proj || S.home) return; clearTimeout(NVO.timer); NVO.timer = setTimeout(nvoPublish, 1200); });
+NVAFTER.push(function () {
+  if (!S.proj || S.home || S.roDirty || (typeof nvfDirty === 'function' && nvfDirty())) return;   // only the saved project
+  clearTimeout(NVO.timer); NVO.timer = setTimeout(function () { if (S.proj && !S.home && !(typeof nvfDirty === 'function' && nvfDirty())) nvoPublish(); }, 1200);
+});
+/* at the moment of saving, from the engine at once (the next project may be opened right after) */
+function nvoPublishSaved() { if (!S.proj) return; try { clearTimeout(NVO.timer); nvoPublish(S.proj.cabinets.map(function (c, i) { return buildOne(i); })); } catch (e) { if (window.console) console.warn('offer feed', e); } }
 function nvoCab(c, r, i) {
   var mats = c.mat || {}, eds = c.edge || {}, n = function (v) { return Math.round((+v || 0) * 1000) / 1000; };
   var o = { id: c.id, no: i + 1, name: c.name || typeName(c), kind: c.kind || '', type: c.type || '', dish: !!c.dishwasher,
@@ -56,9 +63,9 @@ function nvoCab(c, r, i) {
   return o;
 }
 function nvoHash(s) { var h = 2166136261; for (var i = 0; i < s.length; i++) { h ^= s.charCodeAt(i); h = Math.imul(h, 16777619); } return (h >>> 0).toString(36); }
-function nvoPublish() {
+function nvoPublish(fresh) {
   if (!S.proj || !S.proj.id) return;
-  var info = S._info || [], pid = S.proj.id, cabs = [];
+  var info = fresh || S._info || [], pid = S.proj.id, cabs = [];
   S.proj.cabinets.forEach(function (c, i) { var inf = info[i]; if (inf && inf.r) { try { cabs.push(nvoCab(c, inf.r, i)); } catch (e) { if (window.console) console.warn('offer feed', e); } } });
   var pp = S.proj.pricing || {}, feed = { v: 1, pid: pid, name: S.proj.name || '', updated: S.proj.updated || '', cabinets: cabs, install: num(pp.montavimas), delivery: num(pp.delivery) };
   var sig = nvoHash(JSON.stringify(feed)); if (NVO.sig[pid] === sig) return; NVO.sig[pid] = sig;

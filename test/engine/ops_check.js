@@ -2,7 +2,7 @@
 // other, and never touch any other hole on the same face. Old operations unchanged (compare_ref.js).
 const E=require(process.argv[2]||'../src/engine.js');   // usage: node test/engine/ops_check.js engine.js
 const P=(p,a,b,c)=>{const q=p.place;return [0,1,2].map(i=>q.o[i]+a*q.u[i]+b*q.v[i]-c*q.n[i]);};
-let bad=0, n=0, cabs=0; const B=(m)=>{bad++; if(bad<12) console.log(m);};
+let bad=0, n=0, cabs=0, xPin=0, xPlate=0, xBack=0; const B=(m)=>{bad++; if(bad<12) console.log(m);};
 const secsets=[
  [{kind:'doors',fill:true,nDoors:1,shelves:2,hinge:'BLUM LANKSTAI',hingeSide:'auto'}],
  [{kind:'doors',fill:true,nDoors:2,shelves:3,hinge:'BLUM LANKSTAI'}],
@@ -21,7 +21,8 @@ for(const ss of secsets) for(const [W,H,D] of dims){
   const r=E.buildCabinet(c,0,'P');
   if(r.warnings.some(w=>/didesnė už fasadų zoną/.test(w))) continue;   // invalid layout: the app shows it as an error
   cabs++;
-  const skipped=r.warnings.filter(w=>/praleista/.test(w)).length;
+  // a hole the engine left out names itself (an error in the app — CHECKS.md eng.pinClash / eng.plateClash): only that check is excused
+  const pinSkip=r.warnings.some(w=>/laikiklio skylė (pertvaroje )?kliūna už kitos skylės/.test(w)), plateSkip=r.warnings.some(w=>/lanksto plokštelės skylė (pertvaroje )?\(.*kliūna už kitos skylės/.test(w));
   const sides=r.panels.filter(p=>p.role==='KAIRE'||p.role==='DESINE'), doors=r.panels.filter(p=>p.role==='DURYS');
   r.panels.forEach(p=>{
     const hs=p.holes;
@@ -39,17 +40,17 @@ for(const ss of secsets) for(const [W,H,D] of dims){
     const pl=[]; sides.forEach(s=>s.holes.filter(g=>g.op==='hinge').forEach(g=>{const q=P(s,g.x,g.y,0); pl.push(q);}));
     const near=pl.filter(q=>Math.abs(Math.abs(q[2]-cup[2])-16)<0.01 && Math.abs(q[0]-cup[0])<40);
     if(c.sections.some(s=>s.nDoors===3)) return;
-    if(near.length!==2 && !skipped) B('PLATE MISMATCH '+d.name+' cup z='+cup[2].toFixed(1)+' x='+cup[0].toFixed(1)+' found '+near.length);
+    if(near.length!==2 && plateSkip) xPlate++; if(near.length!==2 && !plateSkip) B('PLATE MISMATCH '+d.name+' cup z='+cup[2].toFixed(1)+' x='+cup[0].toFixed(1)+' found '+near.length);
   }));
   // pins: under each adjustable shelf, both sides, 2 per side at least
   r.panels.filter(p=>p.role==='LENTYNA').forEach(sh=>{
     const zb=P(sh,0,0,sh.T)[2]; const cnt=sides.reduce((a,s)=>a+s.holes.filter(g=>g.op==='pin'&&Math.abs(P(s,g.x,g.y,0)[2]-(zb-3))<0.01).length,0);
-    const fixed=c.sections.some(s=>s.kind==='oven')&&cnt===0; if(cnt!==4&&!fixed&&!skipped) B('PINS '+sh.name+' '+cnt+' '+JSON.stringify(c.cnc.pins)+' '+W+'x'+H);
+    const fixed=c.sections.some(s=>s.kind==='oven')&&cnt===0; if(cnt!==4&&!fixed&&pinSkip) xPin++; if(cnt!==4&&!fixed&&!pinSkip) B('PINS '+sh.name+' '+cnt+' '+JSON.stringify(c.cnc.pins)+' '+W+'x'+H);
   });
   // programs: every new hole gets drilled (no NEPROGRAMUOTA), unless the engine said why: an inside / confirmat back's Ø5 holes
   // in the long edge of a side over 900 mm (the warning "nugaros … Ø5 skylės … negali būti gręžiamos", one click to cams)
-  const backWarned=r.warnings.some(w=>/nugaros (konfirmatų|viduje) Ø5 skylės .*negali būti gręžiamos/.test(w));
+  const backWarned=r.warnings.some(w=>/nugaros (konfirmatų|viduje) Ø5 skylės .*negali būti gręžiamos/.test(w)); if(backWarned) xBack++;   // an error in the app (eng.backConf), one click to cams
   r.panels.forEach(p=>E.programs(p).warnings.filter(w=>/NEPROGRAMUOTA/.test(w) && !(backWarned && /ø5 skylės ilgame krašte — pasukti 90°/.test(w))).forEach(w=>B('PROG '+w)));
 }
-console.log(`${cabs} valid cabinets, ${n} new holes checked, ${bad} problems`);
+console.log(`${cabs} valid cabinets, ${n} new holes checked, ${bad} problems · excused by a production-blocking error the engine names: ${xPin} shelves short of pins (pin hole hits another), ${xPlate} plates, ${xBack} cabinets whose back's Ø5 holes are in a long edge`);
 process.exit(bad?1:0);

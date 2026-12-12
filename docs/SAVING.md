@@ -10,7 +10,7 @@ The top bar of a project, left to right:
 
 | | |
 |---|---|
-| ⌂ | the start screen (all projects). It never asks: the open project stays as it is, with its unsaved changes. |
+| ⌂ | the start screen (all projects). It never asks: the open project stays as it is, with its unsaved changes. On the start screen ⌂ goes to all the workshop's apps (`/hub/shopfloor/`), as the offer app's ⌂ does. |
 | **Failas** | the File menu (below) |
 | 💾 | Išsaugoti — Ctrl+S (⌘S on a Mac) |
 | ↶ ↷ | undo / redo — Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y |
@@ -30,8 +30,12 @@ The menu: arrows, Home / End, Esc; Tab leaves it. The dialogs keep the focus ins
 
 ## Two copies of the open project
 
-- **The working copy** — what is on the screen. Every change is kept in this browser at once (`dbKurejas.current`), so
-  a reload, a crash or a closed tab loses nothing: the project opens again, still with its dot.
+- **The working copy** — what is on the screen. Every change is kept in this browser at once (`dbKurejas.current`), and
+  while it differs from the saved project also under the project's own name (`dbKurejas.wc.<id>`). A tab remembers its
+  own project (`sessionStorage`), so a reload, a crash, a closed tab, or a second tab with another project loses nothing:
+  the project opens again — in this tab after a reload, from the start screen or File → Open anywhere — with its dot. The
+  start screen marks every project with kept unsaved changes "neišsaugota". Save, "Neišsaugoti" and deleting the project
+  take the kept copy away.
 - **The saved project** — the project list (`dbKurejas.lib`) and, when signed in, the cloud (`cloud.js` pushes whatever
   is written to the list). Other computers, Nesting and the project cards read this one. It changes only on:
   - Išsaugoti / Išsaugoti kaip…;
@@ -59,7 +63,8 @@ Opening another project (a card, the menu, Ctrl+O, Back), creating one, the exam
 - **Išsaugoti** saves (a project never saved goes through Save as first), then goes on.
 - **Neišsaugoti** keeps the changes as a version ("neišsaugoti pakeitimai"), puts the working copy back to the saved
   project, then goes on.
-- **Atšaukti** stays.
+- **Atšaukti** stays. After Back, the browser's history step is re-labelled with the screen that stays (`shared/back.js`),
+  so Back and Forward keep matching what is shown.
 
 The start screen does not ask: the open project's card shows the working copy (its cabinets, its pictures),
 says "atidarytas" and "neišsaugota", and opens it again. Its ⋯ → Kopijuoti / Atsarginė kopija take the working copy too —
@@ -90,7 +95,7 @@ one away (`file_patches.py`).
 |---|---|---|
 | `home`, Back to the start screen | wrote the open project to the list | nothing |
 | `pnew` | wrote the list | only the version flush |
-| `popen`, Back to another project | wrote the list, then opened | `15-file.js` asks first; Back asks here |
+| `popen`, Back to another project | wrote the list, then opened | `15-file.js` asks first; Back asks here; the project's kept unsaved changes open |
 | a version restored into the open project | wrote the list | the working copy only |
 | `VER.snap` | two at once could lose one | one at a time |
 
@@ -98,12 +103,9 @@ one away (`file_patches.py`).
 commands, the cloud's pull or another tab — makes the saved copy be read again: `window.__dbkOnStore` is wrapped (the cloud's
 own hook is kept and called).
 
-The quantities for the offer app (`67-offerfeed.js`) are still published from what is on the screen, as you design.
+The quantities for the offer app (`67-offerfeed.js`) are the saved project's: published at the moment of saving (from the
+engine at once, so opening the next project right after does not cancel it) and after a redraw while the screen shows the
+saved project — never while there are unsaved changes, which would price what may be thrown away.
 
-## Limits
-
-- The working copy has one place in the browser (`dbKurejas.current`, as in the live app): two tabs with different
-  projects take turns in it. A tab closed with unsaved changes is still recoverable — a version is kept when a page is
-  hidden or closed (`VER.flush` on `pagehide`) — under Failas → Atkurti ankstesnę būseną of that project.
-- Back to another project that asks, then "Atšaukti": the browser's history has already moved one step; the screen stays
-  on what was open.
+When the edit lock is granted and the cloud has a newer save of the project (`locks.js`), what was on the screen is kept as
+a version ("prieš atnaujinant iš debesies") before the newer one replaces it.

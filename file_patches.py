@@ -13,8 +13,8 @@ PATCHES = [
     ('app', "      if (v.h) { if (S.proj) { clearTimeout(libTimer); libSave(); } S.home = true; S.confirm = null; }",
             "      if (v.h) { S.home = true; S.confirm = null; }"),
     ('app', "          if (S.proj) { clearTimeout(libTimer); libSave(); VER.flush(); }\n          openProject(rec.data);",
-            "          if (S.proj && nvfDirty()) { nvfLeave(function () { VER.flush(); openProject(rec.data); S.home = false; S.tab = v.t || 'cab'; S.sel = v.s || 0; S.picking = !!v.k; render(); window.scrollTo(0, 0); }); return; }   /* builder2: unsaved changes ask first */\n"
-            "          if (S.proj) VER.flush();\n          openProject(rec.data);"),
+            "          if (S.proj && nvfDirty()) { nvfLeave(function () { VER.flush(); openProject(nvfWcGet(rec.id) || rec.data); S.home = false; S.tab = v.t || 'cab'; S.sel = v.s || 0; S.picking = !!v.k; render(); window.scrollTo(0, 0); }); return; }   /* builder2: unsaved changes ask first; its own unsaved changes open */\n"
+            "          if (S.proj) VER.flush();\n          openProject(nvfWcGet(rec.id) || rec.data);"),
     # versions one at a time: two snapshots of a project at once (the changes not saved, then the flush of the project being
     # left) both read the same list, and the second one's write took the first one away
     ('app', "  function snap(p, label, why) {\n    if (!p || !p.id || !(p.cabinets || []).length && !label) return Promise.resolve(null);",

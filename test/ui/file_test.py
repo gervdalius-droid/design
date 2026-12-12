@@ -11,7 +11,11 @@ working copy (its card says "neišsaugota" and opens it again) · opening, creat
 "Išsaugoti pakeitimus?" (Atšaukti / Neišsaugoti — kept as a version / Išsaugoti) · Save as: a new project, a taken name is said
 once, no name is refused · a project missing from the list saves through Save as · a restored version goes into the working
 copy · every write of the list reaches the cloud's hook · English · Back to another project asks too · File → Export gives the
-screen's project as a file, File → Import asks first and opens the file as a new, saved project · a phone · no page errors.
+screen's project as a file, File → Import asks first and opens the file as a new, saved project · two tabs: a reload brings back
+this tab's own project and unsaved change; a tab closed with unsaved changes — its project says "neišsaugota" and opens with
+them; Save / Neišsaugoti take the kept copy away · the offer app's quantities are the saved project's (not while unsaved, at
+once on Save) · ⌂ on the start screen goes to all the apps · Back then Atšaukti: the history follows the screen, Forward too ·
+a phone · no page errors.
 """
 import os, sys, time, json
 
@@ -112,7 +116,9 @@ def main():
 
         # ---- 1. the start screen has the File menu; Save and what needs an open project are off
         ok(js(c, "__nv.S.home && !!document.getElementById('nvf-file') && !document.querySelector('.nv-top [data-act=home]') && !document.getElementById('nvf-save')"),
-           'start screen: Failas, no ⌂ and no 💾')
+           'start screen: Failas, no 💾')
+        ok(js(c, "(function(){var h=document.getElementById('nvf-hub');return !!h&&h.getAttribute('href')==='https://app.dedesbaldai.lt/hub/shopfloor/'&&h.getAttribute('aria-label')==='Visos programos'})()"),
+           'start screen: ⌂ goes to all the apps, as in the offer app')
         ok('savaime' not in js(c, "document.querySelector('.nvh-hello').innerText"), 'the start screen no longer says everything saves by itself')
         c.click('#nvf-file'); time.sleep(0.3)
         items = js(c, "[].slice.call(document.querySelectorAll('#nvf-layer .nvf-fmenu [data-nvf]')).map(function(b){return b.getAttribute('data-nvf')+(b.disabled?'-':'+')}).join(' ')")
@@ -310,7 +316,73 @@ def main():
         ok(js(c, "__nv.S.proj.name") == 'IKELTAS' and js(c, "__nv.S.proj.id") != a and len(js(c, "__dbk.lib()")) == n0 + 1 and not dirty(c), 'the file opens as a new project, saved, no dot')
         ok(not errors(c), 'Back / import / export: no page errors: %s' % errors(c)[:3])
 
-    # ---- 18. a narrow screen: the bar fits
+    # ---- 18. two tabs, a tab closed with unsaved changes, the offer app's quantities, Back then Atšaukti
+    FEEDW = "(function(){var f=JSON.parse(localStorage.getItem('dbKurejas.offerFeed')||'{}')[%s];return f&&f.cabinets[0]?f.cabinets[0].W:null})()"
+    with Chrome(width=1440, height=900) as c:
+        c.goto(URL, wait=2.0)
+        js(c, "localStorage.clear(), sessionStorage.clear(), true"); c.goto(URL, wait=2.5)
+        c.click('[data-act=psample]'); c.wait("!!__nv.S.proj && !__nv.S.home"); time.sleep(2.0)
+        x = js(c, "__nv.S.proj.id")
+        ok(js(c, FEEDW % json.dumps(x)) == 600, 'the offer app gets the saved project\'s quantities')
+        set_w(c, 630); time.sleep(1.6)
+        ok(js(c, FEEDW % json.dumps(x)) == 600, 'unsaved changes are not priced (the offer keeps the saved 600)')
+        ok(js(c, "!!localStorage.getItem('dbKurejas.wc.' + %s)" % json.dumps(x)), 'the unsaved changes are kept under the project\'s own name')
+        # another tab opens another project: it takes dbKurejas.current
+        js(c, "(function(){var r=__dbk.lib()[0], d=JSON.parse(JSON.stringify(r.data)); d.id='y2'; d.name='KITA'; d.cabinets[0].W=450; __dbk.libSet(__dbk.lib().concat([__dbk.libRec(d)])); localStorage.setItem('dbKurejas.current', JSON.stringify(d)); return true})()")
+        c.goto(URL, wait=2.5)
+        ok(js(c, "__nv.S.proj.id") == x and W(c) == 630 and dirty(c), 'a reload brings back this tab\'s project and its unsaved change, not the other tab\'s')
+        # the tab is closed (its page goes away), and a new tab (nothing in its sessionStorage) opens after the other one wrote current
+        y2 = js(c, "JSON.stringify(__dbk.lib().filter(function(r){return r.id==='y2'})[0].data)")
+        c.goto(URL.rsplit('/', 1)[0] + '/tools/blank.html', wait=0.8)
+        js(c, "sessionStorage.clear(), localStorage.setItem('dbKurejas.current', %s), true" % json.dumps(y2))
+        c.goto(URL, wait=2.5)
+        ok(js(c, "__nv.S.proj.id") == 'y2' and not dirty(c), 'a new tab: the other project, nothing unsaved in it')
+        c.click('.nv-top [data-act=home]'); c.wait("__nv.S.home && !!document.querySelector('.nvh')"); time.sleep(0.4)
+        card = js(c, "(function(){var b=document.querySelector('.nvh-card .prow-main[data-v=%s]');return b?b.closest('.nvh-card').innerText:''})()" % json.dumps(x))
+        ok('neišsaugota' in card, 'the start screen: the closed tab\'s project says "neišsaugota"')
+        c.click('.nvh-card .prow-main[data-v=%s]' % json.dumps(x)); time.sleep(1.2)
+        ok(js(c, "__nv.S.proj.id") == x and W(c) == 630 and dirty(c) and dot(c), 'opening it continues its unsaved change, with the dot')
+        ctrl(c, 's')
+        ok(js(c, FEEDW % json.dumps(x)) == 630 and rec(c, x)['data']['cabinets'][0]['W'] == 630, 'Ctrl+S: saved, and the offer app gets the new quantities at once')
+        ok(js(c, "!localStorage.getItem('dbKurejas.wc.' + %s)" % json.dumps(x)), 'saved: its kept copy is gone')
+        # Neišsaugoti and delete take the kept copy away too
+        set_w(c, 640)
+        c.click('.nv-top [data-act=home]'); c.wait("__nv.S.home && !!document.querySelector('.nvh')"); time.sleep(0.4)
+        c.click('.nvh-card .prow-main[data-v="y2"]'); time.sleep(0.5)
+        ok(layer(c) == 'ask', 'another project from the start screen: asks')
+        c.click('#nvf-layer [data-nvf=cancel]'); time.sleep(0.5)
+        ok(js(c, "!localStorage.getItem('dbKurejas.wc.y2')") and js(c, "!!localStorage.getItem('dbKurejas.wc.' + %s)" % json.dumps(x)), 'Atšaukti: the unsaved change is still kept')
+        c.click('.nvh-card .prow-main[data-v="y2"]'); time.sleep(0.4); c.click('#nvf-layer [data-nvf=drop]'); time.sleep(1.0)
+        ok(js(c, "__nv.S.proj.id") == 'y2' and js(c, "!localStorage.getItem('dbKurejas.wc.' + %s)" % json.dumps(x)) and rec(c, x)['data']['cabinets'][0]['W'] == 630, 'Neišsaugoti: its kept copy goes, the saved one stays')
+        ok(not errors(c), 'two tabs / feed: no page errors: %s' % errors(c)[:3])
+
+    # ---- 19. Back, then Atšaukti: the browser's history follows the screen
+    with Chrome(width=1440, height=900) as c:
+        c.goto(URL, wait=2.0)
+        js(c, "localStorage.clear(), sessionStorage.clear(), true"); c.goto(URL, wait=2.5)
+        c.click('[data-act=psample]'); c.wait("!!__nv.S.proj && !__nv.S.home"); time.sleep(1.2)
+        js(c, "(function(){var r=__dbk.lib()[0], d=JSON.parse(JSON.stringify(r.data)); d.id='p2'; d.name='ANTRAS'; d.updated=new Date(Date.now()-864e5).toISOString(); __dbk.libSet(__dbk.lib().concat([__dbk.libRec(d)])); return true})()")
+        c.click('.nv-top [data-act=home]'); time.sleep(0.8)
+        c.click('.nvh-card .prow-main[data-v="p2"]'); time.sleep(1.2)
+        js(c, "__nv.S.picking = false, __nv.render(), true")
+        set_w(c, 640)
+        for _ in range(4):
+            js(c, "history.back(), true"); time.sleep(1.2)
+            if layer(c) == 'ask':
+                break
+        c.click('#nvf-layer [data-nvf=cancel]'); time.sleep(0.8)
+        v = js(c, "String((history.state||{}).v||'')")
+        want = '"h":1' if js(c, "__nv.S.home") else '"p":"p2"'
+        ok(layer(c) == '' and js(c, "__nv.S.proj.id") == 'p2' and want in v, 'Atšaukti: the history step is the screen that stays (%s · %s)' % (want, v[:80]))
+        ST = "JSON.stringify({home:__nv.S.home, id:__nv.S.proj.id, W:__nv.S.proj.cabinets[0].W, k:(document.getElementById('nvf-layer')||{getAttribute:function(){return ''}}).getAttribute('data-k')})"
+        js(c, "history.forward(), true"); time.sleep(1.2)
+        st1 = json.loads(js(c, ST))
+        js(c, "history.forward(), true"); time.sleep(1.2)
+        st2 = json.loads(js(c, ST))
+        ok(st1 == {'home': True, 'id': 'p2', 'W': 640, 'k': ''} and st2 == {'home': False, 'id': 'p2', 'W': 640, 'k': ''},
+           'Forward, Forward: the start screen, then the open project with its change — nothing asked (%s, %s)' % (st1, st2))
+
+    # ---- 20. a narrow screen: the bar fits
     with Chrome(mobile=True, width=390, height=844, dpr=2) as c:
         c.goto(URL, wait=2.0)
         js(c, "localStorage.clear(), true"); c.goto(URL, wait=2.5)

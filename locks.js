@@ -32,7 +32,10 @@
         window.BuilderCloud.sync().then(function () {
           if (!S.proj || S.proj.id !== id || S.ro || S.proj.updated !== grantedAt) return;   // already edited here: keep it
           var r = recOf(id);
-          if (r && ms(r.updated) > ms(S.proj.updated)) { keepPlace(function () { D.openProject(r.data); }); D.render(); D.toast(lt() ? "Atnaujinta naujausia versija" : "Updated to the latest version"); }
+          if (r && ms(r.updated) > ms(S.proj.updated)) {
+            try { if (D.VER) D.VER.snap(S.proj, "", lt() ? "prieš atnaujinant iš debesies" : "before the update from the cloud"); } catch (e) {}   // what was on the screen stays a version
+            keepPlace(function () { D.openProject(r.data); }); D.render(); D.toast(lt() ? "Atnaujinta naujausia versija" : "Updated to the latest version");
+          }
         });
       }
     },
