@@ -24,7 +24,7 @@ R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(R, "tools"))
 from cdp import Chrome  # noqa: E402
 
-URL = os.environ.get("NV_URL", "http://127.0.0.1:8765/scratch/editor/index.html")
+URL = os.environ.get("NV_URL", "http://127.0.0.1:8765/index.html")
 SHOTS = os.environ.get("NV_SHOTS")   # a folder: screenshots of the main states are written there
 FAIL, DONE = [], [0]
 

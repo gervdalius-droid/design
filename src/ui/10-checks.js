@@ -174,12 +174,13 @@ var NVC_ENG = [
   ['eng.runnerMarkOut', /bėgelio .* žymė [\d.]+ mm netelpa šone/, 'error', 'inside', { hint: NVC_H.shorter, cover: 'drawer.rail|eng.railLong|eng.railDepth|eng.mvDepth' }],
   ['eng.runnerCam', /bėgelio .*patenka į ekscentriko skylę/, 'error', 'body', { hint: ['Bėgelio varžtas pataikytų į ekscentriką — dugną ar viršų junkite konfirmatais arba perkelkite jungtis.', 'The runner screw would hit a cam lock — join the bottom or top with confirmats or move the connectors.'], act: NVC_JC }],
   ['eng.tbLow', /per žemas TANDEMBOX tvirtinimo skylei/, 'error', 'inside', { sf: 'nDrawers', hint: NVC_H.fewer, cover: 'drawer.low' }],
-  ['eng.railLong', /bėgelis [\d.]+ mm ilgesnis nei telpa/, 'error', 'inside', { sf: 'rail', hint: NVC_H.shorter, fixRail: true }],
+  ['eng.railLong', /bėgelis [\d.]+ mm ilgesnis nei telpa/, 'error', 'inside', { sf: 'rail', hint: NVC_H.shorter, fixRail: true, cover: 'drawer.rail' }],   // a TANDEMBOX section: drawer.rail says it too
   ['eng.boxBelow', /dėžės dugnas per arti korpuso dugno/, 'warn', 'inside', { tab: 'set', hint: ['Nustatymuose padidinkite bėgelio ašies aukštį.', 'Raise the runner axis height in Settings.'] }],
   ['eng.drawerBoxFit', /fasadas per žemas arba (skyrius|anga) per siaura?s? stalčiaus dėžei/, 'error', 'inside', { sf: 'nDrawers', hint: NVC_H.fewer }],
   ['eng.railDepth', /bėgeliui [\d.]+ mm reikia .*gylio, yra/, 'error', 'inside', { sf: 'rail', hint: NVC_H.shorter, fixRail: true }],
   ['eng.underT', /paslėptiems bėgeliams tinka 16–19/, 'warn', 'mats'],
   ['eng.mvDepth', /MERIVOBOX [\d.]+ mm reikia .*vidinio gylio/, 'error', 'inside', { sf: 'rail', hint: NVC_H.shorter, fixRail: true }],
+  ['eng.lgxDepth', /LEGRABOX [\d.]+ mm reikia .*vidinio gylio/, 'error', 'inside', { sf: 'rail', hint: NVC_H.shorter, fixRail: true, cover: 'drawer.rail' }],
   ['eng.mvLow', /fasadas per žemas MERIVOBOX dėžei/, 'error', 'inside', { sf: 'nDrawers', hint: NVC_H.fewer }],
   ['eng.mvHeight', /MERIVOBOX \S+ \(.*\) netelpa — /, 'warn', 'inside', { sf: 'mvH' }],
   ['eng.mvNarrow', /anga per siaura MERIVOBOX dėžei/, 'error', 'inside'],
@@ -286,6 +287,23 @@ function nvcRailFix(raw, c, k) {
   var fit = railLengths(s.hw).filter(function (l) { return l < rail && l + plus <= room + 0.01; });
   return fit.length ? Math.max.apply(null, fit) : 0;
 }
+/* a construction's part over 900 mm with confirmat holes in its long edge (the machine drills only Ø8 there and cannot turn it):
+   the joints that put them there — this board carries the edge bores (P) along its long side. → their keys */
+function nvcBoxLongJoints(r, raw) {
+  var m = /^(.+?): \d+ ø5 skylės ilgame krašte/.exec(raw), out = [];
+  if (!m || !r || !r.box) return out;
+  m[1].split(', ').forEach(function (who) {   // buildOne names a panel by its short name; dedupe joins several with ", "
+    var p = nvcArr(r.panels).filter(function (q) { return q.short === who || q.name === who; })[0];
+    var bd = p && nvcArr(r.box.boards).filter(function (b) { return b.name === p.name; })[0];
+    if (!bd) return;
+    var sz = [0, 1, 2].map(function (k) { return bd.ext[k][1] - bd.ext[k][0]; }), ax = sz.indexOf(Math.max.apply(null, sz));
+    nvcArr(r.joints).forEach(function (j) {
+      if (!j.box || j.box.P !== bd.id || j.type !== 'confirmat' || out.indexOf(j.key) >= 0) return;
+      var sm = nvcArr(r.seams).filter(function (q) { return q.key === j.key; })[0]; if (sm && Math.abs(sm.d[ax]) > 0.5) out.push(j.key);
+    });
+  });
+  return out;
+}
 function nvcEngine(out, X) {
   var c = X.c, seen = {};
   nvcArr(X.inf && X.inf.warnings).forEach(function (raw) {
@@ -306,6 +324,8 @@ function nvcEngine(out, X) {
     if (o.tab) is.tab = o.tab;
     if (o.act) { is.act = { label: L(o.act.label[0], o.act.label[1]), i: X.i }; if (o.act.act) is.act.act = o.act.act; else { is.act.nv = o.act.nv; is.act.v = o.act.v; } }
     if (o.fixRail && !is.act && ctx.sec >= 0) { var fx = nvcRailFix(raw, c, ctx.sec); if (fx) is.act = { label: L('Parinkti ' + fx + ' mm', 'Use ' + fx + ' mm'), nv: 'nvcfix', v: 'rail:' + ctx.sec + ':' + fx, i: X.i }; }
+    if (e[0] === 'eng.longEdge' && c.kind === 'box' && X.inf) { var lk = nvcBoxLongJoints(X.r, raw), cam = (num(c.thick) || 18) >= 18;
+      if (lk.length) { is.act = { label: cam ? L('Šias jungtis — ekscentrikais', 'Use cam locks here') : L('Šias jungtis — kaiščiais', 'Use dowels here'), nv: 'nvcfix', v: 'boxjt:' + (cam ? 'cam' : 'dowel') + ':' + lk.join(','), i: X.i }; is.topic = 'joints'; } }
     if (c.kind === 'box' && is.act && is.act.act === 'jcroom') is.topic = 'joints';
     seen[e[0]] = (seen[e[0]] || 0) + 1; is._nth = seen[e[0]];
     nvcAdd(out, is);
@@ -610,7 +630,7 @@ function nvcCabinet(out, proj, i, inf, G) {
   /* an engine line that an own rule already says with numbers and a field is dropped; many alike are folded into three */
   mine.forEach(function (x) {
     var cv = x._cover, nth = x._nth; delete x._cover; delete x._nth;
-    if (cv && own.concat(mine).some(function (q) { return q !== x && cv.split('|').some(function (id) { return q.id.indexOf(id) === 0; }) && (q.sev === 'error' || q.sev === x.sev) && (x.col == null || q.col == null || q.col === x.col); })) return;
+    if (cv && own.concat(mine).some(function (q) { return q !== x && cv.split('|').some(function (id) { return q.id.indexOf(id) === 0; }) && (q.sev === 'error' || q.sev === x.sev) && (x.col == null || q.col == null || q.col === x.col) && (x.sec == null || q.sec == null || q.sec === x.sec); })) return;
     if (nth > 3) { var third = out.filter(function (q) { return q.cab === i && q.id === x.id; })[2]; if (third) { third._more = (third._more || 0) + 1; third.msg = third._msg0 || (third._msg0 = third.msg); third.msg += L(' (ir dar ' + third._more + ')', ' (and ' + third._more + ' more)'); } return; }
     out.push(x);
   });
@@ -743,6 +763,9 @@ NVA.nvcfix = function (el, v, i) {
   else if (a[0] === 'hingen' && s) s.hingeN = '';
   else if (a[0] === 'colseq') { c.colW = []; fixCols(c); }
   else if (a[0] === 'backcam') { S.sel = i; assign('c.cnc.backJoint', 'cam'); }   // the live rule: one choice for the back and its partitions
+  else if (a[0] === 'boxjt' && /^(cam|dowel)$/.test(a[1]) && a[2]) {   // a construction: these joints with cam locks / dowels (the machine drills Ø8 in a long edge)
+    c.cnc = c.cnc || {}; c.cnc.joints = c.cnc.joints || {};
+    a[2].split(',').forEach(function (k) { if (k) c.cnc.joints[k] = Object.assign({}, c.cnc.joints[k] || {}, { type: a[1] }); }); }
   else return false;
   save(); toast(L('Pataisyta — Ctrl+Z atšaukia', 'Fixed — Ctrl+Z takes it back'));
 };

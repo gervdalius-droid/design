@@ -24,6 +24,6 @@ Local only for now: projects are kept in this browser; the workshop sign-in and 
 
 ```
 python3 build.py --check        # → index.html (one self-contained page)
-python3 test/run_all.py         # build, engine regression, golden output, interface tests
+python3 test/run_all.py         # build, engine regression (live and as shipped), golden output, interface tests
 python3 tools/sync_legacy.py <path to app/builder>    # bring in a newer live app
 ```

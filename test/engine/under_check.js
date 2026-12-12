@@ -30,6 +30,8 @@ for (let run = 0; run < 3000; run++) {
     if (v > 1e-3) B('OVERLAP ' + ps[i].name + ' ' + ps[j].name); }
   const carcB = ps.filter(p => !p.drawerOf && !/FASADAS|DURYS/.test(p.role)).map(box), env = [0, 1, 2].map(k => [Math.min(...carcB.map(b => b[k][0])), Math.max(...carcB.map(b => b[k][1]))]);
   const byF = {}; ps.forEach((p, i) => { if (p.drawerOf) (byF[p.drawerOf] = byF[p.drawerOf] || []).push(i); });
+  // a Blum box (TANDEMBOX / LEGRABOX / MERIVOBOX) has only its base and back cut (builder2: build.py, blum_patches.py), not a board box
+  Object.keys(byF).forEach(fn => { if (byF[fn].every(i => /^STALC_(DUGNAS|GALAS)$/.test(ps[i].role))) delete byF[fn]; });
   const bt = boxT || thick;
   Object.keys(byF).forEach(fn => {
     const idx = byF[fn]; if (!ps[idx[0]].name.includes('STALC')) return;

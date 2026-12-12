@@ -22,7 +22,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 from cdp import Chrome
 
-URL = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8765/scratch/checks/index.html'
+URL = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8765/index.html'
 SHOTS = os.path.join(ROOT, 'scratch', 'checks')
 fails, n_ok = [], 0
 
@@ -406,6 +406,18 @@ def main():
         res = json.loads(c.eval("T.run('ex',1,%s)" % json.dumps(TALL + "c.H=2100;c.cnc.back='top';c.cnc.backs=['solid'];c.cnc.backJoint='confirmat';c.mat.back=c.mat.carc")))
         c.eval("__nv.A.nvcfix(null,'backcam',1)")
         ok(c.eval("T.issues().filter(function(q){return q.id==='eng.backConf'||q.id==='eng.longEdge'}).length") == 0, 'eng.backConf: "cam locks for the back" fixes it')
+        # a construction 1200 wide with confirmat joints: the back's holes land in the long edge of the bottom and the top (> 900 mm,
+        # cannot be turned) — one click puts cam locks on just those joints
+        BOX = "P.cabinets[1]=__dbk.fromPreset(__dbk.PRESETS.filter(function(p){return p.k==='pBox'})[0]);var b=P.cabinets[1];" + MAT.replace('c.', 'b.') + "b.W=1200;b.thick=18;b.cnc.joinery='confirmat'"
+        res = json.loads(c.eval("T.run('ex',1,%s)" % json.dumps(BOX)))
+        x = find(res, 'eng.longEdge', 1)
+        ok(len(x) == 2 and all(q['sev'] == 'error' and q['topic'] == 'joints' and q['act'].startswith('nvcfix:boxjt:cam:b_back_') for q in x), 'construction: the long-edge holes offer cam locks on the back joints — %s' % json.dumps(x, ensure_ascii=False)[:400])
+        for q in x: c.eval("__nv.A.nvcfix(null,%s,1)" % json.dumps(q['act'][7:]))
+        ok(c.eval("(function(j){return j.b_back_bottom&&j.b_back_bottom.type==='cam'&&j.b_back_top&&j.b_back_top.type==='cam'&&Object.keys(j).length===2})(__nv.S.proj.cabinets[1].cnc.joints||{})"), 'construction: only those two joints are changed')
+        ok(c.eval("T.issues().filter(function(q){return q.cab===1&&(q.id==='eng.longEdge'||q.sev==='error')}).length") == 0, 'construction: no error after the fix')
+        res = json.loads(c.eval("T.run('ex',1,%s)" % json.dumps(BOX + ";b.thick=16;" + MAT.replace('c.', 'b.').replace('18 mm', '16 mm'))))
+        x = find(res, 'eng.longEdge', 1)
+        ok(x and all(q['act'].startswith('nvcfix:boxjt:dowel:') for q in x), '16 mm construction: dowels instead (%s)' % [q['act'] for q in x])
         ok(c.eval("__nv.A.nvcfix(null,'nonsense:1:2',0)") is False and c.eval("__nv.A.nvcfix(null,'rail:99:500',0)") is False, 'nvcfix ignores what it does not know')
 
         # ---------------------------------------------------------------- 6. speed

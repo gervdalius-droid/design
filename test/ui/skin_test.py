@@ -12,7 +12,7 @@ section list, the check line of the layout stage).
     python3 test/ui/skin_test.py                  # everything (about a minute)
     python3 test/ui/skin_test.py room set         # only the scenes whose name contains one of the words
     python3 test/ui/skin_test.py --desk --lt jc   # one size / one language
-    URL=http://127.0.0.1:8765/index.html python3 test/ui/skin_test.py     # another build (default: scratch/skin)
+    URL=http://127.0.0.1:8766/index.html python3 test/ui/skin_test.py     # another server (default: the built index.html on 8765)
 """
 import os, sys, time
 
@@ -20,7 +20,7 @@ R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(R, "tools"))
 from cdp import Chrome
 
-URL = os.environ.get("URL", "http://127.0.0.1:8765/scratch/skin/index.html")
+URL = os.environ.get("URL", "http://127.0.0.1:8765/index.html")
 OUT = os.path.join(R, "scratch", "skin")
 os.makedirs(OUT, exist_ok=True)
 
@@ -188,10 +188,10 @@ def s_jc(c):   # the live "jcroom" way from the layout stage: it lands in the on
     return ".nve-ws.nve-joints .nvj"
 
 
-def s_ec(c):
+def s_ec(c):   # the live "review the edges" way from the layout stage: it lands in the one place for edges, the topic "Kraštai" of cabinet 2
     js(c, go("room", "S.sel=1;")); time.sleep(0.3)
     js(c, "__nv.S.echeck=true;__nv.S.jcheck=false;__nv.render()"); time.sleep(0.8)
-    return ".jcover .ec-model"
+    return ".nve-ws .nvk"
 
 
 def s_ver(c):
@@ -293,6 +293,9 @@ def checks(c, name, lang):
     if name == "jc":
         if not js(c, "!!document.querySelector('.nvj [data-nv=nvjOk]') && !document.querySelector('.jcover')"):
             fail(name, "no confirm button in the topic Jungtys")
+    if name == "ec":
+        if not js(c, "__nv.NV.topic==='edges' && __nv.S.sel===1 && __nv.S.tab==='cab' && !!document.querySelector('.nvk [data-act=ecok]') && !document.querySelector('.jcover')"):
+            fail(name, "not the topic Kraštai of cabinet 2 with its confirm button")
 
 
 def run(mode, lang, only):
@@ -333,7 +336,13 @@ def run(mode, lang, only):
 
 
 def main():
-    args = [a for a in sys.argv[1:] if not a.startswith("--")]
+    args = [a for a in sys.argv[1:] if not a.startswith("--")]   # scene names to run (a part of the name is enough)
+    if any("://" in a for a in args):   # the other UI tests take the page as their argument; this one takes it from URL
+        print("skin_test: the page goes in the environment (URL=...), arguments are scene names — got %s" % args)
+        sys.exit(2)
+    if args and not any(o in name for name, fn in SCENES for o in args):
+        print("skin_test: no scene matches %s" % args)
+        sys.exit(2)
     modes = [m for m in ("desk", "phone") if "--" + m in sys.argv] or ["desk", "phone"]
     langs = [l for l in ("lt", "en") if "--" + l in sys.argv] or ["lt", "en"]
     for m in modes:

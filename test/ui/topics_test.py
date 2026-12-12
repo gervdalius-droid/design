@@ -21,7 +21,7 @@ R = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
 sys.path.insert(0, os.path.join(R, "tools"))
 from cdp import Chrome  # noqa: E402
 
-URL = os.environ.get("NV_URL", "http://127.0.0.1:8765/scratch/topics/index.html")
+URL = os.environ.get("NV_URL", "http://127.0.0.1:8765/index.html")
 LEGACY = os.environ.get("NV_LEGACY", "http://127.0.0.1:8765/legacy/")
 MINE = r"/^(panel|bx-|body$|joints$|mats$|addons$|cnc$|review$)/"
 FAIL, DONE = [], [0]
@@ -510,6 +510,10 @@ def test_legacy():
 def main():
     only = sys.argv[1:]
     tests = [("walk", test_walk), ("body", test_body), ("mats", test_mats), ("addons", test_addons), ("cnc", test_cnc), ("review", test_review), ("kinds", test_kinds)]
+    unknown = [o for o in only if o not in [t[0] for t in tests] + ["legacy", "phone"]]
+    if unknown:   # a page address or a misspelt group would run nothing and pass: the page goes in NV_URL
+        print("topics_test: arguments are group names (%s, legacy, phone), the page goes in NV_URL — got %s" % (", ".join(t[0] for t in tests), unknown))
+        sys.exit(2)
     for name, f in tests:
         if only and name not in only:
             continue

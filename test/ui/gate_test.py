@@ -14,7 +14,7 @@ ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__)
 sys.path.insert(0, os.path.join(ROOT, 'tools'))
 from cdp import Chrome
 
-URL = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8765/scratch/gate/index.html'
+URL = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8765/index.html'
 SHOTS = os.path.join(ROOT, 'scratch', 'gate')
 EXPORT_ACTS = ['dl', 'dlall', 'dlprog', 'dlpart', 'dlcab', 'copy', 'print', 'nestopen', 'drwpdf', 'drwpdf1']
 fails, n_ok = [], 0

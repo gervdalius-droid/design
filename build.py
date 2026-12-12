@@ -105,6 +105,9 @@ PATCHES = [
                "  if (pk.note) warnOnce(ctx.lbl + ': ' + pk.note);\n"
                "  var BW = LW - +T.ded, BD = rail - +T.shorter, bx0 = ctx.x0 + +T.ded / 2, zs = Rz + +T.baseUp;\n"
                "  if (BW < 100) { warnOnce(ctx.lbl + ': anga per siaura TANDEMBOX dėžei — dugnas nepridėtas'); return null; }\n"
+               "  /* a runner longer than the inside depth: no box (its base and back would run into the back); a cabinet says so here, a\n"
+               "     construction's drawer code already has */\n"
+               "  if (ctx.room != null && rail > ctx.room + 0.01) { if (ctx.sayRoom) warnOnce(ctx.lbl + ': bėgelis ' + rail + ' mm ilgesnis nei telpa (' + num(ctx.room) + ' mm) — rinkitės trumpesnį'); return null; }\n"
                "  if (!ctx.matOwn && ctx.carcT && Math.abs(ctx.carcT - bt) > 0.3) warnOnce('TANDEMBOX ' + (pk.steel ? 'dugnas pjaunamas' : 'dugnas ir galas pjaunami') + ' iš ' + num(bt) + ' mm plokštės, korpusas ' + num(ctx.carcT) + ' mm — nurodykite stalčių dugno / galo medžiagą (' + num(bt) + ' mm)');\n"
                "  var pb = panel(ctx.name('DUGNAS'), 'STALC_DUGNAS', BW, BD, bt, ctx.lbl + ', TANDEMBOX ' + pk.code + ' dugnas (LW − ' + num(+T.ded) + ', NL − ' + num(+T.shorter) + '), priekis Y=0');\n"
                "  place(pb, [bx0, ctx.y0, zs + bt], X, Y, Z); pb.mat = ctx.mat; pb.drawerOf = ctx.pname;\n"
@@ -129,7 +132,7 @@ PATCHES = [
                "    var k = f.col || 0, s2 = (c.sections || []).filter(function (q) { return Math.min(cols - 1, Math.max(0, Math.floor(+q.col || 0))) === k; })[f.sec] || {}, rail = +(f.inner ? f.rail : s2.rail) || 500;\n"
                "    var lbl2 = (f.inner ? 'vidinis stalčius ' : 'stalčius ') + (cols > 1 ? (k + 1) + '.' : '') + (f.sec + 1) + '.' + (f.idx + 1), up = +rt.up;\n"
                "    var innerTop = (topFull ? H - t : (rl.front === 'v' ? H - rw : H - t)) - 3, nb = nBox + 1;\n"
-               "    var res = tbParts({ x0:ix0(k), x1:ix1(k), y0:+f.set || 0, axis:Math.max(t + up, f.bottom + (f.inner ? 0 : +rt.fa || 0) + up), top:Math.min(f.bottom + f.h - +R.tbox.topGap, innerTop, f.boxTop != null ? f.boxTop : 1e9), frontTop:f.inner ? null : f.bottom + f.h, rail:rail,\n"
+               "    var res = tbParts({ x0:ix0(k), x1:ix1(k), y0:+f.set || 0, axis:Math.max(t + up, f.bottom + (f.inner ? 0 : +rt.fa || 0) + up), top:Math.min(f.bottom + f.h - +R.tbox.topGap, innerTop, f.boxTop != null ? f.boxTop : 1e9), frontTop:f.inner ? null : f.bottom + f.h, rail:rail, room:Dside - clearBackK(k) - 2, sayRoom:true,\n"
                "      want:f.inner ? f.tbH : s2.tbH, name:function (q) { return nm('STALC' + nb + '_' + q); }, mat:mDrw, matOwn:!!mat.drawer, carcT:t, eb:eCarc, pname:f.pname, lbl:lbl2 }, warnOnce);\n"
                "    if (!res) return;\n"
                "    nBox++; res.parts.forEach(function (q) { out.push(q); }); res.hw.forEach(function (h) { hw.push(h); });\n"
@@ -338,6 +341,8 @@ from shelf_patches import PATCHES as SHELF_PATCHES   # per-shelf fixed / adjusta
 PATCHES = PATCHES + SHELF_PATCHES
 from space_patches import PATCHES as SPACE_PATCHES   # 3-D construction as a tree of spaces (docs/SPACES.md)
 PATCHES = PATCHES + SPACE_PATCHES
+from warn_en_patches import PATCHES as WARN_EN_PATCHES   # the engine's sentences in English (wTxt)
+PATCHES = PATCHES + WARN_EN_PATCHES
 
 def patched(n, t):
     for (m, old, new) in PATCHES:

@@ -1,6 +1,6 @@
 // New operations: hinge cups/plates and shelf pins land inside their panels, line up with each
 // other, and never touch any other hole on the same face. Old operations unchanged (compare_ref.js).
-const E=require('../src/engine.js');
+const E=require(process.argv[2]||'../src/engine.js');   // usage: node test/engine/ops_check.js engine.js
 const P=(p,a,b,c)=>{const q=p.place;return [0,1,2].map(i=>q.o[i]+a*q.u[i]+b*q.v[i]-c*q.n[i]);};
 let bad=0, n=0, cabs=0; const B=(m)=>{bad++; if(bad<12) console.log(m);};
 const secsets=[
@@ -46,8 +46,10 @@ for(const ss of secsets) for(const [W,H,D] of dims){
     const zb=P(sh,0,0,sh.T)[2]; const cnt=sides.reduce((a,s)=>a+s.holes.filter(g=>g.op==='pin'&&Math.abs(P(s,g.x,g.y,0)[2]-(zb-3))<0.01).length,0);
     const fixed=c.sections.some(s=>s.kind==='oven')&&cnt===0; if(cnt!==4&&!fixed&&!skipped) B('PINS '+sh.name+' '+cnt+' '+JSON.stringify(c.cnc.pins)+' '+W+'x'+H);
   });
-  // programs: every new hole gets drilled (no NEPROGRAMUOTA)
-  r.panels.forEach(p=>E.programs(p).warnings.filter(w=>/NEPROGRAMUOTA/.test(w)).forEach(w=>B('PROG '+w)));
+  // programs: every new hole gets drilled (no NEPROGRAMUOTA), unless the engine said why: an inside / confirmat back's Ø5 holes
+  // in the long edge of a side over 900 mm (the warning "nugaros … Ø5 skylės … negali būti gręžiamos", one click to cams)
+  const backWarned=r.warnings.some(w=>/nugaros (konfirmatų|viduje) Ø5 skylės .*negali būti gręžiamos/.test(w));
+  r.panels.forEach(p=>E.programs(p).warnings.filter(w=>/NEPROGRAMUOTA/.test(w) && !(backWarned && /ø5 skylės ilgame krašte — pasukti 90°/.test(w))).forEach(w=>B('PROG '+w)));
 }
 console.log(`${cabs} valid cabinets, ${n} new holes checked, ${bad} problems`);
 process.exit(bad?1:0);

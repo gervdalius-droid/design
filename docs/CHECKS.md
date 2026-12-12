@@ -153,7 +153,8 @@ Decisions:
   note when nothing is to decide (legs / feet / hinges shifted a little to miss a hole).
 - `*` = decided from the numbers: `eng.frontHLast` is a note when the lowest front differs from the typed one by ≤ 2 mm
   (the gaps), `eng.ledMoved` a note when the groove moved ≤ 5 mm.
-- An engine line that an own rule says better (with numbers and a field) is dropped when that rule fired — last column.
+- An engine line that an own rule says better (with numbers and a field) is dropped when that rule fired for the same
+  column and section (an error, or the same severity) — last column.
 
 | id | catalogue | sev | topic | field | fix | hint (LT) |
 |---|---|---|---|---|---|---|
@@ -205,12 +206,13 @@ Decisions:
 | `eng.runnerMarkOut` | W-056 | error | inside | – | – | Rinkitės trumpesnį bėgelį arba gilinkite spintelę. *(dropped when `drawer.rail|eng.railLong|eng.railDepth|eng.mvDepth` fired)* |
 | `eng.runnerCam` | W-057, W-058 | error | body | – | `jcroom` | Bėgelio varžtas pataikytų į ekscentriką — dugną ar viršų junkite konfirmatais arba perkelkite jungtis. |
 | `eng.tbLow` | W-071 | error | inside | `section · nDrawers` | – | Sumažinkite stalčių skaičių arba padidinkite sekciją. *(dropped when `drawer.low` fired)* |
-| `eng.railLong` | W-072, W-123 | error | inside | `section · rail` | `rail:<sec>:<len>` (`fixRail`: the longest length made that fits) | Rinkitės trumpesnį bėgelį arba gilinkite spintelę. |
+| `eng.railLong` | W-072, W-123 | error | inside | `section · rail` | `rail:<sec>:<len>` (`fixRail`: the longest length made that fits) | Rinkitės trumpesnį bėgelį arba gilinkite spintelę. *(dropped when `drawer.rail` fired for that section — a TANDEMBOX one, whose box is then not added)* |
 | `eng.boxBelow` | W-073 | warn | inside → stage `set` | – | – | Nustatymuose padidinkite bėgelio ašies aukštį. |
 | `eng.drawerBoxFit` | W-074, W-077, W-127, W-129 | error | inside | `section · nDrawers` | – | Sumažinkite stalčių skaičių arba padidinkite sekciją. |
 | `eng.railDepth` | W-075, W-128 | error | inside | `section · rail` | `rail:<sec>:<len>` (`fixRail`: the longest length made that fits) | Rinkitės trumpesnį bėgelį arba gilinkite spintelę. |
 | `eng.underT` | W-076 | warn | mats | – | – | – |
 | `eng.mvDepth` | W-090 | error | inside | `section · rail` | `rail:<sec>:<len>` (`fixRail`: the longest length made that fits) | Rinkitės trumpesnį bėgelį arba gilinkite spintelę. |
+| `eng.lgxDepth` | – | error | inside | `section · rail` | `rail:<sec>:<len>` (`fixRail`) | Rinkitės trumpesnį bėgelį arba gilinkite spintelę. *(dropped when `drawer.rail` fired; no box is added)* |
 | `eng.mvLow` | W-091 | error | inside | `section · nDrawers` | – | Sumažinkite stalčių skaičių arba padidinkite sekciją. |
 | `eng.mvHeight` | W-092 | warn | inside | `section · mvH` | – | – |
 | `eng.mvNarrow` | W-093 | error | inside | – | – | – |
@@ -275,7 +277,7 @@ Decisions:
 | `eng.noDrill` | M-02 | error | cnc | – | – | Tokio grąžto staklių galvoje nėra — pridėkite jį Nustatymuose arba keiskite operaciją (TANDEMBOX fasadui — žymės vietoj skylių). |
 | `eng.noThrough` | M-03 | warn | cnc | – | – | Tokio grąžto staklių galvoje nėra — pridėkite jį Nustatymuose arba keiskite operaciją (TANDEMBOX fasadui — žymės vietoj skylių). |
 | `eng.noEdgeDrill` | M-05, M-06 | error | cnc | – | – | Tokio grąžto staklių galvoje nėra — pridėkite jį Nustatymuose arba keiskite operaciją (TANDEMBOX fasadui — žymės vietoj skylių). |
-| `eng.longEdge` | M-07 | error | body | – | `jcroom` | Detalė ilgesnė nei 900 mm — konfirmatų skylių jos ilgame krašte staklės negręžia. Tam sujungimui rinkitės ekscentrikus arba kaiščius. *(dropped when `eng.backConf` fired)* |
+| `eng.longEdge` | M-07 | error | body | – | `jcroom`; on a construction `nvcfix boxjt` (cam locks at 18 mm and over, else dowels, on just the confirmat joints that put the holes in that part's long edge) | Detalė ilgesnė nei 900 mm — konfirmatų skylių jos ilgame krašte staklės negręžia. Tam sujungimui rinkitės ekscentrikus arba kaiščius. *(dropped when `eng.backConf` fired)* |
 | `eng.clampShort` | M-08 | info | cnc | – | – | Operatoriui: pasuktoje programoje detalė trumpa — patikrinkite, ar ją laiko prispaudimas. |
 | `eng.tooBig` | M-09, M-10 | error | size | – | – | Staklės apdirba detales iki 3050 × 900 mm. Mažinkite detalę arba keiskite konstrukciją (pvz. nugara iš plaušo, pertvara). |
 
@@ -286,7 +288,7 @@ Decisions:
 | `nvcTopicState(i, topicKey)` | `'error' \| 'todo' \| 'warn' \| 'ok'` — the worst issue of cabinet `i` in that topic |
 | `nvcBlockers()` | the issues that stop production (`error` and `todo`) |
 | `nvcSig(list?)` | signature of the warnings as they are now (`'3.k2f9x1'`, `''` when there are none). It is built from rule ids, cabinet ids, sections and the numbers of the messages — not from the language — so a new or changed warning gives another signature and the "Peržiūrėjau įspėjimus" tick asks again |
-| `NVA.nvcfix` | the one-click fixes: `data-nv="nvcfix" data-v="rail:<sec>:<len> \| ndrawers:<sec>:<n> \| hingen:<sec> \| colseq \| backcam \| pick" data-i="<cabinet>"` |
+| `NVA.nvcfix` | the one-click fixes: `data-nv="nvcfix" data-v="rail:<sec>:<len> \| ndrawers:<sec>:<n> \| hingen:<sec> \| colseq \| backcam \| boxjt:cam\|dowel:<joint keys, comma-separated> \| pick" data-i="<cabinet>"` |
 | `window.__nvc` | for tests: `compute`, `classify(text)`, `table`, `sev`, `lim`, `errors()`, `sig()`, `topicState`, `blockers`, `build(i)` |
 
 ## Not checked (known)

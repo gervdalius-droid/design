@@ -135,7 +135,8 @@ Warnings, each in the cabinet's issues:
 ## Tests
 
 - `python3 tools/patched_engine.py` writes the engine the way the page runs it (lib plus every patch) to
-  `scratch/engine/engine.js`.
+  `scratch/engine/engine.js`, and `room.js` / `drawings.js` beside it. `test/run_all.py` runs the geometry, hole, drawer,
+  English, room and sheet checks on these three (the engine as shipped), not only on the untouched live engine.
 - `node test/engine/space_check.js scratch/engine/engine.js` (via `tools/jsrun.py`) builds 1500 random trees. They
   cover:
   - splits both ways, `*`, `2*`, mm, %, formulas and a variable;
@@ -180,8 +181,11 @@ A TANDEMBOX C or D box counts its 16 mm base under the chipboard back when it is
 ## Machine limits
 
 - **18 mm back on a wide box.** A box over 900 mm wide with an 18 mm back "over everything" gets confirmat holes in the
-  long edges of its top and bottom. The machine cannot drill those. The checks show it as an error, with a
-  button to the joints and the hint to choose cams or dowels there (`eng.longEdge`, `src/ui/10-checks.js`). The presets use a 3 mm back.
+  long edges of its top and bottom. The machine cannot drill those (only Ø8 in a long edge, and a part over 900 mm
+  cannot be turned). The checks show it as an error, which holds production back, with one click that puts cam
+  locks (dowels on boards under 18 mm) on just the joints that put the holes there (`eng.longEdge`, `nvcfix boxjt`,
+  `src/ui/10-checks.js`; `checks_test.py` builds a 1200 mm box, fixes it and finds no error). The same holds for any
+  confirmat joint whose bores land in a long edge over 900 mm. The presets use a 3 mm back.
 
 ## Next
 

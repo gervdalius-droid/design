@@ -52,7 +52,7 @@ PATCHES = [
                "  var pk = lgxPick(ctx.want, ctx.top - Rz);\n"
                "  if (!pk) { warnOnce(ctx.lbl + ': fasadas per žemas LEGRABOX dėžei (N ' + G.space.N + ' mm) — dėžė nepridėta'); return null; }\n"
                "  if (pk.note) warnOnce(ctx.lbl + ': ' + pk.note);\n"
-               "  if (rail + 3 > ctx.room + 0.01) warnOnce(ctx.lbl + ': LEGRABOX ' + rail + ' mm reikia ' + num(rail + 3) + ' mm vidinio gylio, yra ' + num(ctx.room));\n"
+               "  if (rail + 3 > ctx.room + 0.01) { warnOnce(ctx.lbl + ': LEGRABOX ' + rail + ' mm reikia ' + num(rail + 3) + ' mm vidinio gylio, yra ' + num(ctx.room)); return null; }   /* no box: it would run into the back */\n"
                "  var BW = LW - +G.ded, BD = rail - +G.shorter, bx0 = ctx.x0 + +G.ded / 2, zs = Rz + +G.baseUp;\n"
                "  if (BW < 100) { warnOnce(ctx.lbl + ': anga per siaura LEGRABOX dėžei — dėžė nepridėta'); return null; }\n"
                "  if (!ctx.matOwn && ctx.carcT && Math.abs(ctx.carcT - bt) > 0.3) warnOnce('LEGRABOX dugnas ir galas pjaunami iš ' + num(bt) + ' mm plokštės, korpusas ' + num(ctx.carcT) + ' mm — nurodykite stalčių dugno / galo medžiagą (' + num(bt) + ' mm)');\n"
