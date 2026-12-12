@@ -40,7 +40,8 @@ with Chrome(1400, 900) as c:
         ok(near(r['rows'][0][0], max(r['botTop'] + 33, 18 + 33)), tag + 'the lowest row is where it was (%s)' % r['rows'][0][0])
         ok(r['rows'][0][1] == [19, 28, 37, 261, 293, 453], tag + 'screws from the front: 19, 28, 37, 261, 293, 453 — %s' % r['rows'][0][1])
     # ---- MERIVOBOX: the row 54 above the reference, the base's underside 20 above it; holes by nominal length
-    for rail, marks in ((500, [37, 261, 293]), (450, [37, 261, 293]), (300, [37, 197, 229]), (350, [37, 197, 229])):
+    # screws per runner length from Blum E-SERVICES (docs/BLUM_RULES.md): 19 and 69 are marked too, beside 37 and the two rear ones
+    for rail, marks in ((500, [19, 37, 69, 261, 293]), (450, [19, 37, 69, 261, 293]), (300, [19, 37, 69, 197, 229]), (350, [19, 37, 69, 197, 229])):
         r = get('BLUM MERIVOBOX', rail, 18, 3); tag = 'MERIVOBOX NL %d: ' % rail
         ok(len(r['rows']) == 3 and len(r['bases']) == 3, tag + 'three rows, three bases — %s' % r['warn'])
         ok(near(r['rows'][0][0], 18 + 54), tag + 'the lowest row 54 above the cabinet bottom (%s)' % (r['rows'][0][0] if r['rows'] else None))
@@ -48,7 +49,7 @@ with Chrome(1400, 900) as c:
             z = r['rows'][k][0]
             ok(near(z - r['bases'][k], 34), tag + 'drawer %d: the base\'s underside 34 under the row (20 above the reference)' % (k + 1))
             ok(near(z - r['fronts'][k]['bottom'], 72) or k == 0, tag + 'drawer %d: the row 72 above the front\'s bottom edge (18 + 54)' % (k + 1))
-        ok(r['rows'] and r['rows'][0][1] == sorted(marks), tag + 'screws from the front: %s' % marks)
+        ok(r['rows'] and r['rows'][0][1] == sorted(marks), tag + 'screws from the front: %s — %s' % (marks, r['rows'][0][1] if r['rows'] else None))
     # ---- settings saved with the old, unverified MERIVOBOX numbers are moved to Blum's
     c.eval("(function(){var m=__nv.S.settings.rules.merivo;m.up=33;m.below=24;m.perLen='';__dbk.applyRules();})()")
     ok(json.loads(c.eval("JSON.stringify([__nv.S.settings.rules.merivo.up,__nv.S.settings.rules.merivo.below,window.DBEngine.R.merivo.up,window.DBEngine.R.merivo.below])")) == [54, 34, 54, 34], 'old MERIVOBOX numbers in the settings (33 / 24) become 54 / 34')

@@ -308,12 +308,22 @@ NVA.nvhPreset = function (el, v, i) {   // the live 'preset' command, then the p
    → the name of that project, or null when there is none to take from */
 function nvhCarryMats(c) {
   var m = c.mat || {}; if (m.carc || m.facade || c.dishwasher) return null;
-  var pm = S.proj.nvMats;   // chosen with the project (70-firstrun.js): those first
+  var pm = S.proj.nvMats, src = nvhLastCab();   // chosen with the project (70-firstrun.js): those first
   if (pm && (pm.carc || pm.facade)) {
     c.mat = Object.assign({ carc: '', facade: '', back: '' }, c.mat || {}, { carc: pm.carc || '', facade: pm.facade || '' });
     c.edge = Object.assign({ carc: '', facade: '' }, c.edge || {}, { carc: pm.eC || '', facade: pm.eF || '' });
+    /* the card asks for the carcass and front boards only: the drawer board (TANDEMBOX / LEGRABOX / MERIVOBOX base and back,
+       16 mm) and the fibreboard of the last project come along too, so their warnings do not return in every new project */
+    if (src) ['drawer', 'hdf'].forEach(function (k) { if (!c.mat[k] && src.cab.mat[k]) c.mat[k] = src.cab.mat[k]; });
     return '';
   }
+  if (!src) return null;
+  c.mat = Object.assign({ carc: '', facade: '', back: '' }, clone(src.cab.mat));
+  c.edge = Object.assign({ carc: '', facade: '' }, clone(src.cab.edge || {}));
+  return src.name || L('ankstesnis', 'the previous one');
+}
+/* the last cabinet with a carcass board in the project edited most recently in this browser: { name, cab } or null */
+function nvhLastCab() {
   var src = null;
   lib().filter(function (r) { return r && r.data && r.id !== S.proj.id; })
     .sort(function (a, b) { return String(b.updated || '').localeCompare(String(a.updated || '')); })
@@ -322,10 +332,7 @@ function nvhCarryMats(c) {
       if (!cs.length) return false;
       src = { name: r.name || r.data.name || '', cab: cs[cs.length - 1] }; return true;
     });
-  if (!src) return null;
-  c.mat = Object.assign({ carc: '', facade: '', back: '' }, clone(src.cab.mat));
-  c.edge = Object.assign({ carc: '', facade: '' }, clone(src.cab.edge || {}));
-  return src.name || L('ankstesnis', 'the previous one');
+  return src;
 }
 NVA.nvhLibAdd = function (el, v) {      // the live 'libadd' command, then the place to start
   var la = clib().items.filter(function (it) { return it.id === v; })[0]; if (!la || !S.proj) return false;

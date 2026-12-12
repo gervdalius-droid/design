@@ -86,8 +86,12 @@ PATCHES = [
     ('engine', "function merivoPick(want, ext, room) {",
                "/* TANDEMBOX (M sides always): which back the drawer gets — M: Blum's steel back; C / D: a chipboard back and gallery rails.\n"
                "   room: from the box's reference line R up to where the box must stop; a height fits when back + base offset ≤ room. */\n"
-               "function tbPick(want, room) {\n"
-               "  var T = R.tbox, fits = function (k) { return +T.backH[k] + +T.baseUp <= room + 0.01; }, auto = ['D', 'C', 'M'].filter(fits)[0] || null;\n"
+               "/* galMax: how high above the reference line the front's fixing holes may go (its top edge − 8); a box chosen by itself is never one\n"
+               "   whose gallery hole would miss the front (C on a 230 front: the hole at 225.5 was skipped, the gallery not fixed) */\n"
+               "function tbPick(want, room, galMax) {\n"
+               "  var F = R.ffix && R.ffix['BLUM TANDEMBOX'], galOk = function (k) { return galMax == null || !F || !F.gal || (F.galFor || []).indexOf(k) < 0 || F.gal.every(function (y) { return y <= galMax + 0.01; }); };\n"
+               "  /* C / D: the chipboard back stands on the 16 mm base, so the box reaches baseUp + base + back above R (D: 9 + 16 + 199 = 224, Blum's D height) */\n"
+               "  var T = R.tbox, fits = function (k) { return +T.backH[k] + +T.baseUp + (k === 'M' ? 0 : +T.t || 16) <= room + 0.01; }, auto = ['D', 'C', 'M'].filter(function (k) { return fits(k) && galOk(k); })[0] || null;\n"
                "  var code = want && want !== 'auto' && T.backH[want] ? want : auto, note = '';\n"
                "  if (code && !fits(code)) { note = 'TANDEMBOX ' + code + ' (galas ' + T.backH[code] + ' mm) netelpa — ' + (auto ? 'imamas ' + auto : 'per žemas fasadas'); code = auto; }\n"
                "  if (!code) return null;\n"
@@ -96,7 +100,7 @@ PATCHES = [
                "/* TANDEMBOX parts for one drawer: the 16 mm base, and for C / D the chipboard back; ctx as merivoParts (axis = the cabinet profile row) */\n"
                "function tbParts(ctx, warnOnce) {\n"
                "  var T = R.tbox, LW = ctx.x1 - ctx.x0, rail = +ctx.rail || 500, Rz = ctx.axis - +R.runner['BLUM TANDEMBOX'].up, bt = +T.t || 16;\n"
-               "  var pk = tbPick(ctx.want, ctx.top - Rz);\n"
+               "  var pk = tbPick(ctx.want, ctx.top - Rz, ctx.frontTop != null ? ctx.frontTop - 8 - Rz : null);\n"
                "  if (!pk) { warnOnce(ctx.lbl + ': fasadas per žemas TANDEMBOX dėžei (M ' + T.backH.M + ' mm) — dugnas nepridėtas'); return null; }\n"
                "  if (pk.note) warnOnce(ctx.lbl + ': ' + pk.note);\n"
                "  var BW = LW - +T.ded, BD = rail - +T.shorter, bx0 = ctx.x0 + +T.ded / 2, zs = Rz + +T.baseUp;\n"
@@ -125,7 +129,7 @@ PATCHES = [
                "    var k = f.col || 0, s2 = (c.sections || []).filter(function (q) { return Math.min(cols - 1, Math.max(0, Math.floor(+q.col || 0))) === k; })[f.sec] || {}, rail = +(f.inner ? f.rail : s2.rail) || 500;\n"
                "    var lbl2 = (f.inner ? 'vidinis stalčius ' : 'stalčius ') + (cols > 1 ? (k + 1) + '.' : '') + (f.sec + 1) + '.' + (f.idx + 1), up = +rt.up;\n"
                "    var innerTop = (topFull ? H - t : (rl.front === 'v' ? H - rw : H - t)) - 3, nb = nBox + 1;\n"
-               "    var res = tbParts({ x0:ix0(k), x1:ix1(k), y0:+f.set || 0, axis:Math.max(t + up, f.bottom + (f.inner ? 0 : +rt.fa || 0) + up), top:Math.min(f.bottom + f.h - +R.tbox.topGap, innerTop, f.boxTop != null ? f.boxTop : 1e9), rail:rail,\n"
+               "    var res = tbParts({ x0:ix0(k), x1:ix1(k), y0:+f.set || 0, axis:Math.max(t + up, f.bottom + (f.inner ? 0 : +rt.fa || 0) + up), top:Math.min(f.bottom + f.h - +R.tbox.topGap, innerTop, f.boxTop != null ? f.boxTop : 1e9), frontTop:f.inner ? null : f.bottom + f.h, rail:rail,\n"
                "      want:f.inner ? f.tbH : s2.tbH, name:function (q) { return nm('STALC' + nb + '_' + q); }, mat:mDrw, matOwn:!!mat.drawer, carcT:t, eb:eCarc, pname:f.pname, lbl:lbl2 }, warnOnce);\n"
                "    if (!res) return;\n"
                "    nBox++; res.parts.forEach(function (q) { out.push(q); }); res.hw.forEach(function (h) { hw.push(h); });\n"
@@ -136,7 +140,7 @@ PATCHES = [
     ('engine', "          else hw.push({ item:'BLUM MERIVOBOX L=' + rail, qty:1, unit:'kompl.' }); }\n      }",
                "          else hw.push({ item:'BLUM MERIVOBOX L=' + rail, qty:1, unit:'kompl.' }); }\n"
                "        if (hwN === 'BLUM TANDEMBOX' && o.tbParts !== false) { var nbT = nBoxF + 1;\n"
-               "          var tres = tbParts(Object.assign({}, ctx, { top:Math.min(fb + hD - +R.tbox.topGap, zhi - 3), rail:rail, want:fr0.tbH, name:function (q) { return nm('STALC' + nbT + '_' + q); }, mat:mDrw, matOwn:!!mat.drawer, carcT:t, eb:eCarc }), warnOnce);\n"
+               "          var tres = tbParts(Object.assign({}, ctx, { top:Math.min(fb + hD - +R.tbox.topGap, zhi - 3), frontTop:fb + hD, rail:rail, want:fr0.tbH, name:function (q) { return nm('STALC' + nbT + '_' + q); }, mat:mDrw, matOwn:!!mat.drawer, carcT:t, eb:eCarc }), warnOnce);\n"
                "          if (tres) { nBoxF++; tres.parts.forEach(function (q) { out.push(q); }); tres.hw.forEach(function (h) { hw.push(h); }); p.tb = f.tb = tres.box; } }\n"
                "      }"),
 
@@ -311,6 +315,10 @@ PATCHES = [
             "stroke-linejoin=\"round\" stroke-linecap=\"round\" pointer-events=\"none\"/>'; });\n  if (!preview && typeof nvqSvg === 'function') s += nvqSvg(p, list, selId, P, u);"),
     ('app', "'</div>' + ops + how + ws + '</div>';",
             "'</div>' + ops + how + (typeof nvqProps === 'function' ? nvqProps(c, p, r, sh, idx) : '') + ws + '</div>';"),
+    # the example project: its TANDEMBOX boxes are cut here (base and back, 16 mm), so it names their board too — without it the
+    # 16 mm parts went to the cutting list under the 18 mm carcass board
+    ('app', "k.mat = { carc:'LMDP balta 18 (pavyzdys)', facade:'LMDP antracitas 18 (pavyzdys)', back:'LMDP balta 18 (pavyzdys)' };",
+            "k.mat = { carc:'LMDP balta 18 (pavyzdys)', facade:'LMDP antracitas 18 (pavyzdys)', back:'LMDP balta 18 (pavyzdys)', drawer:'LMDP balta 16 (pavyzdys)' };"),
 ]
 sys.path.insert(0, R)
 from blum_patches import PATCHES as BLUM_PATCHES   # Blum E-SERVICES / catalogue rules (docs/BLUM_RULES.md)

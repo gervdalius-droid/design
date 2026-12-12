@@ -156,17 +156,32 @@ Warnings, each in the cabinet's issues:
   `test/run_all.py` runs it, and `box_check.js` and `compare_ref.js` still pass on the patched engine.
 - `test/ui/spaces_test.py` drives the real page with the mouse (64 checks).
 
-## Known, not from spaces
+## Fittings first, then joints, then pins
 
-- **TANDEMBOX height.** A TANDEMBOX drawer's height is chosen from its front, not from the free height of the opening.
-  In a low opening its back reaches into the board above. `test/engine/box_fronts_check.js` shows this 8 times in 2500
-  constructions without spaces (`drawer_patches.py` / `blum_patches.py`); `space_check.js` counts it apart as
-  "known".
-- **18 mm back on a wide box.** A box over 900 mm wide with an 18 mm back "over everything" gets connector holes in the
-  long edges of its top and bottom. The machine cannot drill those (NEPROGRAMUOTA). The presets use a 3 mm back; for a
-  free construction, set the back in *Plokštės*.
-- **Hinge plates and shelf pins.** On the same board, a hinge plate mark that meets a shelf-pin hole is skipped, with a
-  warning. The wardrobe preset uses fixed shelves behind its doors.
+A construction's boards are drilled in this order: the fronts' fittings, then the joints, then the shelf pins.
+
+- **Fittings.** Runner marks and hinge-plate marks sit where the fittings need them.
+- **Joints.** A set of connectors that would meet a mark moves along its seam in 8 mm steps. The note for it is an
+  *info*, not a warning.
+- **Pins.** A shelf pin moves 10 or 20 mm round a connector.
+
+Before, a mark that met a connector was left out with a warning. A common case was the lowest drawer on a board that a
+side stands on: the cam housing is 34 mm up, the runner line 37 mm.
+
+A door's hinge plate keeps clear of the adjustable shelves beside it and of their pins, as on the cabinets. The plate
+takes ±23 mm on the board, 18–62 mm behind the front edge. The hinge moves to the nearest free place, up to 200 mm away,
+inside the door and with its cups apart.
+
+A TANDEMBOX C or D box counts its 16 mm base under the chipboard back when it is picked for the free height: D is
+9 + 16 + 199 = 224 mm, Blum's D height. Before, a D box in a 213 mm opening reached into the board above.
+
+`test/engine/space_check.js` and `box_fronts_check.js` find none of these now.
+
+## Machine limits
+
+- **18 mm back on a wide box.** A box over 900 mm wide with an 18 mm back "over everything" gets confirmat holes in the
+  long edges of its top and bottom. The machine cannot drill those. The checks show it as an error, with a
+  button to the joints and the hint to choose cams or dowels there (`eng.longEdge`, `src/ui/10-checks.js`). The presets use a 3 mm back.
 
 ## Next
 

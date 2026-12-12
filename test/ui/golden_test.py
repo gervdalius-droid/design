@@ -33,7 +33,7 @@ OUT = r"""
 (function (json) {
   var D = window.__dbk; D.openProject(JSON.parse(json)); D.render();
   var pj = D.buildProjectAll();
-  return JSON.stringify({ parts: pj.parts.map(function (x) { var o = {}; Object.keys(x).sort().forEach(function (k) { if (k !== 'pic') o[k] = x[k]; }); return o; }),
+  return JSON.stringify({ parts: pj.parts.map(function (x) { var o = {}; Object.keys(x).sort().forEach(function (k) { if (k !== 'pic' && !(k === 'grainVert' && !x[k])) o[k] = x[k]; });   /* grainVert false = no field (the grain of one part, 46-pick.js) */ return o; }),
     files: pj.files, warnings: pj.warnings, hardware: pj.hardware, csv: D.csvOf(pj) });
 })(%s)
 """

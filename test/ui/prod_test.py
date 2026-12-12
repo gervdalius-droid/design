@@ -8,7 +8,7 @@ URL = sys.argv[1] if len(sys.argv) > 1 else 'http://127.0.0.1:8765/index.html'
 DONE, FAIL = [0], []
 def ok(cond, what):
     DONE[0] += 1
-    if not cond: FAIL.append(what); print('  FAIL  ' + what)
+    if not cond: FAIL.append(what); print('  FAIL  ' + str(what))
 def clk(c, sel): return c.eval("(function(){var e=document.querySelector(%s);if(!e)return false;e.click();return true})()" % json.dumps(sel))
 def J(c, expr): return json.loads(c.eval("(function(){var v=(%s);return JSON.stringify(v===undefined?null:v)})()" % expr))
 BAR = "(function(){var b=document.getElementById('nvp-bar');return b?b.getAttribute('data-state'):null})()"
@@ -22,9 +22,9 @@ with Chrome(1440, 900) as c:
     # ---- not offered before the project is ready
     c.eval("__nv.go({tab:'res'})"); time.sleep(1)
     ok(c.eval("!document.querySelector('[data-nv=nvpAsk]')") and c.eval(BAR) is None, 'a project that has not passed the check cannot be marked as produced')
-    c.eval("""(function(){var S=__nv.S;S.proj.cabinets.forEach(function(c){c.mat.carc='Balta 18 mm';c.mat.facade='Pilka 18 mm';c.mat.back='HDF 3 mm';c.edge.carc='ABS balta';c.edge.facade='ABS pilka';});__dbk.saveNow();__nv.go({tab:'cab'})})()"""); time.sleep(.6)
+    c.eval("""(function(){var S=__nv.S;S.proj.cabinets.forEach(function(c){c.mat.carc='Balta 18 mm';c.mat.facade='Pilka 18 mm';c.mat.back='HDF 3 mm';c.mat.drawer='Balta 16 mm';c.edge.carc='ABS balta';c.edge.facade='ABS pilka';});__dbk.saveNow();__nv.go({tab:'cab'})})()"""); time.sleep(.6)
     clk(c, '[data-nv=topic][data-v=joints]'); time.sleep(.8); clk(c, '[data-nv=nvjOk]'); time.sleep(.6)
-    clk(c, '[data-nv=topic][data-v=review]'); time.sleep(.6); clk(c, '#nvt-cf-ec [data-act=ecopen]'); time.sleep(.6); clk(c, '[data-act=ecok]'); time.sleep(.6)
+    clk(c, '[data-nv=topic][data-v=review]'); time.sleep(.6); clk(c, '#nvt-cf-ec [data-nv=rvLook]'); time.sleep(.8); clk(c, '#nvt-cf-ec [data-nv=rvOk]'); time.sleep(.6)   # Peržiūra: look in the model, then confirm
     c.eval("__nv.go({tab:'res'})"); time.sleep(1.2)
     ok(J(c, "document.getElementById('nvm-panel').getAttribute('data-state')") == 'ready' and c.eval("!!document.querySelector('[data-nv=nvpAsk]')"), 'ready for production: "Pažymėti: pagaminta" is offered')
     clk(c, '[data-nv=nvpAsk]'); time.sleep(.5)
@@ -32,7 +32,7 @@ with Chrome(1440, 900) as c:
     clk(c, '[data-nv=nvpNo]'); time.sleep(.4); ok(c.eval("!document.querySelector('[data-nv=nvpMake]')"), 'cancel: nothing is marked')
     clk(c, '[data-nv=nvpAsk]'); time.sleep(.4); clk(c, '[data-nv=nvpMake]'); time.sleep(6)
     pr = J(c, "__nv.S.proj.prod")
-    ok(bool(pr) and pr.get('id') == J(c, "__nv.S.proj.id") and pr['build'] == J(c, "window.NV_BUILD") and pr['rev'] == 1 and pr['n']['files'] >= 6 and len(pr['files']) == pr['n']['files'] + 1 and bool(pr['rules']), 'the record: when, which build, revision, counts, a fingerprint per program, the rules — %s' % {k: pr[k] for k in ('at', 'build', 'rev', 'n')} if pr else None)
+    ok(bool(pr) and pr.get('id') == J(c, "__nv.S.proj.id") and pr['build'] == J(c, "window.NV_BUILD") and pr['rev'] == 1 and pr['n']['files'] >= 6 and len(pr['files']) == pr['n']['files'] + 1 and bool(pr['rules']), 'the record: when, which build, revision, counts, a fingerprint per program, the rules — %s' % ({k: pr.get(k) for k in ('at', 'build', 'rev', 'n')} if pr else 'no record'))
     arch = json.loads(c.eval(ARCH, await_promise=True))
     ok(len(arch) == 1 and arch[0][0] == J(c, "__nv.S.proj.id") and arch[0][1] == pr['at'] and arch[0][3] > 50000, 'the produced ZIP itself is kept in this browser — %s' % arch)
     ok(c.eval(BAR) == 'same' and c.eval("!!document.querySelector('.nvp-pill')") and c.eval("!document.querySelector('[data-nv=nvpAsk]')"), 'the project shows it is produced and that today\'s build reproduces it')

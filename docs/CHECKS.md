@@ -103,7 +103,7 @@ issue carries in `act` (`data-nv="nvcfix"`, or a live `data-act`); every fix is 
 | `mat.carc` | error | carcass (or loose board) material empty | Nenurodyta korpuso medžiaga | `f-c-mat-carc` | – |
 | `mat.facade` | error | fronts or visible sides exist and the front material is empty (today it silently becomes the carcass board) | Nenurodyta fasadų medžiaga — fasadai būtų pjaunami iš korpuso plokštės | `f-c-mat-facade` | – |
 | `mat.back` | warn | a solid back exists and the back material is empty | Nenurodyta nugaros medžiaga — nugara bus iš korpuso plokštės | `f-c-mat-back` | – |
-| `mat.thick` | warn | the thickness written in a material's name (`… 16 mm`, the workbook's `thkFromName` rule) differs from the parts cut from it by more than 0.3 — engine parts, extra parts, worktop | Medžiaga „LMDP balta 16 mm“ — 16 mm, o detalės pjaunamos 18 mm storio | the material's field | – |
+| `mat.thick` | warn | the thickness written in a material's name (`… 16 mm`, the workbook's `thkFromName` rule) differs from the parts cut from it by more than 0.3 — engine parts, extra parts, worktop. A Blum drawer's 16 mm base / back with no drawer material named is left to `eng.drwMat` | Medžiaga „LMDP balta 16 mm“ — 16 mm, o detalės pjaunamos 18 mm storio | the material's field | – |
 | `edge.carc` | error | carcass edge band empty while a part has banded edges (exported under the placeholder „KRAŠTAS“) | Nenurodytas korpuso kraštas — etiketėse būtų „KRAŠTAS“ | `f-c-edge-carc` | – |
 | `edge.facade` | error | fronts exist and the front edge band is empty (fronts would get no banding at all) | Nenurodytas fasadų kraštas — fasadai liktų nelaminuoti | `f-c-edge-facade` | – |
 | `wt.mat` | error | worktop on, material empty | Nenurodyta stalviršio medžiaga | `f-c-worktop-mat` | – |
@@ -205,16 +205,19 @@ Decisions:
 | `eng.runnerMarkOut` | W-056 | error | inside | – | – | Rinkitės trumpesnį bėgelį arba gilinkite spintelę. *(dropped when `drawer.rail|eng.railLong|eng.railDepth|eng.mvDepth` fired)* |
 | `eng.runnerCam` | W-057, W-058 | error | body | – | `jcroom` | Bėgelio varžtas pataikytų į ekscentriką — dugną ar viršų junkite konfirmatais arba perkelkite jungtis. |
 | `eng.tbLow` | W-071 | error | inside | `section · nDrawers` | – | Sumažinkite stalčių skaičių arba padidinkite sekciją. *(dropped when `drawer.low` fired)* |
-| `eng.railLong` | W-072, W-123 | error | inside | `section · rail` | – | Rinkitės trumpesnį bėgelį arba gilinkite spintelę. |
+| `eng.railLong` | W-072, W-123 | error | inside | `section · rail` | `rail:<sec>:<len>` (`fixRail`: the longest length made that fits) | Rinkitės trumpesnį bėgelį arba gilinkite spintelę. |
 | `eng.boxBelow` | W-073 | warn | inside → stage `set` | – | – | Nustatymuose padidinkite bėgelio ašies aukštį. |
 | `eng.drawerBoxFit` | W-074, W-077, W-127, W-129 | error | inside | `section · nDrawers` | – | Sumažinkite stalčių skaičių arba padidinkite sekciją. |
-| `eng.railDepth` | W-075, W-128 | error | inside | `section · rail` | – | Rinkitės trumpesnį bėgelį arba gilinkite spintelę. |
+| `eng.railDepth` | W-075, W-128 | error | inside | `section · rail` | `rail:<sec>:<len>` (`fixRail`: the longest length made that fits) | Rinkitės trumpesnį bėgelį arba gilinkite spintelę. |
 | `eng.underT` | W-076 | warn | mats | – | – | – |
-| `eng.mvDepth` | W-090 | error | inside | `section · rail` | – | Rinkitės trumpesnį bėgelį arba gilinkite spintelę. |
+| `eng.mvDepth` | W-090 | error | inside | `section · rail` | `rail:<sec>:<len>` (`fixRail`: the longest length made that fits) | Rinkitės trumpesnį bėgelį arba gilinkite spintelę. |
 | `eng.mvLow` | W-091 | error | inside | `section · nDrawers` | – | Sumažinkite stalčių skaičių arba padidinkite sekciją. |
 | `eng.mvHeight` | W-092 | warn | inside | `section · mvH` | – | – |
 | `eng.mvNarrow` | W-093 | error | inside | – | – | – |
-| `eng.mvMat` | W-094 | warn | mats | `c.mat.drawer` | – | – |
+| `eng.mvMat` | W-094 | warn | mats | `c.mat.drawer` | – | – *(dropped when `mat.carc` fired)* |
+| `eng.drwMat` | – | warn | mats | `c.mat.drawer` | – | – *(dropped when `mat.carc` fired)* — a TANDEMBOX / LEGRABOX base and back cut from the carcass board |
+| `eng.boxNarrow` | – | error | inside | – | – | the opening is too narrow for a TANDEMBOX / LEGRABOX box |
+| `eng.blindNarrow` | – | warn | inside | `section · blindW` | – | a blind corner's blind zone was larger than the width allows and was made smaller |
 | `eng.jointMoved` | W-039 | warn | review | – | `jcroom` | – |
 | `eng.jointSkipped` | W-040, W-108 | warn | review | – | `jcroom` | Atidarykite sujungimų patikrą ir pakeiskite jungčių kiekį ar vietas. |
 | `eng.jointNone` | W-041 | error | review | – | `jcroom` | Atidarykite sujungimų patikrą ir pakeiskite jungčių kiekį ar vietas. |

@@ -69,7 +69,7 @@ PATCHES = [
                "}\n"
                "/* which box a front gets (TANDEMBOX M / C / D, LEGRABOX N … F), from the same rule the box uses */\n"
                "function boxCode(hwN, s, fTop, innerTop, R0) {\n"
-               "  if (hwN === 'BLUM TANDEMBOX' && R.tbox) { var a = tbPick(s.tbH, Math.min(fTop - +R.tbox.topGap, innerTop) - R0); return a ? a.code : 'M'; }\n"
+               "  if (hwN === 'BLUM TANDEMBOX' && R.tbox) { var a = tbPick(s.tbH, Math.min(fTop - +R.tbox.topGap, innerTop) - R0, fTop - 8 - R0); return a ? a.code : 'M'; }\n"
                "  if (hwN === 'BLUM LEGRABOX') { var b = lgxPick(s.lgxH, Math.min(fTop - +R.lgx.topGap, innerTop) - R0); return b ? b.code : 'M'; }\n"
                "  return '';\n"
                "}\n"

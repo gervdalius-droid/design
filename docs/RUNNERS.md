@@ -51,7 +51,13 @@ the shop cuts and buys (build.py PATCHES, `R.tbox`):
 | C | chipboard 167 mm | 1 per side | base, back LW − 87 × 167 |
 | D | chipboard 199 mm | 2 per side | base, back LW − 87 × 199 |
 
-Field **TANDEMBOX dėžė (šonai M)** on a drawer section / front: by the front's height (the highest that fits: back + 9 mm
-base offset above the reference line R, up to 10 mm under the front's top) or M / C / D by hand. Base and back are 16 mm —
-without a drawer material the carcass board is named and a warning asks for the 16 mm one.
-Not changed: the front fixing holes (65.5 / 97.5, and 225.5 on fronts from 250 mm), the 3-D picture of the box.
+Field **TANDEMBOX dėžė (šonai M)** on a drawer section / front: picked by height, or M / C / D by hand. The pick is the
+highest box that fits:
+
+- above the reference line R, the 9 mm base offset, then for C / D the 16 mm base the chipboard back stands on, then the
+  back (D: 9 + 16 + 199 = 224 mm, Blum's D height);
+- up to 10 mm under the front's top, and in a construction under the board above;
+- for C / D, only when the front is high enough for its gallery fixing hole (`ffix.galFor`, 8 mm under the front's top).
+
+Base and back are 16 mm. Without a drawer material the carcass board is named and a warning asks for the 16 mm one.
+Not changed: the 3-D picture of the box.

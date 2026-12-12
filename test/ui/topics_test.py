@@ -53,6 +53,7 @@ class App:
     def __init__(self, c, kind):
         self.c, self.kind = c, kind
         self.g = "__nv" if kind == "new" else "__dbk"
+        self.start = None   # cabinets (JSON) to start from instead of the example's own (the comparison: the live app's)
 
     def open_example(self):
         c = self.c
@@ -66,6 +67,8 @@ class App:
         time.sleep(0.3)
         if self.kind == "new":   # new cabinets get the workshop's default shelf setback here (30-editor.js); the comparison with the live app is about the clicks, so both start alike
             js(c, "(function(){__nv.S.proj.cabinets.forEach(function(k){delete k.shelfSb});__dbk.saveNow();__nv.render()})()"); time.sleep(0.2)
+        if self.kind == "new" and self.start:   # … from the live app's very cabinets (here the kitchen library sizes them 780 × 555, the example names a drawer board)
+            js(c, "(function(){__nv.S.proj.cabinets=JSON.parse(%s);__dbk.saveNow();__nv.render()})()" % json.dumps(self.start)); time.sleep(0.2)
 
     def render(self):
         js(self.c, "%s.render()" % self.g)
@@ -224,7 +227,8 @@ def test_body(a):
     a.act("plinthpos", "under"); ok(a.cab("c.extras[0].between") is False, "plinth under the carcass")
     ok(not is_open(a, "bottom"), "bottom 'more' closed")
     a.set("c.cnc.bottomD", "500"); ok(a.cab("c.cnc.bottomD") == 500, "shorter bottom")
-    ok("60" in (txt(a, '[data-live="nvtbotd"]') or ""), "free space at the back shown: " + str(txt(a, '[data-live="nvtbotd"]')))
+    free = str(int(round(float(a.cab("c.D")) - 500)))   # the depth less the shorter bottom (555 − 500 since the kitchen library)
+    ok(free in (txt(a, '[data-live="nvtbotd"]') or ""), "free space at the back shown (%s): %s" % (free, txt(a, '[data-live="nvtbotd"]')))
     a.render(); ok(is_open(a, "bottom"), "bottom 'more' opens when set")
     a.set("c.cnc.top", "full"); ok(a.cab("[c.cnc.top,c.cnc.topMount]") == ["full", "inside"], "full top starts between the sides")
     ok(not has(a, '[data-bind="c.cnc.rails.front"]'), "full top: no rails")
@@ -439,7 +443,7 @@ STEPS = [   # (topic in the new interface, step of the live editor, verb, args)
 
 
 def run_steps(a, upto=None):
-    a.open_example(); a.sel(1)
+    a.open_example(); a.cabs0 = js(a.c, "JSON.stringify(%s.S.proj.cabinets)" % a.g); a.sel(1)
     out = [a.state()]
     for topic, step, verb, args in STEPS[:upto]:
         a.place(topic, step)
@@ -483,18 +487,24 @@ def test_legacy():
         print("  skipped — the legacy snapshot is not served at %s (%s)" % (LEGACY, e))
         return
     with Chrome() as c1, Chrome() as c2:
-        new, old = run_steps(App(c1, "new")), run_steps(App(c2, "legacy"))
+        old_app, new_app = App(c2, "legacy"), App(c1, "new")
+        old = run_steps(old_app)
+        new_app.start = old_app.cabs0   # the live example's own cabinets
+        new = run_steps(new_app)
         ok(not errors(c1), "new interface: no page errors during the steps")
     ok(len(new) == len(old) == len(STEPS) + 1, "all %d steps ran in both" % len(STEPS))
-    ok(diff(new[0], old[0]) is None, "both start from the same example cabinet: " + str(diff(new[0], old[0])))
+    # the clicks are compared: what they make of the cabinet. What the engine makes of it differs from the live app on purpose
+    # (Blum's rules, the shop's drawer boxes, …): golden_test.py holds every such difference; here the new engine must just build.
+    ok(diff(new[0]["cab"], old[0]["cab"]) is None, "both start from the same cabinet: " + str(diff(new[0]["cab"], old[0]["cab"])))
     bad = 0
     for i, (n, o) in enumerate(zip(new[1:], old[1:])):
-        d = diff(n, o)
+        d = diff(n["cab"], o["cab"], ".cab")
         if d:
             bad += 1
             if bad <= 5:
                 ok(False, "step %d %s %s: %s" % (i + 1, STEPS[i][2], STEPS[i][3], d[:300]))
-    ok(bad == 0, "after every step the cabinet and the engine's output equal the live app's (%d of %d differ)" % (bad, len(STEPS)))
+    ok(bad == 0, "after every step the cabinet equals the live app's (%d of %d differ)" % (bad, len(STEPS)))
+    ok(all(len(n["panels"]) > 0 and n["nProg"] is not None for n in new), "the new engine builds the cabinet after every step")
 
 
 def main():

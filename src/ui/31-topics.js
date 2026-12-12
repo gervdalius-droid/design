@@ -201,6 +201,21 @@ NVLIVE.nvtsw = function (c, inf, arg) {
   return '<i style="background-color:' + col + (l.tex ? ';background-image:url(' + esc(l.tex) + ')' : '') + '"></i>';
 };
 function nvtMatRow(c, key, field) { return '<div class="nvt-mat"><span class="nvt-sw" data-live="nvtsw" data-live-arg="' + key + '">' + NVLIVE.nvtsw(c, null, key) + '</span>' + field + '</div>'; }
+/* the boards this cabinet is really cut from (its last build), for the fields only some cabinets need */
+function nvtParts(c) { var i = S.proj ? S.proj.cabinets.indexOf(c) : -1, inf = i >= 0 && S._info ? S._info[i] : null; return (inf && inf.r && inf.r.panels) || []; }
+function nvtThinBack(p) { return p.role === 'PLAUSAS' || (p.role === 'NUGARA' && +p.T > 0 && +p.T < 12); }
+/* a Blum box's base / back (TANDEMBOX, MERIVOBOX, LEGRABOX: 16 mm) in a carcass of another thickness: they need their own board */
+function nvtBlumDrw(c, p) { return /^STALC_(DUGNAS|GALAS)$/.test(p.role) && !!p.drawerOf && +p.T >= 12 && Math.abs(+p.T - (num(c.thick) || 18)) > 0.3; }
+function nvtNeedsHdf(c) { return !c.dishwasher && (!!(c.mat && c.mat.hdf) || nvtParts(c).some(nvtThinBack)); }
+function nvtNeedsDrw(c) { return usesMerivo(c) || !!(c.mat && c.mat.drawer) || nvtParts(c).some(function (p) { return nvtBlumDrw(c, p); }); }
+/* a material dropped on a board in the 3-D view goes to the setting that board really takes it from (the live matTarget sends
+   a construction's thin back to "Nugara" and a Blum box's 16 mm base / back to the carcass) */
+var nvtMatTarget0 = matTarget;
+matTarget = function (c, part) {
+  if (part && c && c.kind === 'box' && nvtThinBack(part)) return ['hdf', t('bHdf')];
+  if (part && c && nvtBlumDrw(c, part)) return ['drawer', t('mDrw')];
+  return nvtMatTarget0(c, part);
+};
 function nvtMatFields(c) {
   var b = 'c.', m = c.mat || {}, dish = !!c.dishwasher, ph = function (html) { return html.replace('type="text"', 'type="text" placeholder="' + esc(t('mTopPh')) + '"'); };
   var carc = fT(t('mCarc'), b + 'mat.carc', m.carc, 'dl-mat'), fac = fT(t('mFac'), b + 'mat.facade', m.facade, 'dl-mat');
@@ -209,7 +224,8 @@ function nvtMatFields(c) {
     nvtMatRow(c, 'mat.facade', nvtHasFront(c) ? nvtReq(fac) : fac) +
     (dish ? '' : nvtMatRow(c, 'mat.back', fT(t('mBack'), b + 'mat.back', m.back, 'dl-mat'))) +
     (!dish && c.kind !== 'box' && c.cnc && c.cnc.top === 'full' ? nvtMatRow(c, 'mat.top', ph(fT(t('mTop'), b + 'mat.top', m.top || '', 'dl-mat'))) : '') +
-    (usesMerivo(c) ? nvtMatRow(c, 'mat.drawer', ph(fT(t('mDrw'), b + 'mat.drawer', m.drawer || '', 'dl-mat'))) : '') + '</div>' +
+    (nvtNeedsHdf(c) ? nvtMatRow(c, 'mat.hdf', fT(t('bHdf'), b + 'mat.hdf', m.hdf || '', 'dl-mat').replace('type="text"', 'type="text" placeholder="' + esc((E.R.hdf && E.R.hdf.mat) || 'HDF 3 mm') + '"')) : '') +
+    (nvtNeedsDrw(c) ? nvtMatRow(c, 'mat.drawer', ph(fT(t('mDrw'), b + 'mat.drawer', m.drawer || '', 'dl-mat'))) : '') + '</div>' +
     '<p class="nv-hint"><i class="req">*</i> ' + t('reqNote') + '</p>';
 }
 function nvtLook(names) {

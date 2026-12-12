@@ -18,6 +18,8 @@ with Chrome(1366, 768) as c:
     c.type("#np-name", "ESKIZAS", commit=False); c.key("Enter")
     c.wait("window.__nv && __nv.S.proj && !__nv.S.home"); time.sleep(.4)
     clk(c, '[data-nv=nvhPreset][data-i="1"]'); time.sleep(3.5)
+    # the drawing below is laid out on the side of a 600 × 720 × 560 cabinet (the presets are 780 × 555 since the kitchen library)
+    c.eval("(function(){var k=__nv.cur();k.H=720;k.D=560;__dbk.save();__dbk.render()})()"); time.sleep(.6)
     c.eval("document.querySelector('#f-c-W').focus()")
     clk(c, '[data-act=skopen]'); time.sleep(.8); clk(c, '.sk-chip'); time.sleep(.6)
     scr = lambda x, y: J(c, "__nv.skScreen(%f,%f)" % (x, y))
@@ -192,7 +194,9 @@ with Chrome(1366, 768) as c:
     ok(o['paths'][0]['pts'][0] == [207.75, 157.75] and rules(o, mv) == [], 'no room in a small cut-out: down along the outline instead')
     o, mv = res['from the other face']; oa, ma = prog(dict(RECT, op='in', face='A', cam={'ain': 'arc', 'rout': 'line'}))
     ok(len(mv) == len(ma) and [m[3] for m in mv] == [m[3] for m in ma] and (mv[0][1], mv[0][2]) != (ma[0][1], ma[0][2]) and rules(o, mv) == [], 'from face B: its own program (the part is turned over), the same way down')
-    inside = lambda m: 200 < m[1] < 400 and 150 < (560 - m[2]) < 270
+    # face B up the part is turned over end for end (step2xxl 2.15, build.py): X mirrored over the part's length, Y kept
+    pl = J(c, "(function(){var S=__nv.S,p=S._info[0].r.panels.filter(function(q){return q.key==='KAIRE'})[0];return p.L})()")
+    inside = lambda m: 200 < (pl - m[1]) < 400 and 150 < m[2] < 270
     ok(all(inside(m) for m in mv), 'and its lead still lies in the waste (inside the cut-out) — start %s' % (mv[0][1:3],))
     o, mv = res['the other way round']; o2, m2 = res['a line at 45°']
     c1 = [(m[1], m[2]) for m in mv if abs(m[3] + 8) < 1e-6]; c2 = [(m[1], m[2]) for m in m2[4:] if abs(m[3] + 8) < 1e-6]

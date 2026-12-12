@@ -131,6 +131,15 @@ def main():
             c.click('.nvm-panel .nvm-li .nv-btn'); time.sleep(0.6)
             ok(js(c, "__nv.S.tab") == 'cab' and js(c, "__nv.NV.topic") == 'review', 'the first fix button opens the cabinet\'s Peržiūra (%s / %s)' % (js(c, "__nv.S.tab"), js(c, "__nv.NV.topic")))
 
+        # ---- the TANDEMBOX base and back are 16 mm: with no drawer board named (the old project had none) the check asks for
+        #      one (eng.drwMat), and Medžiagos has the field for it
+        drw = "__nv.issues().some(function(x){return x.cab===0&&x.id==='eng.drwMat'})"
+        ok(js(c, drw), 'the 16 mm drawer board is asked for (TANDEMBOX base / back)')
+        js(c, "__nv.go({tab:'cab',sel:0,topic:'mats'}), true"); time.sleep(0.6)
+        ok(js(c, "!!document.getElementById('f-c-mat-drawer')"), 'Medžiagos shows the drawer board field')
+        c.type('#f-c-mat-drawer', 'Egger W1000 ST9 16'); time.sleep(0.8)
+        ok(not js(c, drw) and js(c, "__nv.S.proj.cabinets[0].mat.drawer") == 'Egger W1000 ST9 16', 'named: the drawer board warning is gone')
+
         # ---- Peržiūra: joints and edges looked at, then confirmed, in one step
         js(c, "__nv.go({tab:'cab',sel:0,topic:'review'}), __nv.NV.rvLook = null, __nv.NV.rvSeen = {}, __nv.render(), true"); time.sleep(0.6)
         ok(js(c, "!!document.querySelector('.nvx-rv [data-nv=rvOk][data-v=joints][disabled]')"), 'Peržiūra: confirming waits until the joints were looked at')
@@ -158,6 +167,17 @@ def main():
         c.resize(1600, 900); time.sleep(0.4)
         ok('Nustatymai' in text(c, '.nv-tools'), 'settings is labelled on a wide screen')
         c.shot(os.path.join(SHOTS, '4-1600.png'))
+
+        # ---- the next project: the card asks for the carcass and front boards; the drawer board named here comes along
+        #      (20-home.js nvhCarryMats), so its warning does not return in every new project
+        js(c, "__dbk.saveNow(), true"); time.sleep(0.3)
+        c.click('[data-act=home]'); c.wait("__nv.S.home && !!document.getElementById('np-name')")
+        c.type('#np-name', 'VIRTUVE_ANTRA')
+        c.click('.nvh-new [data-act="pcreate"]'); c.wait("!!document.querySelector('.nvh-pre')")
+        c.click('.nvh-pre'); c.wait("__nv.S.proj.cabinets.length === 1"); time.sleep(0.5)
+        m2 = js(c, "__nv.S.proj.cabinets[0].mat")
+        ok(js(c, "__nv.S.proj.name") == 'VIRTUVE_ANTRA' and m2.get('drawer') == 'Egger W1000 ST9 16', 'the next project keeps the drawer board: %r' % m2)
+        ok(not js(c, drw), 'the next project: no drawer board warning')
 
         e = errors(c)
         ok(not e, 'no page errors: %r' % e[:3])

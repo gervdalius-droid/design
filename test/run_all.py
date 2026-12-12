@@ -26,6 +26,7 @@ def main():
     res = [run('build', [sys.executable, 'build.py', '--check'])]
     res.append(run('engine (patched) written', [sys.executable, 'tools/patched_engine.py']))   # the engine as the page runs it, for the tests of the engine patches
     res.append(run('engine/space_check.js', [sys.executable, 'tools/jsrun.py', 'test/engine/space_check.js', 'scratch/engine/engine.js']))
+    res.append(run('engine/box_fronts_check.js', [sys.executable, 'tools/jsrun.py', 'test/engine/box_fronts_check.js', 'scratch/engine/engine.js']))   # doors / drawers on a construction's openings, as shipped
     for t in ENGINE + (FULL if '--full' in sys.argv else []):
         res.append(run('engine/' + t[0], [sys.executable, 'tools/jsrun.py', 'test/engine/' + t[0]] + t[1:]))
     res.append(run('golden', [sys.executable, 'test/ui/golden_test.py']))

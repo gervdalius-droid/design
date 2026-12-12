@@ -155,4 +155,62 @@ PATCHES = [
      "box:{ space:spc ? { nodes:spc.nodes, rails:spc.rails, vars:spc.vars } : null, openings:openings,"),
     # the editor checks a size / a variable with the engine's own reader (src/ui/72-spaces.js)
     ('engine', "buildBox:buildBox, underDeduct:underDeduct,", "buildBox:buildBox, spaceExpr:spaceExpr, spaceVars:spaceVars, underDeduct:underDeduct,"),
+    # a thin outer board of a 3-D construction (under 12 mm: a fibreboard back, nailed) is named as a cabinet's fibreboard back is
+    # (c.mat.hdf, else the default "HDF 3 mm"); before, a 3 mm back went to the part list under the 18 mm back / carcass board.
+    # The back setting still counts when it names a thin board ("HDF balta 3 mm", "Plaušas balta").
+    ('engine', "    place(p, oo, fr.U, fr.V, fr.n); p.mat = bd.id === 'back' ? mBack : mCarc;",
+     "    place(p, oo, fr.U, fr.V, fr.n); p.mat = bd.thin ? boxThinMat(mat, bd.T, bd.id === 'back') : bd.id === 'back' ? mBack : mCarc;"),
+    ('engine', "function buildBox(c, idx, projName) {",
+     "function boxThinMat(mat, T, back) {\n"
+     "  var thk = function (n) { var m = /(\\d+(?:[.,]\\d+)?)\\s*mm/i.exec(n || ''); return m ? parseFloat(m[1].replace(',', '.')) : 0; };\n"
+     "  if (mat.hdf) return mat.hdf;\n"
+     "  if (back && mat.back && (thk(mat.back) ? Math.abs(thk(mat.back) - T) <= 0.3 : /HDF|plau|MDF/i.test(mat.back))) return mat.back;\n"
+     "  return (R.hdf && R.hdf.mat) || 'HDF 3 mm';\n"
+     "}\n"
+     "function buildBox(c, idx, projName) {"),
+    # the joints of a 3-D construction are drilled after its fronts, and the shelf pins after the joints: the runner and hinge-plate marks sit where the fittings need
+    # them, and the connectors move round them (8 mm steps, as round any other hole). Before, a mark that met a connector was
+    # left out with a warning: e.g. the lowest drawer on a board that a side / partition stands on (cam housing 34 mm up, runner
+    # line 37 mm up). test/engine/space_check.js, box_fronts_check.js
+    ('engine', "  /* ---- joints: the board whose end meets another's face carries the edge bores */\n  var TYPE_LT = ",
+     "  /* ---- joints: the board whose end meets another's face carries the edge bores. Drilled after the fronts (runJoints() below):\n"
+     "     the runner and hinge-plate marks sit where the fittings need them, the connectors move round them */\n"
+     "  var nJ = 0, runJoints = function () {\n  var TYPE_LT = "),
+    ('engine', "  var nJ = 0;\n  contacts.forEach(function (ct) {\n    var P = ct.P, Q = ct.Q, key = 'b_' + boxPair",
+     "  nJ = 0;\n  contacts.forEach(function (ct) {\n    var P = ct.P, Q = ct.Q, key = 'b_' + boxPair"),
+    ('engine', "    seams.push({ key:key, side:'L', o:so, d:d3, w:w });\n  });\n\n  /* ---- adjustable shelves",
+     "    seams.push({ key:key, side:'L', o:so, d:d3, w:w });\n  });\n  };\n\n  /* ---- adjustable shelves"),
+    ('engine', "  /* ---- adjustable shelves: Ø5 pin holes in the boards at their ends */\n  boards.forEach(function (S1) {",
+     "  /* ---- adjustable shelves: Ø5 pin holes in the boards at their ends. Drilled last (runPins() below): a pin moves round a connector */\n"
+     "  var runPins = function () {\n  boards.forEach(function (S1) {"),
+    ('engine', "    hw.push({ item:'Lentynų laikikliai', qty:4, unit:'vnt.' });\n  });\n  if (pinsN) warnOnce('lentynų laikiklių skylės pagal standartą — NEPATIKRINTA su SWOOD modeliu');\n",
+     "    hw.push({ item:'Lentynų laikikliai', qty:4, unit:'vnt.' });\n  });\n  if (pinsN) warnOnce('lentynų laikiklių skylės pagal standartą — NEPATIKRINTA su SWOOD modeliu');\n  };\n"),
+    ('engine', "  var frontParts = out.splice(0, out.length);\n  boards.forEach(function (bd) { out.push(bd.p); });",
+     "  runJoints(); runPins();\n  var frontParts = out.splice(0, out.length);\n  boards.forEach(function (bd) { out.push(bd.p); });"),
+    # a door's hinge plate keeps clear of the adjustable shelves beside it and of their support holes, as on the cabinets
+    # (shelf_patches.py): the plate takes ±23 mm on the board, 18–62 mm behind the front edge, and its screw marks no other hole.
+    # The hinge moves to the nearest free place (up to 200 mm, inside the door, the cups apart) and a note says so, as on the
+    # cabinets (eng.hingeMovedShelf); none: it stays and the mark
+    # that meets a hole is left out with a warning, as before
+    ('engine', "        if (hinged && o.hinges && fits) {\n          var faD = hl ? cx[0] - dx : dx + dw - cx[1], hA = hingeApp(faD)",
+     "        if (hinged && o.hinges && fits && hb) (function () {\n"
+     "          var half = 23, sp2 = hr.plateSpacing / 2, yM = yF + back + hr.plateFromFront, face = faceAt(hb, hx);\n"
+     "          var adjS = boards.filter(function (q) { return q.ax === 2 && q.adj && Math.min(Math.abs(q.ext[0][0] - hx), Math.abs(q.ext[0][1] - hx)) < R.shelf.clearW + 0.5; });\n"
+     "          var shs = adjS.filter(function (q) { return q.ext[1][0] < yM + 25; }), pr = R.pins, pins = [];   /* the support holes come later (runPins): where they will be */\n"
+     "          adjS.forEach(function (q) { var zc = q.ext[2][0] - pr.below, zs = [zc]; if (bx.pinRow) pinRowXs(zc, o).forEach(function (v) { zs.push(v); });\n"
+     "            [q.ext[1][0] - shSb + shelfPinF(shSb), q.ext[1][1] - pr.fromBack].forEach(function (y) { zs.forEach(function (z) { pins.push({ z:z, dy:y - yM, r:pr.d / 2 }); }); }); });\n"
+     "          var markOk = function (Z) { var l = loc(hb, [hx, yM, Z]); return !clashes(hb, fpFace(hb, face, l.x, l.y, R.post.markD, R.post.markDepth, false, null)); };\n"
+     "          var ok = function (y) { var Z = z0 + y;\n"
+     "            if (shs.some(function (q) { return Z + half > q.ext[2][0] - 1 && Z - half < q.ext[2][1] + 1; })) return false;\n"
+     "            if (pins.some(function (g) { return g.dy > -19 - g.r - 1.5 && g.dy < 25 + g.r + 1.5 && Math.abs(g.z - Z) < half + g.r + 1.5; })) return false;\n"
+     "            return markOk(Z - sp2) && markOk(Z + sp2); };\n"
+     "          var lo = Math.max(hr.cupD / 2 + 3, zlo + clr - z0), hi = Math.min(FH - hr.cupD / 2 - 3, zhi - clr - z0), moved = false;\n"
+     "          ys.forEach(function (y, q) {\n"
+     "            if (ok(y)) return;\n"
+     "            var fine = function (v) { return v >= lo - 0.01 && v <= hi + 0.01 && ys.every(function (w, r) { return r === q || Math.abs(w - v) >= hr.cupD + 3; }) && ok(v); };\n"
+     "            for (var s = 0.5; s <= 200; s += 0.5) { if (fine(y - s)) { ys[q] = y - s; moved = true; return; } if (fine(y + s)) { ys[q] = y + s; moved = true; return; } }\n"
+     "          });\n"
+     "          if (moved) warnOnce(lbl + ': lankstas perkeltas, kad plokštelė nesikirstų su lentyna ar jos laikiklių skylėmis — patikrinkite');   /* as on the cabinets */\n"
+     "        })();\n"
+     "        if (hinged && o.hinges && fits) {\n          var faD = hl ? cx[0] - dx : dx + dw - cx[1], hA = hingeApp(faD)"),
 ]

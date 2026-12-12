@@ -79,7 +79,7 @@ HELP = r"""(function () {
   return true;
 })()"""
 
-MAT = "c.mat.carc='LMDP balta 18 mm';c.mat.facade='LMDP pilka 18 mm';c.mat.back='LMDP balta 18 mm';c.edge.carc='ABS balta';c.edge.facade='ABS pilka';"
+MAT = "c.mat.carc='LMDP balta 18 mm';c.mat.facade='LMDP pilka 18 mm';c.mat.back='LMDP balta 18 mm';c.mat.drawer='LMDP balta 16 mm';c.edge.carc='ABS balta';c.edge.facade='ABS pilka';"   # drawer: the 16 mm base / back of a Blum box
 TALL = "c.type='ŪKINĖ';"
 # id · base · cabinet · the mistake · what must hold { sev, topic, field, cab } · the way back (run on top of the mistake; None = the clean base)
 # bases: 'ex' = the example (0: three TANDEMBOX drawers 600×720×560 · 1: two doors over one drawer · 2: wall cabinet with doors)
@@ -138,7 +138,8 @@ RULES = [
     ('drawer.low', 'ex', 0, "c.sections[0].nDrawers=12", dict(sev='error', topic='inside', field='f-c-sections-0-nDrawers', sec=0), "c.sections[0].nDrawers=4"),
     ('drawer.low', 'ex', 0, "c.sections[0].hw='BLUM TANDEM';c.sections[0].nDrawers=11", dict(sev='warn', field='f-c-sections-0-nDrawers'), "c.sections[0].nDrawers=5"),
     ('drawer.high', 'ex', 0, "c.H=900;c.sections[0].nDrawers=1", dict(sev='warn', sec=0), "c.sections[0].nDrawers=2"),
-    ('drawer.rail', 'ex', 0, "c.sections[0].hw='BLUM TANDEM';c.sections[0].rail=650", dict(sev='error', topic='inside', field='f-c-sections-0-rail'), "c.sections[0].rail=550"),
+    ('drawer.rail', 'ex', 0, "c.sections[0].hw='BLUM TANDEMBOX';c.sections[0].rail=650", dict(sev='error', topic='inside', field='f-c-sections-0-rail'), "c.sections[0].rail=550"),
+    ('eng.railDepth', 'ex', 0, "c.sections[0].hw='BLUM TANDEM';c.sections[0].rail=650", dict(sev='error', topic='inside', field='f-c-sections-0-rail'), "c.sections[0].rail=550"),   # undermount: the engine checks the depth itself
     ('drawer.rail', 'ex', 0, "c.D=300", dict(sev='error', field='f-c-sections-0-rail'), "c.sections[0].rail=270"),
     ('drawer.raillen', 'ex', 0, "c.sections[0].rail=333", dict(sev='warn', field='f-c-sections-0-rail'), "c.sections[0].rail=450"),
     ('drawer.narrow', 'ex', 0, "c.W=180", dict(sev='warn', topic='inside', sec=0), "c.W=300"),
@@ -232,17 +233,30 @@ def main():
         c.eval("__nv.S.lang='lt'")
         c.eval("T.presets(); T.keep('pr')")
         res = json.loads(c.eval("T.run('pr',0,'')"))
-        ok(c.eval("__nv.S.proj.cabinets.length") == 10, 'ten presets')
-        loud = [x for x in res['is'] if x['sev'] in ('error', 'warn')]
-        ok(not loud, 'ten presets: no errors or warnings — %s' % json.dumps(loud, ensure_ascii=False)[:600])
+        ok(c.eval("__nv.S.proj.cabinets.length") == c.eval("__dbk.PRESETS.filter(function(p){return !p.robe}).length") == 18, 'every preset but the wardrobes (18)')
+        # the standing blind corners keep the customer's full-width shelf (1162 mm): the sag warning is true and stays on them
+        CORNERS = json.loads(c.eval("JSON.stringify(__nv.S.proj.cabinets.map(function(c,i){return c.type==='PASTATOMOS'&&(c.sections||[]).some(function(s){return s&&s.blindSide})?i:-1}).filter(function(i){return i>=0}))"))
+        ok(len(CORNERS) == 2, 'two standing blind corners among the presets')
+        loud = [x for x in res['is'] if x['sev'] in ('error', 'warn') and not (x['id'] == 'shelf.span' and x['cab'] in CORNERS)]
+        ok(not loud, 'every preset: no errors or warnings — %s' % json.dumps(loud, ensure_ascii=False)[:600])
+        ok(all(any(x['id'] == 'shelf.span' and x['cab'] == k for x in res['is']) for k in CORNERS), 'a standing blind corner: its 1162 mm shelf is said to sag')
         ok(all(x['id'].startswith('confirm.') for x in res['is'] if x['sev'] == 'todo'), 'presets: the only blockers are the confirmations')
         ok(not res['err'], 'presets: no rule threw %s' % res['err'])
         # the same presets at other usual sizes, with millimetre-named materials
-        sizes = "var Wn=[300,400,450,500][%d];P.cabinets.forEach(function(c){if(c.kind==='panel')return;" + MAT + "c.thick=18;if(!c.dishwasher)c.W=Wn;else{c.dishWidth=Wn<500?450:600}})"
+        # (a blind corner and a construction drawn as spaces are not made 300 wide: they get their own widths below)
+        BIG = "function big(c){return c.kind==='box'||(c.sections||[]).some(function(s){return s&&(s.blindSide==='L'||s.blindSide==='R')})}"
+        sizes = BIG + ";var Wn=[300,400,450,500][%d];P.cabinets.forEach(function(c){if(c.kind==='panel')return;" + MAT + "c.thick=18;if(big(c))return;if(!c.dishwasher)c.W=Wn;else{c.dishWidth=Wn<500?450:600}})"
         for k in range(4):
             res = json.loads(c.eval("T.run('pr',0,%s)" % json.dumps(sizes % k)))
-            loud = [x for x in res['is'] if x['sev'] in ('error', 'warn')]
+            loud = [x for x in res['is'] if x['sev'] in ('error', 'warn') and not (x['id'] == 'shelf.span' and x['cab'] in CORNERS)]
             ok(not loud, 'presets at width #%d: clean — %s' % (k, json.dumps(loud, ensure_ascii=False)[:600]))
+        # corners and spaces at their own usual widths: 100 and 200 narrower or wider than the preset
+        # (a corner only narrower: past 1200 a cabinet with no partition is said to sag, rightly)
+        sizes = BIG + ";var k=%d,dW=[-200,-100,100,200][k],dC=[-300,-200,-100,0][k];P.cabinets.forEach(function(c){if(c.kind==='panel'||!big(c))return;" + MAT + "c.thick=18;c.W=+c.W+(c.kind==='box'?dW:dC)})"
+        for k in range(4):
+            res = json.loads(c.eval("T.run('pr',0,%s)" % json.dumps(sizes % k)))
+            loud = [x for x in res['is'] if x['sev'] in ('error', 'warn') and not (x['id'] == 'shelf.span' and x['cab'] in CORNERS)]
+            ok(not loud, 'corners %+d and spaces %+d: clean — %s' % ([-300, -200, -100, 0][k], [-200, -100, 100, 200][k], json.dumps(loud, ensure_ascii=False)[:600]))
 
         # ---------------------------------------------------------------- 2. every own rule fires, and stops
         print('2. own rules')
@@ -299,8 +313,8 @@ def main():
             if act == 'jcroom':   # joints have one place: the command lands in the topic "Jungtys" of that cabinet, no window opens
                 ok(c.eval("__nv.S.jcheck!==true && __nv.S.sel===1 && __nv.S.tab==='cab' && __nv.NV.topic==='joints' && !document.querySelector('.jcbox')"), 'jcroom opens the topic Jungtys of cabinet 2')
                 c.shot(os.path.join(SHOTS, 'topic-joints.png'))
-            else:
-                ok(c.eval("__nv.S.%s===true && __nv.S.sel===1" % flag), '%s opens the modal for cabinet 2' % act)
+            else:   # edges have one place too: the topic Kraštai (49-ktopic.js), no window
+                ok(c.eval("__nv.S.sel===1 && __nv.S.tab==='cab' && __nv.NV.topic==='edges'"), '%s opens the topic Kraštai of cabinet 2' % act)
             ok(c.eval("!!document.querySelector(%s)" % json.dumps(okact)), 'the confirm button is there (%s)' % okact)
             c.click(okact); time.sleep(0.5)
             ok(c.eval("__nv.issues().filter(function(x){return x.cab===1&&x.id===%s}).length" % json.dumps(rid)) == 0, rid + ' is closed after confirming')
@@ -376,7 +390,8 @@ def main():
         ok(s1 != s2, 'nvcSig: another number → another signature')
         ok(s2 == s3, 'nvcSig: the language does not change it')
         # one-click fixes (NVA.nvcfix)
-        for bad, rid, want in (("c.sections[0].hw='BLUM TANDEM';c.sections[0].rail=650", 'drawer.rail', "__nv.S.proj.cabinets[0].sections[0].rail===550"),
+        for bad, rid, want in (("c.sections[0].hw='BLUM TANDEMBOX';c.sections[0].rail=650", 'drawer.rail', "__nv.S.proj.cabinets[0].sections[0].rail===550"),
+                               ("c.sections[0].hw='BLUM TANDEM';c.sections[0].rail=650", 'eng.railDepth', "__nv.S.proj.cabinets[0].sections[0].rail===550"),
                                ("c.sections[0].nDrawers=12", 'drawer.low', "__nv.S.proj.cabinets[0].sections[0].nDrawers===7")):
             res = json.loads(c.eval("T.run('ex',0,%s)" % json.dumps(bad)))
             x = find(res, rid, 0)
@@ -404,7 +419,7 @@ def main():
             t0=performance.now();for(k=0;k<300;k++)l=__nvc.compute(S.proj,S._info);var b=(performance.now()-t0)/300;
             return JSON.stringify({n:n,clean:a,dirty:b,issues:l.length})})()"""))
         print('   %d cabinets: %.2f ms per run clean, %.2f ms with %d issues' % (t['n'], t['clean'], t['dirty'], t['issues']))
-        ok(t['n'] == 20 and t['clean'] < 5 and t['dirty'] < 5, 'one run over 20 cabinets stays under 5 ms (%.2f / %.2f)' % (t['clean'], t['dirty']))
+        ok(t['n'] == 36 and t['clean'] < 5 and t['dirty'] < 5, 'one run over 36 cabinets stays under 5 ms (%.2f / %.2f)' % (t['clean'], t['dirty']))
 
         # ---------------------------------------------------------------- the page itself: issues decorate their fields, no console errors
         c.eval("T.load('ex'); __nv.S.proj.cabinets[1].mat.carc=''; __nv.S.proj.cabinets[1].legH=500; __nv.go({tab:'chk'})"); time.sleep(0.5)

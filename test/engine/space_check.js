@@ -70,11 +70,7 @@ for (let run = 0; run < 1500; run++) {
   for (let i = 0; i < bx.length; i++) for (let j = i + 1; j < bx.length; j++) {
     const v = bx[i].reduce((s, ri, k) => s * Math.max(0, Math.min(ri[1], bx[j][k][1]) - Math.max(ri[0], bx[j][k][0])), 1);
     if (v > 1e-3 && !flagged && !squeezed) {
-      // known, not from spaces (docs/SPACES.md "Known"): a TANDEMBOX drawer's height is chosen from its front, not from the free
-      // height of the opening, so in a low opening its back reaches into the board above — test/engine/box_fronts_check.js shows the
-      // same 8 times in 2500 constructions without spaces (drawer_patches.py / blum_patches.py)
-      if (/TANDEMBOX/.test(JSON.stringify(c.box.space)) && /STALC\d+_GALAS\b/.test(ps[i].name + '|' + ps[j].name)) { K.known = (K.known || 0) + 1; continue; }
-      B('OVERLAP ' + ps[i].name + ' ' + ps[j].name); } }   // a squeezed tree (warned: parts skipped, spaces too small) is the user's to fix   // a squeezed tree (warned: parts skipped, spaces too small) is the user's to fix
+      B('OVERLAP ' + ps[i].name + ' ' + ps[j].name); } }   // a squeezed tree (warned: parts skipped, spaces too small) is the user's to fix
   bx.forEach((b, i) => { if (b[0][0] < -0.01 || b[0][1] > W + 0.01 || b[1][0] < -18.01 || b[1][1] > D + 0.01 || b[2][0] < -0.01 || b[2][1] > H + 0.01) B('OUTSIDE ' + ps[i].name); });
   // 4. connectors: every edge bore meets its face hole and the other way round; seam points drilled
   const faceHoles = []; ps.forEach(p => p.holes.forEach(h => {
@@ -127,6 +123,6 @@ for (let run = 0; run < 1500; run++) {
     }
   }
 }
-console.log(`${K.known ? K.known + ' known TANDEMBOX-back overlaps (drawer height from the front, not from spaces), ' : ''}${cabs} constructions from spaces, ${nLeaf} spaces, ${nPart} partitions, ${nShelf} shelves, ${nFront} fronts, ${nParts} parts, ${nb} edge bores, ${pts} seam points, ${bad} problems`);
+console.log(`${cabs} constructions from spaces, ${nLeaf} spaces, ${nPart} partitions, ${nShelf} shelves, ${nFront} fronts, ${nParts} parts, ${nb} edge bores, ${pts} seam points, ${bad} problems`);
 if (bad) console.log(JSON.stringify(K));
 process.exit(bad ? 1 : 0);

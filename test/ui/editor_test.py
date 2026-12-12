@@ -120,7 +120,7 @@ def s_start(c):
     c.wait("__nv.S.proj.cabinets.length === 1 && !!document.querySelector('.nve-ws')")
     time.sleep(0.3)
     ok(nv(c, "[S.picking,NV.topic,S.sel]") == [False, "size", 0], "start: the new cabinet opens on topic Dydis")
-    ok(cab(c, "[c.W,c.H,c.D,c.sections.length,c.sections[0].kind]") == [600, 720, 560, 1, "doors"], "start: a 600 × 720 × 560 door cabinet")
+    ok(cab(c, "[c.W,c.H,c.D,c.sections.length,c.sections[0].kind]") == [600, 780, 555, 1, "doors"], "start: a 600 × 780 × 555 door cabinet (the kitchen library, 35-zkitchen.js)")
     ok(js(c, "document.querySelectorAll('.nve-card').length") == 1 and js(c, "!!document.querySelector('.nve-card.on .nve-mini svg')"), "strip: one card with its mini picture")
     ok(js(c, "document.querySelectorAll('.nve-rail .nve-tab').length") == len(json.loads(js(c, NEXT))["ts"]), "rail: one tab per topic of this cabinet")
     page_ok(c, "start")

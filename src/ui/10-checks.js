@@ -107,7 +107,8 @@ function nvcRoom(c, r, k) {
    [ id, pattern over the fixed words, severity, topic, options ]
    options: f — bind of the field ('c.…', {k} = column) · fid — id of a field that does not follow the bind convention · sf — field of the section the sentence names
             hint [lt, en] · cover — own rule (id prefix) that says the same better: the engine line is dropped when it fired
-            act — one-click way out · dyn(m, X, ctx) → severity decided from the numbers · tab — stage when not the cabinet */
+            act — one-click way out · dyn(m, X, ctx) → severity decided from the numbers · tab — stage when not the cabinet
+            fixRail — a runner too long for the depth: the one-click way out is the longest length of that runner that fits */
 var NVC_JC = { label: ['Atidaryti sujungimus', 'Open the joints'], act: 'jcroom' };
 var NVC_H = {
   back: ['Nugarai rinkitės ekscentrikus arba kaiščius — konfirmatų skylių ilgame krašte staklės negręžia.', 'Choose cam locks or dowels for the back — the machine cannot bore confirmat holes in a long edge.'],
@@ -173,16 +174,19 @@ var NVC_ENG = [
   ['eng.runnerMarkOut', /bėgelio .* žymė [\d.]+ mm netelpa šone/, 'error', 'inside', { hint: NVC_H.shorter, cover: 'drawer.rail|eng.railLong|eng.railDepth|eng.mvDepth' }],
   ['eng.runnerCam', /bėgelio .*patenka į ekscentriko skylę/, 'error', 'body', { hint: ['Bėgelio varžtas pataikytų į ekscentriką — dugną ar viršų junkite konfirmatais arba perkelkite jungtis.', 'The runner screw would hit a cam lock — join the bottom or top with confirmats or move the connectors.'], act: NVC_JC }],
   ['eng.tbLow', /per žemas TANDEMBOX tvirtinimo skylei/, 'error', 'inside', { sf: 'nDrawers', hint: NVC_H.fewer, cover: 'drawer.low' }],
-  ['eng.railLong', /bėgelis [\d.]+ mm ilgesnis nei telpa/, 'error', 'inside', { sf: 'rail', hint: NVC_H.shorter }],
+  ['eng.railLong', /bėgelis [\d.]+ mm ilgesnis nei telpa/, 'error', 'inside', { sf: 'rail', hint: NVC_H.shorter, fixRail: true }],
   ['eng.boxBelow', /dėžės dugnas per arti korpuso dugno/, 'warn', 'inside', { tab: 'set', hint: ['Nustatymuose padidinkite bėgelio ašies aukštį.', 'Raise the runner axis height in Settings.'] }],
   ['eng.drawerBoxFit', /fasadas per žemas arba (skyrius|anga) per siaura?s? stalčiaus dėžei/, 'error', 'inside', { sf: 'nDrawers', hint: NVC_H.fewer }],
-  ['eng.railDepth', /bėgeliui [\d.]+ mm reikia .*gylio, yra/, 'error', 'inside', { sf: 'rail', hint: NVC_H.shorter }],
+  ['eng.railDepth', /bėgeliui [\d.]+ mm reikia .*gylio, yra/, 'error', 'inside', { sf: 'rail', hint: NVC_H.shorter, fixRail: true }],
   ['eng.underT', /paslėptiems bėgeliams tinka 16–19/, 'warn', 'mats'],
-  ['eng.mvDepth', /MERIVOBOX [\d.]+ mm reikia .*vidinio gylio/, 'error', 'inside', { sf: 'rail', hint: NVC_H.shorter }],
+  ['eng.mvDepth', /MERIVOBOX [\d.]+ mm reikia .*vidinio gylio/, 'error', 'inside', { sf: 'rail', hint: NVC_H.shorter, fixRail: true }],
   ['eng.mvLow', /fasadas per žemas MERIVOBOX dėžei/, 'error', 'inside', { sf: 'nDrawers', hint: NVC_H.fewer }],
   ['eng.mvHeight', /MERIVOBOX \S+ \(.*\) netelpa — /, 'warn', 'inside', { sf: 'mvH' }],
   ['eng.mvNarrow', /anga per siaura MERIVOBOX dėžei/, 'error', 'inside'],
-  ['eng.mvMat', /MERIVOBOX dugnas ir galas pjaunami iš/, 'warn', 'mats', { f: 'c.mat.drawer' }],
+  ['eng.boxNarrow', /anga per siaura (TANDEMBOX|LEGRABOX) dėžei/, 'error', 'inside', { hint: ['Platinkite spintelę ar koloną arba darykite duris.', 'Widen the cabinet or the column, or make it a door.'] }],
+  ['eng.blindNarrow', /aklos zonos plotis [\d.]+ mm per didelis šiam pločiui/, 'warn', 'inside', { sf: 'blindW', hint: ['Kampinė spintelė siauresnė už aklą zoną — platinkite ją arba sumažinkite aklos zonos plotį.', 'The corner cabinet is narrower than its blind zone — widen it or make the blind zone narrower.'] }],
+  ['eng.mvMat', /MERIVOBOX dugnas ir galas pjaunami iš/, 'warn', 'mats', { f: 'c.mat.drawer', cover: 'mat.carc' }],   // with no carcass board named yet that one is asked first
+  ['eng.drwMat', /(TANDEMBOX|LEGRABOX) dugnas (ir galas )?pjaunam(as|i) iš/, 'warn', 'mats', { f: 'c.mat.drawer', cover: 'mat.carc' }],   // as MERIVOBOX: the 16 mm base / back would be listed under the carcass board
   /* --- joints, legs, LED, clashes */
   ['eng.jointMoved', /jungt\. buvo per arti krašto — perkelta/, 'warn', 'review', { act: NVC_JC }],
   ['eng.jointSkipped', /jungt\. per arti kitos/, 'warn', 'review', { act: NVC_JC, hint: NVC_H.joints }],
@@ -270,6 +274,18 @@ function nvcWhere(raw, X) {
   if (n < 2 && ctx.sec < 0) ctx.col = -1;
   return ctx;
 }
+/* the engine's "runner too long" sentences carry the free depth: "bėgelis 650 mm ilgesnis nei telpa (552 mm)" (ball: the length
+   itself must fit) · "bėgeliui 650 mm reikia 653 mm vidinio gylio, yra 552" (undermount, MERIVOBOX: length + its allowance) →
+   the longest length of that section's runner that fits, or 0 */
+function nvcRailFix(raw, c, k) {
+  var s = nvcArr(c.sections)[k], m, rail, plus, room;
+  if (!s || !s.hw) return 0;
+  if ((m = /([\d.]+) mm ilgesnis nei telpa \(([\d.]+) mm\)/.exec(raw))) { rail = +m[1]; plus = 0; room = +m[2]; }
+  else if ((m = /([\d.]+) mm reikia ([\d.]+) mm (?:vidinio )?gylio, yra ([\d.]+)/.exec(raw))) { rail = +m[1]; plus = +m[2] - rail; room = +m[3]; }
+  else return 0;
+  var fit = railLengths(s.hw).filter(function (l) { return l < rail && l + plus <= room + 0.01; });
+  return fit.length ? Math.max.apply(null, fit) : 0;
+}
 function nvcEngine(out, X) {
   var c = X.c, seen = {};
   nvcArr(X.inf && X.inf.warnings).forEach(function (raw) {
@@ -289,6 +305,7 @@ function nvcEngine(out, X) {
     if (o.hint) is.hint = L(o.hint[0], o.hint[1]);
     if (o.tab) is.tab = o.tab;
     if (o.act) { is.act = { label: L(o.act.label[0], o.act.label[1]), i: X.i }; if (o.act.act) is.act.act = o.act.act; else { is.act.nv = o.act.nv; is.act.v = o.act.v; } }
+    if (o.fixRail && !is.act && ctx.sec >= 0) { var fx = nvcRailFix(raw, c, ctx.sec); if (fx) is.act = { label: L('Parinkti ' + fx + ' mm', 'Use ' + fx + ' mm'), nv: 'nvcfix', v: 'rail:' + ctx.sec + ':' + fx, i: X.i }; }
     if (c.kind === 'box' && is.act && is.act.act === 'jcroom') is.topic = 'joints';
     seen[e[0]] = (seen[e[0]] || 0) + 1; is._nth = seen[e[0]];
     nvcAdd(out, is);
@@ -510,7 +527,11 @@ function nvcMatRules(out, X) {
     nvcAdd(out, { id: 'mat.thick', cab: i, c: c, topic: where && where.indexOf('worktop') > 0 ? 'addons' : where ? 'addons' : 'mats', field: f,
       msg: L('Medžiaga „' + nm + '“ — ' + nvcMm(th) + ' mm, o detalės pjaunamos ' + nvcMm(T) + ' mm storio', 'Material “' + nm + '” is ' + nvcMm(th) + ' mm, but the parts are cut ' + nvcMm(T) + ' mm thick'),
       hint: L('Pataisykite medžiagą arba storį — kitaip detalių sąraše šios eilutės bus pažymėtos „PATIKRINTI“.', 'Correct the material or the thickness — otherwise these rows are marked “PATIKRINTI” in the part list.') }); };
-  P.forEach(function (p) { if (p.mat) flag(p.mat, p.T, null); });
+  P.forEach(function (p) {
+    /* a Blum box's 16 mm base / back with no drawer board named: the engine's own sentence (eng.mvMat / eng.drwMat) says it and leads to that field */
+    if (!has(mat.drawer) && /^STALC_(DUGNAS|GALAS)$/.test(p.role) && p.drawerOf && +p.T >= 12 && Math.abs(+p.T - X.t) > 0.3) return;
+    if (p.mat) flag(p.mat, p.T, null);
+  });
   /* worktop */
   var wt = nvcObj(c.worktop);
   if (wt.on && !c.dishwasher && c.kind !== 'panel') {
