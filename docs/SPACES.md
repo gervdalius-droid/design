@@ -180,12 +180,13 @@ A TANDEMBOX C or D box counts its 16 mm base under the chipboard back when it is
 
 ## Machine limits
 
-- **18 mm back on a wide box.** A box over 900 mm wide with an 18 mm back "over everything" gets confirmat holes in the
-  long edges of its top and bottom. The machine cannot drill those (only Ø8 in a long edge, and a part over 900 mm
-  cannot be turned). The checks show it as an error, which holds production back, with one click that puts cam
-  locks (dowels on boards under 18 mm) on just the joints that put the holes there (`eng.longEdge`, `nvcfix boxjt`,
-  `src/ui/10-checks.js`; `checks_test.py` builds a 1200 mm box, fixes it and finds no error). The same holds for any
-  confirmat joint whose bores land in a long edge over 900 mm. The presets use a 3 mm back.
+- **18 mm back on a wide box.** A box over 900 mm wide with an 18 mm back "over everything" would get confirmat holes
+  in the long edges of its top and bottom. The machine cannot drill those (only Ø8 in a long edge, and a part over 900 mm
+  cannot be turned). So a joint nobody chose whose bores land in a part's long edge over 900 mm takes cam locks (dowels
+  on boards under 17 mm) from the start (`joint_patches.py`, `test/engine/drill_check.js`: 1200 wide, 1728 tall, 16 mm).
+  Confirmats chosen by hand there stay an error, which holds production back, with one click that puts cam locks
+  (dowels under 17 mm) on just those joints (`eng.longEdge`, `nvcfix boxjt`, `src/ui/10-checks.js`; `checks_test.py`
+  builds a 1200 mm box both ways). The presets use a 3 mm back.
 
 ## Next
 

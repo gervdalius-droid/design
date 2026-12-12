@@ -91,7 +91,7 @@ issue carries in `act` (`data-nv="nvcfix"`, or a live `data-act`); every fix is 
 
 | id | sev | fires when | message (LT) | field | fix |
 |---|---|---|---|---|---|
-| `thick.cam` | error | cam locks used and the board is under 17 mm (bolt hole 15 deep; the engine checks it only in 3-D constructions) | Ekscentrikų skylės 15 mm gylio — 15 mm plokštė per plona | – | `jcroom` (open the joints) |
+| `thick.cam` | error | cam locks used and the board is under 17 mm (bolt hole 15 deep; the engine checks it only in 3-D constructions; the app's own joint choices never put cam locks there) | Ekscentrikų skylės 15 mm gylio — 15 mm plokštė per plona | – | `jcroom` (open the joints) |
 | `legs.h` | warn | legs on and their height empty (means 100) or outside 50–200 | Kojelės 500 mm — neįprastas aukštis (įprasta 100–150) | `f-c-legH` | – |
 | `rail.w` | error | tie rail narrower than 40 (its joint holes fall off it), or two flat rails wider than the depth | Surišimo juostos plotis 5 mm per mažas — jungčių skylės netelpa (bent 40 mm) | `f-c-cnc-railW` | – |
 | `rail.w` | warn | tie rail width outside 60–200 | Surišimo juostos plotis 250 mm — neįprastas (dažniausiai 80–120) | `f-c-cnc-railW` | – |
@@ -142,6 +142,16 @@ Decisions:
 
 - **Standing reminders are notes** (`info`): `NEPATIKRINTA su SWOOD modeliu`, `naujos jungtys, dar nepatikrintos…`,
   `patikrinkite pirmą gaminį`, the TANDEMBOX 225.5 hole. They are true for every cabinet and used to bury real problems.
+- **Joints the app chooses can be drilled** (`joint_patches.py`). The machine drills only Ø8 into a part's long edge and
+  cannot turn a part over 900 mm, so a confirmat's Ø5 pilot hole cannot go into the long edge of such a part. The live
+  engine took the cabinet type's joint whatever the size: a solid back on sides over 900 mm, a blind corner's carcass
+  front over 900 mm and a 3-D construction's long joints all started blocked, and the ŪKINĖ type put cam locks into
+  16 mm boards. For a joint nobody chose, the engine now keeps the type's choice where the machine can drill it and the
+  board takes it; otherwise it uses cam locks on a board of at least 17 mm (15 mm bolt hole + 2, the same rule as
+  `thick.cam`) and dowels on a thinner one. A back between the sides takes dowels, because cam locks from both ends of a
+  narrow column's back meet. A joint chosen by hand is kept: if the machine cannot drill it, the error stays, with its
+  one-click fix. `test/engine/drill_check.js`: 9000 random cabinets, constructions and blind corners — no hole the
+  machine cannot drill. The raw engine fails it for about a quarter of them.
 - **`NEPROGRAMUOTA` is an error** — the part leaves the machine unfinished: no such drill (`eng.noDrill`,
   `eng.noEdgeDrill`), Ø5 holes in a long edge (`eng.longEdge`), a part too big for the machine (`eng.tooBig`), holes from
   both faces meeting (`eng.partHolesMeet`). **Not errors**, because the engine says the work is done by hand on purpose:
@@ -241,7 +251,7 @@ Decisions:
 | `eng.ledMoved` | W-084 | warn* | addons | – | – | – |
 | `eng.ledClash` | W-085 | error | addons | – | – | – |
 | `eng.holesOverlap` | W-086, W-087 | error | review | – | `jcroom` | Atidarykite sujungimų patikrą ir pakeiskite jungčių kiekį ar vietas. |
-| `eng.backConf` | W-088, W-089 | error | body | `c.cnc.backJoint` | `nvcfix backcam` | Nugarai rinkitės ekscentrikus arba kaiščius — konfirmatų skylių ilgame krašte staklės negręžia. |
+| `eng.backConf` | W-088, W-089 | error | body | `c.cnc.backJoint` | `nvcfix backjt:cam` on the sides' back edges and a board of 17 mm or more, else `backjt:dowel` (only when confirmats were chosen by hand: the app's own choice is drillable) | Nugarai rinkitės ekscentrikus arba kaiščius — konfirmatų skylių ilgame krašte staklės negręžia. |
 | `eng.unverJoints` | W-099, W-099b | info | review | – | – | Nuolatinė pastaba: šios skylės dar nesutikrintos su SWOOD modeliu — patikrinkite pirmą pagamintą detalę. |
 | `eng.plateOut` | W-P1 | error | inside | – | – | – |
 | `eng.unverPlates` | W-P2 | info | cnc | – | – | Nuolatinė pastaba: šios skylės dar nesutikrintos su SWOOD modeliu — patikrinkite pirmą pagamintą detalę. |
@@ -277,7 +287,7 @@ Decisions:
 | `eng.noDrill` | M-02 | error | cnc | – | – | Tokio grąžto staklių galvoje nėra — pridėkite jį Nustatymuose arba keiskite operaciją (TANDEMBOX fasadui — žymės vietoj skylių). |
 | `eng.noThrough` | M-03 | warn | cnc | – | – | Tokio grąžto staklių galvoje nėra — pridėkite jį Nustatymuose arba keiskite operaciją (TANDEMBOX fasadui — žymės vietoj skylių). |
 | `eng.noEdgeDrill` | M-05, M-06 | error | cnc | – | – | Tokio grąžto staklių galvoje nėra — pridėkite jį Nustatymuose arba keiskite operaciją (TANDEMBOX fasadui — žymės vietoj skylių). |
-| `eng.longEdge` | M-07 | error | body | – | `jcroom`; on a construction `nvcfix boxjt` (cam locks at 18 mm and over, else dowels, on just the confirmat joints that put the holes in that part's long edge) | Detalė ilgesnė nei 900 mm — konfirmatų skylių jos ilgame krašte staklės negręžia. Tam sujungimui rinkitės ekscentrikus arba kaiščius. *(dropped when `eng.backConf` fired)* |
+| `eng.longEdge` | M-07 | error | body | – | `jcroom`; on a construction `nvcfix boxjt` (cam locks at 17 mm and over, else dowels, on just the confirmat joints that put the holes in that part's long edge) | Detalė ilgesnė nei 900 mm — konfirmatų skylių jos ilgame krašte staklės negręžia. Tam sujungimui rinkitės ekscentrikus arba kaiščius. *(dropped when `eng.backConf` fired)* |
 | `eng.clampShort` | M-08 | info | cnc | – | – | Operatoriui: pasuktoje programoje detalė trumpa — patikrinkite, ar ją laiko prispaudimas. |
 | `eng.tooBig` | M-09, M-10 | error | size | – | – | Staklės apdirba detales iki 3050 × 900 mm. Mažinkite detalę arba keiskite konstrukciją (pvz. nugara iš plaušo, pertvara). |
 
@@ -288,7 +298,7 @@ Decisions:
 | `nvcTopicState(i, topicKey)` | `'error' \| 'todo' \| 'warn' \| 'ok'` — the worst issue of cabinet `i` in that topic |
 | `nvcBlockers()` | the issues that stop production (`error` and `todo`) |
 | `nvcSig(list?)` | signature of the warnings as they are now (`'3.k2f9x1'`, `''` when there are none). It is built from rule ids, cabinet ids, sections and the numbers of the messages — not from the language — so a new or changed warning gives another signature and the "Peržiūrėjau įspėjimus" tick asks again |
-| `NVA.nvcfix` | the one-click fixes: `data-nv="nvcfix" data-v="rail:<sec>:<len> \| ndrawers:<sec>:<n> \| hingen:<sec> \| colseq \| backcam \| boxjt:cam\|dowel:<joint keys, comma-separated> \| pick" data-i="<cabinet>"` |
+| `NVA.nvcfix` | the one-click fixes: `data-nv="nvcfix" data-v="rail:<sec>:<len> \| ndrawers:<sec>:<n> \| hingen:<sec> \| colseq \| backjt:cam\|dowel (backcam: the older name) \| boxjt:cam\|dowel:<joint keys, comma-separated> \| pick" data-i="<cabinet>"` |
 | `window.__nvc` | for tests: `compute`, `classify(text)`, `table`, `sev`, `lim`, `errors()`, `sig()`, `topicState`, `blockers`, `build(i)` |
 
 ## Not checked (known)

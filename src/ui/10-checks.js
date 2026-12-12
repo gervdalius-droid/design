@@ -324,7 +324,9 @@ function nvcEngine(out, X) {
     if (o.tab) is.tab = o.tab;
     if (o.act) { is.act = { label: L(o.act.label[0], o.act.label[1]), i: X.i }; if (o.act.act) is.act.act = o.act.act; else { is.act.nv = o.act.nv; is.act.v = o.act.v; } }
     if (o.fixRail && !is.act && ctx.sec >= 0) { var fx = nvcRailFix(raw, c, ctx.sec); if (fx) is.act = { label: L('Parinkti ' + fx + ' mm', 'Use ' + fx + ' mm'), nv: 'nvcfix', v: 'rail:' + ctx.sec + ':' + fx, i: X.i }; }
-    if (e[0] === 'eng.longEdge' && c.kind === 'box' && X.inf) { var lk = nvcBoxLongJoints(X.r, raw), cam = (num(c.thick) || 18) >= 18;
+    if (e[0] === 'eng.backConf') { var bjt = /nugaros viduje/.test(raw) || !nvcCamOK(c) ? 'dowel' : 'cam';   // an inside back: cam locks from both ends of a narrow column's back meet
+      is.act = { label: bjt === 'cam' ? L('Nugarą jungti ekscentrikais', 'Fix the back with cam locks') : L('Nugarą jungti kaiščiais', 'Fix the back with dowels'), nv: 'nvcfix', v: 'backjt:' + bjt, i: X.i }; }
+    if (e[0] === 'eng.longEdge' && c.kind === 'box' && X.inf) { var lk = nvcBoxLongJoints(X.r, raw), cam = nvcCamOK(c);
       if (lk.length) { is.act = { label: cam ? L('Šias jungtis — ekscentrikais', 'Use cam locks here') : L('Šias jungtis — kaiščiais', 'Use dowels here'), nv: 'nvcfix', v: 'boxjt:' + (cam ? 'cam' : 'dowel') + ':' + lk.join(','), i: X.i }; is.topic = 'joints'; } }
     if (c.kind === 'box' && is.act && is.act.act === 'jcroom') is.topic = 'joints';
     seen[e[0]] = (seen[e[0]] || 0) + 1; is._nth = seen[e[0]];
@@ -382,7 +384,7 @@ function nvcDimRules(out, X) {
   if (hasF && !(ft > 0)) nvcAdd(out, { id: 'front.thick', cab: i, c: c, topic: 'size', field: 'f-c-cnc-facadeT', msg: L('Fasadų storis neįrašytas — skaičiuojama 18 mm', 'Front thickness is missing — 18 mm is used') });
   else if (hasF && (ft < LM.frontT[0] || ft > LM.frontT[1])) nvcAdd(out, { id: 'front.thick', cab: i, c: c, topic: 'size', field: 'f-c-cnc-facadeT', msg: L('Fasadai ' + nvcMm(ft) + ' mm — neįprastas storis (dažniausiai 16–22)', 'Fronts ' + nvcMm(ft) + ' mm — an unusual thickness (mostly 16–22)') });
   /* cam locks: the bolt hole in the face is 15 deep — a board under 17 mm is drilled almost through (the engine checks it only for 3-D constructions) */
-  var need = (+E.R.cam.bolt.depthFace || 15) + 2, cam = nvcArr(X.r && X.r.joints).some(function (j) { return j.type === 'cam' || (j.sides && ((j.sides.L && j.sides.L.type === 'cam') || (j.sides.R && j.sides.R.type === 'cam'))); });
+  var need = nvcCamNeed(), cam = nvcArr(X.r && X.r.joints).some(function (j) { return j.type === 'cam' || (j.sides && ((j.sides.L && j.sides.L.type === 'cam') || (j.sides.R && j.sides.R.type === 'cam'))); });
   if (cam && tr > 0 && tr < need) nvcAdd(out, { id: 'thick.cam', cab: i, c: c, topic: 'body', msg: L('Ekscentrikų skylės ' + nvcMm(need - 2) + ' mm gylio — ' + nvcMm(tr) + ' mm plokštė per plona', 'Cam-lock holes are ' + nvcMm(need - 2) + ' mm deep — a ' + nvcMm(tr) + ' mm board is too thin'),
     hint: L('Junkite konfirmatais ar kaiščiais arba rinkitės bent ' + nvcMm(need) + ' mm plokštę.', 'Join with confirmats or dowels, or use a board of at least ' + nvcMm(need) + ' mm.'), act: { label: L(NVC_JC.label[0], NVC_JC.label[1]), act: 'jcroom', i: i } });
   /* legs: a blank height means 100 */
@@ -754,6 +756,9 @@ function nvcSig(list) {
   return w.length + '.' + (h >>> 0).toString(36);
 }
 /* one-click fixes offered by issues: act = { label, nv:'nvcfix', v, i } → <button data-nv="nvcfix" data-v data-i>. Undo takes them back. */
+/* cam locks: the bolt hole in the face is 15 deep — a board needs 2 mm more (the engine's defaults use the same rule: joint_patches.py) */
+function nvcCamNeed() { return (+E.R.cam.bolt.depthFace || 15) + 2; }
+function nvcCamOK(c) { return (num(c.thick) || 18) >= nvcCamNeed(); }
 NVA.nvcfix = function (el, v, i) {
   var a = String(v || '').split(':'), c = S.proj && S.proj.cabinets[i], s = c && a[1] != null ? nvcArr(c.sections)[+a[1]] : null;
   if (a[0] === 'pick') { S.home = false; S.tab = 'cab'; S.picking = true; return; }
@@ -762,7 +767,7 @@ NVA.nvcfix = function (el, v, i) {
   else if (a[0] === 'ndrawers' && s && +a[2] >= 1) s.nDrawers = +a[2];
   else if (a[0] === 'hingen' && s) s.hingeN = '';
   else if (a[0] === 'colseq') { c.colW = []; fixCols(c); }
-  else if (a[0] === 'backcam') { S.sel = i; assign('c.cnc.backJoint', 'cam'); }   // the live rule: one choice for the back and its partitions
+  else if (a[0] === 'backcam' || (a[0] === 'backjt' && /^(cam|dowel)$/.test(a[1]))) { S.sel = i; assign('c.cnc.backJoint', a[0] === 'backcam' ? 'cam' : a[1]); }   // the live rule: one choice for the back and its partitions
   else if (a[0] === 'boxjt' && /^(cam|dowel)$/.test(a[1]) && a[2]) {   // a construction: these joints with cam locks / dowels (the machine drills Ø8 in a long edge)
     c.cnc = c.cnc || {}; c.cnc.joints = c.cnc.joints || {};
     a[2].split(',').forEach(function (k) { if (k) c.cnc.joints[k] = Object.assign({}, c.cnc.joints[k] || {}, { type: a[1] }); }); }

@@ -351,9 +351,26 @@ def main():
         res = json.loads(c.eval("T.run('ex',1,'')"))
         unv = [x for x in res['is'] if x['cab'] == 1 and x['id'].startswith('eng.unver')]
         ok(len(unv) >= 2 and all(x['sev'] == 'info' for x in unv), 'the "NEPATIKRINTA" reminders are notes (%d)' % len(unv))
-        res = json.loads(c.eval("T.run('ex',1,%s)" % json.dumps(TALL + "c.H=2100;c.cnc.back='top';c.cnc.backs=['solid'];c.cnc.backJoint='confirmat';c.mat.back=c.mat.carc")))
-        x = find(res, 'eng.backConf', 1)
-        ok(x and x[0]['sev'] == 'error' and x[0]['topic'] == 'joints' and 'ekscentrik' in x[0]['hint'] and x[0]['act'] == 'nvcfix:backcam', 'tall side + confirmat back: error on the back joint with the way out — %s' % json.dumps(x, ensure_ascii=False)[:300])
+        # a solid back on 2100 mm sides: the engine's own choice can be drilled (joint_patches.py); confirmats chosen by hand cannot
+        BK = TALL + "c.H=2100;c.cnc.back='top';c.cnc.backs=Array(c.cols||1).fill('solid');c.cnc.backMount='top';c.mat.back=c.mat.carc;"
+        CONF = "c.cnc.joints=Object.assign({},c.cnc.joints,{back:{type:'confirmat'}});"
+        T16 = "c.thick=16;" + MAT.replace('18 mm', '16 mm')
+        BACKJ = "(function(){var j=(__nv.S._info[1].r.joints||[]).filter(function(q){return q.key==='back'})[0];return j?j.type+(j.custom?'*':''):''})()"
+        STOP = lambda r: sorted(set(x['id'] for x in r['is'] if x['cab'] == 1 and x['sev'] == 'error' and not x['id'].startswith(('mat.', 'edge.'))))
+        for lbl, extra, want in (('18 mm, on the sides', '', 'cam'), ('16 mm, on the sides', T16, 'dowel'),
+                                 ('18 mm, between the sides', "c.cnc.backMount='inside';", 'dowel'), ('16 mm, between the sides', T16 + "c.cnc.backMount='inside';", 'dowel')):
+            res = json.loads(c.eval("T.run('ex',1,%s)" % json.dumps(BK + extra)))
+            ok(not STOP(res) and c.eval(BACKJ) == want, 'tall back, %s, nothing chosen: %s, nothing blocks (%s, %s)' % (lbl, want, c.eval(BACKJ), STOP(res)))
+            res = json.loads(c.eval("T.run('ex',1,%s)" % json.dumps(BK + extra + CONF)))
+            x = find(res, 'eng.backConf', 1)
+            ok(x and x[0]['sev'] == 'error' and x[0]['topic'] == 'joints' and x[0]['act'] == 'nvcfix:backjt:' + want and c.eval(BACKJ) == 'confirmat*',
+               'tall back, %s, confirmats chosen by hand: an error, the fix offers %s — %s' % (lbl, want, json.dumps(x, ensure_ascii=False)[:240]))
+            if x:
+                c.eval("__nv.A.nvcfix(null,%s,1)" % json.dumps(x[0]['act'][7:]))
+                ok(c.eval("T.issues().filter(function(q){return q.cab===1&&q.sev==='error'&&!/^(mat|edge)\\./.test(q.id)}).length") == 0 and c.eval(BACKJ).rstrip('*') == want,
+                   'tall back, %s: the fix leaves nothing blocking (%s)' % (lbl, c.eval(BACKJ)))
+        res = json.loads(c.eval("T.run('ex',1,%s)" % json.dumps("c.type='ŪKINĖ';c.cnc.backFix='cam';c.cnc.back='top';c.cnc.backs=Array(c.cols||1).fill('solid');c.cnc.backMount='top';c.mat.back=c.mat.carc;" + T16)))
+        ok(not STOP(res) and c.eval(BACKJ) == 'confirmat', 'ŪKINĖ (cam-locked back) on a 16 mm board: confirmats, no "too thin for cam locks" (%s, %s)' % (c.eval(BACKJ), STOP(res)))
         ok(not find(res, 'eng.longEdge', 1), 'the machine line about the same holes is folded into it')
         res = json.loads(c.eval("T.run('ex',0,%s)" % json.dumps("c.D=300")))
         ok(not find(res, 'eng.runnerMarkOut', 0) and find(res, 'drawer.rail', 0), 'an engine line that an own rule says better is dropped')
@@ -409,12 +426,15 @@ def main():
         res = json.loads(c.eval("T.run('ex',1,%s)" % json.dumps("c.cols=2;c.colW=[900,0];c.sections[1].col=1")))
         c.eval("__nv.A.nvcfix(null,'colseq',1)")
         ok(c.eval("T.issues().filter(function(q){return q.id==='col.fit'}).length") == 0, 'col.fit: "equal columns" fixes it')
-        res = json.loads(c.eval("T.run('ex',1,%s)" % json.dumps(TALL + "c.H=2100;c.cnc.back='top';c.cnc.backs=['solid'];c.cnc.backJoint='confirmat';c.mat.back=c.mat.carc")))
+        res = json.loads(c.eval("T.run('ex',1,%s)" % json.dumps(BK + CONF)))
         c.eval("__nv.A.nvcfix(null,'backcam',1)")
-        ok(c.eval("T.issues().filter(function(q){return q.id==='eng.backConf'||q.id==='eng.longEdge'}).length") == 0, 'eng.backConf: "cam locks for the back" fixes it')
+        ok(c.eval("T.issues().filter(function(q){return q.id==='eng.backConf'||q.id==='eng.longEdge'}).length") == 0, 'eng.backConf: the older "backcam" fix still works')
         # a construction 1200 wide with confirmat joints: the back's holes land in the long edge of the bottom and the top (> 900 mm,
         # cannot be turned) — one click puts cam locks on just those joints
         BOX = "P.cabinets[1]=__dbk.fromPreset(__dbk.PRESETS.filter(function(p){return p.k==='pBox'})[0]);var b=P.cabinets[1];" + MAT.replace('c.', 'b.') + "b.W=1200;b.thick=18;b.cnc.joinery='confirmat'"
+        res = json.loads(c.eval("T.run('ex',1,%s)" % json.dumps(BOX)))
+        ok(not find(res, 'eng.longEdge', 1) and not STOP(res), 'construction 1200 wide, nothing chosen: the engine puts cam locks where confirmats cannot go (%s)' % STOP(res))
+        BOX = BOX + ";b.cnc.joints={b_back_bottom:{type:'confirmat'},b_back_top:{type:'confirmat'}}"
         res = json.loads(c.eval("T.run('ex',1,%s)" % json.dumps(BOX)))
         x = find(res, 'eng.longEdge', 1)
         ok(len(x) == 2 and all(q['sev'] == 'error' and q['topic'] == 'joints' and q['act'].startswith('nvcfix:boxjt:cam:b_back_') for q in x), 'construction: the long-edge holes offer cam locks on the back joints — %s' % json.dumps(x, ensure_ascii=False)[:400])

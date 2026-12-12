@@ -345,6 +345,8 @@ from warn_en_patches import PATCHES as WARN_EN_PATCHES   # the engine's sentence
 PATCHES = PATCHES + WARN_EN_PATCHES
 from file_patches import PATCHES as FILE_PATCHES   # the project list changes only on Save / Save as (src/ui/15-file.js, docs/SAVING.md)
 PATCHES = PATCHES + FILE_PATCHES
+from joint_patches import PATCHES as JOINT_PATCHES   # joints nobody chose: one the machine can drill and the board can take
+PATCHES = PATCHES + JOINT_PATCHES
 
 def patched(n, t):
     for (m, old, new) in PATCHES:
