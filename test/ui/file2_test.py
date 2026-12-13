@@ -17,7 +17,8 @@ as it was reproduced, and what must happen instead.
 10. Save as while viewing: the open project's own name counts as taken; while the lock is checked: nothing is "saved"
 11. the question's words for a saved project whose name was cleared; Save as keeps the undo steps
 12. the browser storage full: Save says so, the unsaved changes stay kept, nothing is told to the offer app
-13. Back to another project with unsaved changes: answered, Back and Forward go on as in a browser; cancelled, the changes stay
+13. Back to another project with unsaved changes: answered, Back and Forward go on as in a browser; cancelled, the browser is
+    back on the project's own step; Back or Forward with the question open: it goes, the browser goes where it was sent
 """
 import os, sys, time, json, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -60,6 +61,8 @@ def wcW(c, pid): return js(c, "(function(){var v=localStorage.getItem('dbKurejas
 def card(c, pid): return js(c, "(function(){var b=document.querySelector('.nvh-card .prow-main[data-v=%s]');return b?b.closest('.nvh-card').innerText.replace(/\\s+/g,' '):''})()" % json.dumps(pid))
 def versions(c, pid):
     return json.loads(c.eval("__dbk.VER.get(%s).then(function(l){return JSON.stringify(l.map(function(v){return [v.why||'', v.label||'', v.data.cabinets[0].W]}))})" % json.dumps(pid), await_promise=True))
+def step(c): return js(c, "(function(){var s=history.state;return s&&s.v?JSON.parse(s.v)[0]:null})()")   # the screen the browser's step says (shared/back.js)
+def on_step(c, pid): st = step(c); return bool(st) and st.get('p') == pid
 def errors(c):
     return [l for l in c.drain_logs() if ('[pageerror]' in l or '[error]' in l) and 'Failed to load resource' not in l and 'favicon' not in l]
 
@@ -327,9 +330,12 @@ def main():
             c.click('#nvf-layer [data-nvf=%s]' % ans); time.sleep(1.0)
             at = js(c, "__nv.S.proj.id")
             if ans == 'cancel':
-                ok(at == 'p2' and W(c) == 640 and dirty(c), 'Atšaukti: the changes stay (W %s)' % W(c))
+                time.sleep(0.8)
+                ok(at == 'p2' and W(c) == 640 and dirty(c) and on_step(c, 'p2'), 'Atšaukti: the changes stay, the browser is back on this project\'s step, as if Back had not been pressed (W %s, step %s)' % (W(c), step(c)))
                 js(c, "history.back(), true"); time.sleep(1.0)
-                ok(js(c, "__nv.S.home") and layer(c) == '', 'Atšaukti, then Back: the start screen, nothing asked (home %s)' % js(c, "__nv.S.home"))
+                ok(layer(c) == 'ask', 'Atšaukti, then Back: asks again')
+                c.key('Escape'); time.sleep(1.8)
+                ok(layer(c) == '' and js(c, "__nv.S.proj.id") == 'p2' and W(c) == 640 and on_step(c, 'p2'), 'Esc: the same (step %s)' % step(c))
             else:
                 ok(at == x and savedW(c, 'p2') == (640 if ans == 'keep' else 600), '%s: the project Back went to opens (%s, p2 saved %s)' % (ans, at, savedW(c, 'p2')))
                 js(c, "history.back(), true"); time.sleep(1.0)
@@ -338,6 +344,23 @@ def main():
                 ok(not js(c, "__nv.S.home") and js(c, "__nv.S.proj.id") == 'p2' and W(c) == (640 if ans == 'keep' else 600) and layer(c) == '',
                    '%s, then Forward twice: the project left, as saved (open %s, W %s)' % (ans, js(c, "__nv.S.proj.id"), W(c)))
             ok(not errors(c), '%s: no page errors %s' % (ans, errors(c)[:2]))
+
+    # Back or Forward again while the question is open: it goes, and the browser goes where it was sent
+    for nav in ('back', 'forward'):
+        with Chrome(width=1440, height=900) as c:
+            x = fresh(c); add_p2(c); home(c)
+            c.click('.nvh-card .prow-main[data-v=%s]' % json.dumps(x)); time.sleep(1.0)
+            open_p2(c); set_w(c, 640); time.sleep(0.4)
+            js(c, "history.back(), true"); time.sleep(1.0)
+            js(c, "history.%s(), true" % nav); time.sleep(1.5)
+            if nav == 'back':
+                ok(layer(c) == '' and js(c, "__nv.S.home") and 'neišsaugota' in card(c, 'p2'), 'Back twice: no question, the start screen, the changes kept (%s)' % card(c, 'p2'))
+                js(c, "history.forward(), true"); time.sleep(1.0)
+                ok(layer(c) == 'ask', 'then Forward to the other project: asks')
+                js(c, "history.forward(), true"); time.sleep(1.5)
+            ok(layer(c) == '' and not js(c, "__nv.S.home") and js(c, "__nv.S.proj.id") == 'p2' and W(c) == 640 and on_step(c, 'p2'),
+               '%s with the question open: it goes; the project with its changes, on its own step (W %s, step %s)' % (nav, W(c), step(c)))
+            ok(not errors(c), '%s: no page errors %s' % (nav, errors(c)[:2]))
 
     print('file2_test: %d checks, %d failed' % (N[0], len(FAILS)))
     sys.exit(1 if FAILS else 0)

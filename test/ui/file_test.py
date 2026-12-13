@@ -14,7 +14,7 @@ copy · every write of the list reaches the cloud's hook · English · Back to a
 screen's project as a file, File → Import lets one choose the file, then asks, and opens it as a new, saved project · two tabs: a reload brings back
 this tab's own project and unsaved change; a tab closed with unsaved changes — its project says "neišsaugota" and opens with
 them; Save / Neišsaugoti take the kept copy away · the offer app's quantities are the saved project's (not while unsaved, at
-once on Save) · ⌂ on the start screen goes to all the apps · Back then Atšaukti: the history follows the screen, Forward too ·
+once on Save) · ⌂ on the start screen goes to all the apps · Back then Atšaukti: the browser is back on the step of the screen that stays, Forward and Back go on from it ·
 a phone · no page errors.
 """
 import os, sys, time, json
@@ -376,12 +376,13 @@ def main():
         want = '"h":1' if js(c, "__nv.S.home") else '"p":"p2"'
         ok(layer(c) == '' and js(c, "__nv.S.proj.id") == 'p2' and want in v, 'Atšaukti: the history step is the screen that stays (%s · %s)' % (want, v[:80]))
         ST = "JSON.stringify({home:__nv.S.home, id:__nv.S.proj.id, W:__nv.S.proj.cabinets[0].W, k:(document.getElementById('nvf-layer')||{getAttribute:function(){return ''}}).getAttribute('data-k')})"
+        # Atšaukti took the browser back to the start screen's own step, as if Back had not been pressed: one Forward is the project
         js(c, "history.forward(), true"); time.sleep(1.2)
         st1 = json.loads(js(c, ST))
-        js(c, "history.forward(), true"); time.sleep(1.2)
+        js(c, "history.back(), true"); time.sleep(1.2)
         st2 = json.loads(js(c, ST))
-        ok(st1 == {'home': True, 'id': 'p2', 'W': 640, 'k': ''} and st2 == {'home': False, 'id': 'p2', 'W': 640, 'k': ''},
-           'Forward, Forward: the start screen, then the open project with its change — nothing asked (%s, %s)' % (st1, st2))
+        ok(st1 == {'home': False, 'id': 'p2', 'W': 640, 'k': ''} and st2 == {'home': True, 'id': 'p2', 'W': 640, 'k': ''},
+           'Forward, then Back: the open project with its change, then the start screen — nothing asked (%s, %s)' % (st1, st2))
 
     # ---- 20. a narrow screen: the bar fits
     with Chrome(mobile=True, width=390, height=844, dpr=2) as c:

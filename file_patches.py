@@ -10,10 +10,14 @@ PATCHES = [
             "    case 'pnew': if (S.proj) VER.flush(); S.home = true;"),
     ('app', "if (rec) { if (S.proj && S.proj.id !== rec.id) { clearTimeout(libTimer); libSave(); VER.flush(); } openProject(rec.data); } break; }",
             "if (rec) { if (S.proj && S.proj.id !== rec.id) VER.flush(); openProject(rec.data); } break; }   /* unsaved changes were asked about first (15-file.js) */"),
+    ('app', "    get: function () { return S.home || !S.proj ? { h: 1 }",
+            "    get: function () { var bk = nvfBackView(); if (bk) return bk;   /* builder2: Back held by the question (15-file.js) */\n      return S.home || !S.proj ? { h: 1 }"),
+    ('app', "      if (!v) return;\n      if (v.h) {",
+            "      if (!v) return;\n      nvfBackDrop();   /* builder2: another Back / Forward while the question for one is open: that question goes */\n      if (v.h) {"),
     ('app', "      if (v.h) { if (S.proj) { clearTimeout(libTimer); libSave(); } S.home = true; S.confirm = null; }",
             "      if (v.h) { S.home = true; S.confirm = null; }"),
     ('app', "          if (S.proj) { clearTimeout(libTimer); libSave(); VER.flush(); }\n          openProject(rec.data);",
-            "          if (S.proj && nvfDirty()) { var hs = history.state; nvfLeave(function () { VER.flush(); openProject(nvfWcGet(rec.id) || rec.data); S.home = false; S.tab = v.t || 'cab'; S.sel = v.s || 0; S.picking = !!v.k; S.drwOpen = v.d; S.confirm = null; S.iso = null; render(); window.scrollTo(0, 0); nvfHistBack(hs); }); return; }   /* builder2: unsaved changes ask first; its own unsaved changes open */\n"
+            "          if (S.proj && nvfDirty()) { NVF.bk = { v: v, hs: history.state }; nvfLeave(function () { NVF.bk = null; VER.flush(); openProject(nvfWcGet(rec.id) || rec.data); S.home = false; S.tab = v.t || 'cab'; S.sel = v.s || 0; S.picking = !!v.k; S.drwOpen = v.d; S.confirm = null; S.iso = null; render(); window.scrollTo(0, 0); }, nvfBackCancel); return; }   /* builder2: unsaved changes ask first (15-file.js nvfBackView); its own unsaved changes open */\n"
             "          if (S.proj) VER.flush();\n          openProject(nvfWcGet(rec.id) || rec.data);"),
     # versions one at a time: two snapshots of a project at once (the changes not saved, then the flush of the project being
     # left) both read the same list, and the second one's write took the first one away

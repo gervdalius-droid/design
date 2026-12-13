@@ -225,7 +225,7 @@ function nvfDoSaveAs() {
     var re = function (x) { try { var q = JSON.parse(x); q.id = cp.id; q.name = nm; delete q.prod; return JSON.stringify(q); } catch (e) { return x; } };
     H.id = cp.id; H.past = past.map(re); H.future = fut.map(re); H.last = nvSnap(); H.at = 0;   // the undo steps go on in the new one, as in any program
   }
-  var w = nvfWrite(); NVF.as = null; nvfDlg(); render(); if (!w) return;
+  var w = nvfWrite(); NVF.as = null; nvfDlg(); render(); if (!w) { if (as.cancel) as.cancel(); return; }
   nvfSaved1(nm, w === 'other');
   if (as.then) as.then();
 }
@@ -236,14 +236,38 @@ function nvfAsErr(msg) {
 
 /* ----------------------------------------------------------------- leaving a project that has unsaved changes */
 /* go(): what puts something else in place of the working copy. Unsaved changes ask first. */
-function nvfLeave(go) {
+function nvfLeave(go, cancel) {   // cancel: when the question (or the Save as it led to) is cancelled, or the save fails
   if (!S.proj || !nvfDirty()) { go(); return; }
-  NVF.menu = false; NVF.open = null; NVF.ask = { go: go }; nvfDlg();
+  NVF.menu = false; NVF.open = null; NVF.ask = { go: go, cancel: cancel || null }; nvfDlg();
 }
-/* Back held back by the question: the browser is already on the step Back went to, and back.js labels that step with the screen
-   that stays (so Atšaukti leaves Back and Forward matching what is shown). Answered by going on, the step gets its own label
-   back: the screen is what it says, the next Back goes on to the step before and Forward comes back here */
-function nvfHistBack(hs) { if (hs && typeof hs === 'object') { try { history.replaceState(hs, '', location.href); } catch (e) {} } }
+/* Back to another project held back by the question (index.html's HubBack view, file_patches.py). The browser is already on
+   the step Back went to; until the question is answered the view tells back.js that screen is shown, so it neither re-labels
+   that step nor adds one. Išsaugoti / Neišsaugoti: that screen opens, and the step is what it says. Atšaukti: Forward takes the
+   browser back to the step of the screen that stays, as if Back had not been pressed (held until it gets there). Another Back
+   or Forward meanwhile: the question goes, and the browser goes where it was sent. */
+function nvfBackView() {
+  var h = NVF.bk; if (!h) return null;
+  if (h.until ? Date.now() > h.until : !NVF.ask && !NVF.as) { NVF.bk = null; return null; }   // no longer held (a fallback)
+  return h.v;
+}
+function nvfBackCancel() {
+  var h = NVF.bk; NVF.bk = null; if (!h) return;
+  var same = false; try { same = JSON.stringify(history.state) === JSON.stringify(h.hs); } catch (e) {}
+  if (!same) return;
+  NVF.bk = { v: h.v, until: Date.now() + 1500 };
+  try { history.forward(); } catch (e) { NVF.bk = null; }
+}
+function nvfBackDrop() {
+  if (!NVF.bk) return; NVF.bk = null;
+  if (NVF.ask && NVF.ask.cancel === nvfBackCancel) { NVF.ask = null; nvfDlg(); }
+  if (NVF.as && NVF.as.cancel === nvfBackCancel) { NVF.as = null; nvfDlg(); }
+}
+function nvfRealView() { return S.home || !S.proj ? { h: 1 } : { p: S.proj.id, t: S.tab, s: S.tab === 'cab' ? S.sel : 0, k: !!S.picking, d: S.tab === 'drw' && S.drwOpen != null ? S.drwOpen : null }; }   // as the view's get()
+window.addEventListener('popstate', function (e) {   // capture: before back.js
+  var h = NVF.bk; if (!h) return;
+  if (!h.until) { var same = false; try { same = JSON.stringify(e.state) === JSON.stringify(h.hs); } catch (er) {} if (!same) nvfBackDrop(); return; }   // Back / Forward again with the question open
+  try { if (e.state && e.state.v === JSON.stringify([nvfRealView()])) NVF.bk = null; } catch (er) {}   // Forward after Atšaukti got to the screen shown
+}, true);
 function nvfDiscard() {   // "Neišsaugoti": the changes become a version; the working copy goes back to the saved project (one never saved goes)
   var s = nvfSaved();
   if ((S.proj.cabinets || []).length) { try { VER.snap(S.proj, '', L('neišsaugoti pakeitimai', 'changes not saved')); } catch (e) {} }
@@ -256,7 +280,10 @@ function nvfDiscard() {   // "Neišsaugoti": the changes become a version; the w
 }
 function nvfAnswer(a) {
   var q = NVF.ask; if (!q) return; NVF.ask = null; nvfDlg();
-  if (a === 'save') nvfSave(q.go);
+  if (a === 'save') {
+    var done = false; nvfSave(function () { done = true; q.go(); });
+    if (!done && q.cancel) { if (NVF.as) NVF.as.cancel = q.cancel; else q.cancel(); }   // Save as first: its cancel is the question's
+  }
   else if (a === 'drop') { nvfDiscard(); q.go(); render(); }
 }
 /* the live commands that put another project in place of the open one ask first (capture phase: before 20-home.js and the
@@ -429,7 +456,7 @@ function nvfDlg() {
   if (focus && was !== k) { var f = box.querySelector(focus); if (f) { f.focus(); if (k === 'as' && f.select) f.select(); } }
   if (!k && was) { var bk = NVF.back; NVF.back = null; if (bk && bk.isConnected && bk.focus && !box.contains(bk)) bk.focus(); }
 }
-function nvfClose() { if (NVF.ask) NV.pendMats = null; NVF.menu = false; NVF.open = null; NVF.as = null; NVF.ask = null; nvfDlg(); }   // a question cancelled: the new project it held back is not made (70-firstrun.js materials)
+function nvfClose() { var q = NVF.ask, as = NVF.as, c = (q && q.cancel) || (as && as.cancel); if (q) NV.pendMats = null; NVF.menu = false; NVF.open = null; NVF.as = null; NVF.ask = null; nvfDlg(); if (c) c(); }   // a question cancelled: the new project it held back is not made (70-firstrun.js materials)
 function nvfClick(e) {
   var b = e.target.closest ? e.target.closest('[data-nvf]') : null; if (!b || b.disabled) return;
   var a = b.getAttribute('data-nvf'), v = b.getAttribute('data-v');

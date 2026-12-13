@@ -83,13 +83,16 @@ and the page's own keys do not reach the project behind it.
   project (nothing left to undo into), then goes on. The command held back runs even if the start screen was drawn again
   meanwhile.
 - **Atšaukti** stays (a project the held-back "create" would have made is not made, nor are its materials kept for
-  another). After Back, the browser's history step is re-labelled with the screen that stays (`shared/back.js`),
-  so Back and Forward keep matching what is shown.
+  another).
 
-After Back answered with Išsaugoti or Neišsaugoti, the step Back went to keeps its own label (`nvfHistBack`): the next Back
-goes on to the step before it and Forward comes back to the project left, as in a browser (before, `back.js` had labelled the
-step with the screen that stayed while the question was open, then pushed a new step when the screen changed — Back then
-went back to the project just left, and Forward was lost).
+Back to another project asks as well, and the browser's history goes on as in a browser (`nvfBackView` in 15-file.js, the
+view in `file_patches.py`): while the question is open the view tells `shared/back.js` the screen Back went to, so the step
+is neither re-labelled nor a new one added. Išsaugoti / Neišsaugoti: that project opens; the next Back goes on to the step
+before it, Forward comes back to the project left. Atšaukti (or Esc): Forward takes the browser back to the project's own
+step, as if Back had not been pressed — Back asks again. Back or Forward again with the question open: the question goes,
+the browser goes where it was sent (the unsaved changes stay kept). Before, `back.js` labelled the step with the screen that
+stayed and pushed a new one when the screen changed: Back then went back to the project just left, Forward was lost, and
+after Atšaukti a Forward press did nothing.
 
 The start screen does not ask: the open project's card shows the working copy (its cabinets, its pictures),
 says "atidarytas" and "neišsaugota", and opens it again. Its ⋯ → Kopijuoti / Atsarginė kopija take the working copy too —
