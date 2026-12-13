@@ -150,7 +150,7 @@ document.addEventListener('click', function (e) {   // before the live 'pcreate'
 NVAFTER.push(function () {   // only the project that click made: not one there before it (the question about unsaved changes may hold the click back; cancelled, it clears them — 15-file.js)
   var pm = NV.pendMats; if (!pm || S.home || !S.proj || pm.ids.indexOf(S.proj.id) >= 0) return;
   NV.pendMats = null; S.npMats = null;
-  if (!S.proj.cabinets.length && !S.proj.nvMats) { S.proj.nvMats = pm.m; save(); clearTimeout(libTimer); libSave(); }   // part of creating it: into the list too (15-file.js — no dot on a project just made)
+  if (!S.proj.cabinets.length && !S.proj.nvMats) { S.proj.nvMats = pm.m; save(); clearTimeout(libTimer); libSave(); NV.hist.id = null; nvHistBase(); }   // part of creating it: into the list too (15-file.js — no dot on a project just made), and no step to undo
 });
 
 /* Medžiagos: this cabinet's boards made the project's, for every cabinet at once */

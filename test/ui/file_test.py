@@ -231,7 +231,9 @@ def main():
 
         # ---- 12. a project the list does not have (deleted elsewhere): Save goes through Save as
         js(c, "__dbk.libSet(__dbk.lib().filter(function(r){return r.id!==%s})), __nv.render(), true" % json.dumps(nid)); time.sleep(0.5)
-        ok(dirty(c) and dot(c), 'a project missing from the list has the dot')
+        ok(not dirty(c) and not dot(c), 'deleted elsewhere, nothing changed here: no dot (it does not come back by itself)')
+        w0 = W(c); set_w(c, w0 + 1); set_w(c, w0); time.sleep(0.4)
+        ok(dirty(c) and dot(c), 'changed here (even back to what it was): the dot')
         c.click('#nvf-save'); time.sleep(0.4)
         ok(layer(c) == 'as', '💾 opens Save as for it')
         c.key('Enter'); time.sleep(1.0)

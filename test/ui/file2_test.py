@@ -19,6 +19,10 @@ as it was reproduced, and what must happen instead.
 12. the browser storage full: Save says so, the unsaved changes stay kept, nothing is told to the offer app
 13. Back to another project with unsaved changes: answered, Back and Forward go on as in a browser; cancelled, the browser is
     back on the project's own step; Back or Forward with the question open: it goes, the browser goes where it was sent
+14. what a second review found: undo to the opened version after another save, a reload, a project deleted elsewhere, view
+    only, a new project's undo, a full storage, a bad import, a card's copy, the versions window, older data, a taken name,
+    the menu on Back, a project with no name, the cloud failing, a look's undo, another page in the same tab, Save as reached
+    from the question
 """
 import os, sys, time, json, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -361,6 +365,169 @@ def main():
             ok(layer(c) == '' and not js(c, "__nv.S.home") and js(c, "__nv.S.proj.id") == 'p2' and W(c) == 640 and on_step(c, 'p2'),
                '%s with the question open: it goes; the project with its changes, on its own step (W %s, step %s)' % (nav, W(c), step(c)))
             ok(not errors(c), '%s: no page errors %s' % (nav, errors(c)[:2]))
+
+    # ---- 14. what a second review found
+    print('14. a second review')
+    BAD = os.path.join(ROOT, 'scratch', 'not_a_project.json')
+    os.makedirs(os.path.dirname(BAD), exist_ok=True); open(BAD, 'w').write('{"hello": 1}')
+    def rec_add(c, d_js):   # a record made from the example's: d_js changes `d`
+        js(c, "(function(){var r=__dbk.lib()[0], d=JSON.parse(JSON.stringify(r.data)); %s; d.updated=new Date(Date.now()-864e5).toISOString(); __dbk.libSet(__dbk.lib().concat([__dbk.libRec(d)])); return true})()" % d_js)
+    def open_id(c, pid):
+        ctrl(c, 'o'); c.click('#nvf-layer .nvf-row[data-v=%s]' % json.dumps(pid)); time.sleep(0.9)
+    with Chrome(width=1440, height=900) as c:   # two tabs: changed, the other saves, undone to the opened version — still a change
+        x = fresh(c)
+        b = Tab(c); b.goto(URL, wait=2.5); js(b, "__nv.S.picking=false, __nv.render(), true")
+        set_w(c, 650); time.sleep(0.4); set_w(b, 700); ctrl(b, 's'); time.sleep(1.2)
+        js(c, "document.activeElement && document.activeElement.blur(), true"); c.click('.nv-top [data-nv=undo]'); time.sleep(0.8)
+        ok(W(c) == 600 and dirty(c) and dot(c), 'changed, another tab saved 700, undone to 600: still a change, the dot stays (W %s, dirty %s)' % (W(c), dirty(c)))
+        ctrl(c, 's'); time.sleep(1.0)
+        v = versions(c, x)
+        ok(savedW(c, x) == 600 and any(q[2] == 700 and q[1] for q in v) and 'Išsaugota' in toast(c), 'its Save writes 600, the 700 kept as a named version (%s)' % v[:3])
+        b.close()
+    with Chrome(width=1440, height=900) as c:   # a reload takes this tab's own copy, never another tab's unsaved changes
+        x = fresh(c)
+        b = Tab(c); b.goto(URL, wait=2.5); js(b, "__nv.S.picking=false, __nv.render(), true")
+        set_w(b, 700); time.sleep(0.6)
+        c.goto(URL, wait=2.5)
+        ok(W(c) == 600 and not dirty(c), 'reload of a tab with no changes of its own: the saved 600, not the other tab\'s 700 (W %s)' % W(c))
+        b.close()
+    with Chrome(width=1440, height=900) as c:   # deleted in another tab while untouched here: not kept back
+        x = fresh(c)
+        b = Tab(c); b.goto(URL, wait=2.5); js(b, "__nv.S.picking=false, __nv.render(), true")
+        js(c, "__dbk.libSet(__dbk.lib().filter(function(r){return r.id!==%s})), true" % json.dumps(x)); time.sleep(0.8)
+        js(b, "__nv.render(), true"); time.sleep(0.5)
+        ok(not dirty(b) and not js(b, "!!localStorage.getItem('dbKurejas.wc.' + %s)" % json.dumps(x)), 'deleted elsewhere, untouched here: no dot, nothing kept, it does not come back')
+        b.close()
+    with Chrome(width=1440, height=900) as c:   # view only
+        x = fresh(c)
+        js(c, "__nv.S.ro = {name:'Jonas'}, __nv.render(), true"); time.sleep(0.4)
+        for st in ('room', 'drw', 'cab'):
+            js(c, "__nv.go({tab:%s}), true" % json.dumps(st)); time.sleep(0.8)
+        ok(not dirty(c) and not dot(c), 'view only: opening the Layout and Drawings stages is not a change')
+        set_w(c, 640); time.sleep(0.5)
+        ok(dirty(c) and dot(c), 'view only: a change has the dot')
+        js(c, "document.activeElement && document.activeElement.blur(), true"); ctrl(c, 'z'); time.sleep(0.8)
+        ok(W(c) == 600 and not dirty(c), 'view only: Ctrl+Z undoes it (W %s)' % W(c))
+        js(c, "__nv.S.ro = null, __nv.render(), true"); set_w(c, 650); time.sleep(0.4)
+        js(c, "__nv.S.ro = {name:'Jonas'}, __nv.render(), true"); time.sleep(0.5)
+        ok(dirty(c) and dot(c), 'the lock lost with unsaved changes: the dot stays')
+        c.click('.nv-top [data-act=home]'); time.sleep(1.2)
+        ok('neišsaugota' in card(c, x) and js(c, "!__nv.S.ro"), 'view only, then ⌂: the changes are the project\'s unsaved changes, its card says so (%s)' % card(c, x))
+        ok(not errors(c), 'view only: no page errors %s' % errors(c)[:2])
+    with Chrome(width=1440, height=900) as c:   # a new project: nothing to undo
+        c.goto(URL, wait=2.0); js(c, "localStorage.clear(), sessionStorage.clear(), true"); c.goto(URL, wait=2.5)
+        c.type('#np-name', 'VIRTUVE', commit=False)
+        for i, k in enumerate(js(c, "[].slice.call(document.querySelectorAll('[data-npm]')).map(function(e){return e.getAttribute('data-npm')})") or []):
+            c.type('[data-npm=%s]' % k, 'MAT%d' % i, commit=False)
+        c.click('[data-act=pcreate]'); time.sleep(1.5)
+        m0 = js(c, "JSON.stringify(__nv.S.proj.nvMats||null)")
+        ok(js(c, "__nv.S.proj && __nv.S.proj.name") == 'VIRTUVE' and not dirty(c) and js(c, "!!document.querySelector('.nv-top [data-nv=undo]').disabled"), 'a project just made: no dot, nothing to undo (materials %s)' % m0)
+        js(c, "document.activeElement && document.activeElement.blur(), true"); ctrl(c, 'z'); time.sleep(0.6)
+        ok(not dirty(c) and js(c, "JSON.stringify(__nv.S.proj.nvMats||null)") == m0, 'a project just made: Ctrl+Z takes nothing away (materials %s)' % js(c, "JSON.stringify(__nv.S.proj.nvMats||null)"))
+    with Chrome(width=1440, height=900) as c:   # the storage full: each Save says so; the red dot is that project's
+        x = fresh(c); add_p2(c); set_w(c, 650)
+        js(c, "(function(){var f=Storage.prototype.setItem;window.__setItem=f;Storage.prototype.setItem=function(k,v){if(k==='dbKurejas.lib'){var e=new Error('full');e.name='QuotaExceededError';throw e}return f.apply(this,arguments)};return true})()")
+        ctrl(c, 's'); time.sleep(0.6); t1 = toast(c); js(c, "(document.getElementById('toast')||{}).textContent='', true"); time.sleep(0.3)
+        ctrl(c, 's'); time.sleep(0.6); t2 = toast(c)
+        ok('pilna' in t1 and 'pilna' in t2, 'the storage full: the second Save says it too (%r)' % t2[:40])
+        js(c, "Storage.prototype.setItem = window.__setItem, true")
+        open_p2(c); c.click('#nvf-layer [data-nvf=drop]'); time.sleep(1.0)
+        ok(js(c, "__nv.S.proj.id") == 'p2' and 'fail' not in js(c, "document.getElementById('nvf-dot').className"), 'another project opened: no red dot (%s)' % js(c, "document.getElementById('nvf-dot').className"))
+    with Chrome(width=1440, height=900) as c:   # the kept copy does not fit: red dot, a message, closing the page asks
+        x = fresh(c)
+        js(c, "(function(){var f=Storage.prototype.setItem;Storage.prototype.setItem=function(k,v){if(String(k).indexOf('dbKurejas.wc.')===0){var e=new Error('full');e.name='QuotaExceededError';throw e}return f.apply(this,arguments)};return true})()")
+        set_w(c, 650); time.sleep(0.8)
+        ok('fail' in js(c, "document.getElementById('nvf-dot').className") and 'pilna' in toast(c), 'the kept copy does not fit: a red dot and a message (%r)' % toast(c)[:50])
+        ok(js(c, "(function(){var e=new Event('beforeunload',{cancelable:true});window.dispatchEvent(e);return e.defaultPrevented})()"), 'and closing the page asks')
+    with Chrome(width=1440, height=900) as c:   # import of a file that is not a project: nothing asked, nothing changed
+        x = fresh(c); set_w(c, 650); time.sleep(0.4)
+        c.click('#nvf-file'); c.click('#nvf-layer [data-nvf=import]'); time.sleep(0.5)
+        nid = c.cmd("DOM.getDocument")['root']['nodeId']
+        node = c.cmd("DOM.querySelector", {"nodeId": nid, "selector": "#nvf-imp"})['nodeId']
+        c.cmd("DOM.setFileInputFiles", {"nodeId": node, "files": [BAD]}); time.sleep(1.0)
+        ok(layer(c) == '' and W(c) == 650 and dirty(c), 'a file that is not a project: no question, the changes stay (layer %r, W %s, toast %r)' % (layer(c), W(c), toast(c)[:40]))
+    with Chrome(width=1440, height=900) as c:   # a card that says "neišsaugota": its copy is of what it shows
+        x = fresh(c); add_p2(c)
+        js(c, "(function(){var d=JSON.parse(JSON.stringify(__dbk.lib().filter(function(r){return r.id==='p2'})[0].data)); d.cabinets[0].W=640; d.__tab='other'; localStorage.setItem('dbKurejas.wc.p2', JSON.stringify(d)); return true})()")
+        home(c); n0 = len(js(c, "__dbk.lib()"))
+        c.click('.nvh-dots[data-v="p2"]'); time.sleep(0.4); c.click('[data-act=pdup][data-v="p2"]'); time.sleep(0.8)
+        cp = [r for r in js(c, "__dbk.lib()") if r['id'] not in (x, 'p2')]
+        ok(len(cp) == 1 and cp[0]['data']['cabinets'][0]['W'] == 640, 'Kopijuoti on a card that says "neišsaugota": a copy of its 640 (%s)' % [(r['name'], r['data']['cabinets'][0]['W']) for r in cp])
+    with Chrome(width=1440, height=900) as c:   # the versions window: keys act on it only
+        x = fresh(c); set_w(c, 660); time.sleep(0.6)
+        c.click('#nvf-file'); time.sleep(0.3); c.click('#nvf-layer [data-nvf=ver]'); time.sleep(1.2)
+        ok(js(c, "document.getElementById('verdlg').contains(document.activeElement)"), 'the versions window takes the focus')
+        js(c, "document.activeElement.blur(), true"); ctrl(c, 'z'); ctrl(c, 'o'); time.sleep(0.4)
+        ok(W(c) == 660 and layer(c) == '', 'with it open, Ctrl+Z and Ctrl+O do nothing behind it (W %s, layer %r)' % (W(c), layer(c)))
+        ins = []
+        for i in range(5): c.key('Tab'); time.sleep(0.1); ins.append(js(c, "document.getElementById('verdlg').contains(document.activeElement)"))
+        ok(all(ins), 'Tab stays in it %s' % ins)
+        c.key('Escape'); time.sleep(0.4)
+        ok(not js(c, "!!document.getElementById('verdlg')"), 'Esc closes it')
+    with Chrome(width=1440, height=900) as c:   # older saved data opens without a dot
+        x = fresh(c)
+        rec_add(c, "d.id='old1'; d.name='SENAS'; d.cabinets[0].nvCuts={L:[{k:'rect',x:100,y:100,w:60,h:40}]}")
+        rec_add(c, "d.id='old2'; d.name='SENAS2'; d.cabinets.forEach(function(q){delete q.id})")
+        open_id(c, 'old1')
+        ok(js(c, "__nv.S.proj.id") == 'old1' and not dirty(c), 'a project saved with cutouts of an earlier builder2: opens without a dot')
+        open_id(c, 'old2')
+        ok(js(c, "__nv.S.proj.id") == 'old2' and not dirty(c) and layer(c) == '', 'a project saved with cabinets without ids: opens without a dot')
+    with Chrome(width=1440, height=900) as c:   # renamed to a name another project has: Save says so first
+        x = fresh(c); add_p2(c)
+        c.type('#projname', 'antras'); time.sleep(0.6)
+        ctrl(c, 's'); time.sleep(0.5)
+        ok('jau yra' in toast(c) and rec(c, x)['name'] != 'antras', 'renamed to another project\'s name: Save says so, saves nothing yet (%r)' % toast(c)[:50])
+        ctrl(c, 's'); time.sleep(0.6)
+        ok(rec(c, x)['name'] == 'antras', 'Save again: saved')
+    with Chrome(width=1440, height=900) as c:   # Back closes the File menu; the question for a project with no name
+        x = fresh(c); add_p2(c); home(c)
+        c.click('.nvh-card .prow-main[data-v=%s]' % json.dumps(x)); time.sleep(1.0); open_p2(c)
+        c.click('#nvf-file'); time.sleep(0.3)
+        js(c, "history.back(), true"); time.sleep(1.0)
+        ok(not js(c, "__nv.file.F.menu"), 'Back with the File menu open: it closes')
+    with Chrome(width=1440, height=900) as c:
+        x = fresh(c)
+        js(c, "(function(){var l=__dbk.lib(); l[0].name=''; l[0].data.name=''; __dbk.libSet(l); __nv.S.proj.name=''; return true})()"); add_p2(c); set_w(c, 650)
+        open_p2(c)
+        ok(js(c, "(document.getElementById('nvf-ask-d')||{}).textContent||''").startswith('Šiame projekte'), 'the question for a saved project with no name: "Šiame projekte…" (%r)' % js(c, "(document.getElementById('nvf-ask-d')||{}).textContent||''")[:30])
+    with Chrome(width=1440, height=900) as c:   # signed in, the cloud cannot be reached: Save does not say "in the cloud"
+        x = fresh(c)
+        js(c, "(function(){var W=window.WorkshopAuth;W.signedIn=function(){return true};W.token=function(){return Promise.resolve('t')};W.tokenNow=function(){return 't'};W.me=function(){return Promise.resolve({display_name:'T'})};W.rest=function(){return Promise.reject(Object.assign(new Error('Failed to fetch'),{status:0}))};return true})()")
+        js(c, "__nv.S.ro = null, true"); set_w(c, 650); js(c, "__nv.S.ro = null, true"); time.sleep(0.4)
+        ctrl(c, 's'); time.sleep(0.3); t1 = toast(c); time.sleep(3.5); t2 = toast(c)
+        ok('debesyje' not in t1 and 'debesyje' not in js(c, "document.getElementById('nvf-dot').title"), 'the cloud failing: Save does not say "in the cloud" (%r, then %r)' % (t1[:60], t2[:60]))
+    with Chrome(width=1440, height=900) as c:   # a material's look is a step to undo
+        x = fresh(c)
+        js(c, "__nv.S.proj.look = {carc: {color: '#aa3322'}}, __dbk.saveNow(), __nv.render(), true"); time.sleep(0.8)
+        js(c, "document.activeElement && document.activeElement.blur(), true"); ctrl(c, 'z'); time.sleep(0.8)
+        ok(js(c, "JSON.stringify(__nv.S.proj.look||{})") == '{}' and not dirty(c), 'a material colour, then Ctrl+Z: undone, no dot (%s)' % js(c, "JSON.stringify(__nv.S.proj.look||null)"))
+    with Chrome(width=1440, height=900) as c:   # a change, then another page in the same tab: the versions are not held up by the left page
+        x = fresh(c); set_w(c, 650); time.sleep(0.6)
+        js(c, "setTimeout(function(){location.href=%s},0), true" % json.dumps(URL.replace('index.html', 'tools/blank.html'))); time.sleep(2.0)
+        r = c.eval("new Promise(function(res){var t=setTimeout(function(){res('no answer')},5000);var q=indexedDB.open('dbKurejasVersions',1);q.onupgradeneeded=function(){q.result.createObjectStore('p',{keyPath:'pid'})};q.onsuccess=function(){var d=q.result;var g=d.transaction('p').objectStore('p').count();g.onsuccess=function(){clearTimeout(t);d.close();res('ok')}};q.onerror=function(){clearTimeout(t);res('error')}})", await_promise=True)
+        ok(r == 'ok', 'changed, then another page in the same tab (the app kept for Back): the versions answer at once (%s)' % r)
+        c.goto(URL, wait=2.5)
+        ok(c.eval("Promise.race([__dbk.VER.get(%s).then(function(){return 'ok'}), new Promise(function(r){setTimeout(function(){r('no answer')},5000)})])" % json.dumps(x), await_promise=True) == 'ok' and W(c) == 650,
+           'and the app opened again in that tab: its history answers, the change is there (W %s)' % W(c))
+    for case in ('back', 'create'):   # Save as reached from the question: Forward still comes back · the create goes on
+        with Chrome(width=1440, height=900) as c:
+            x = fresh(c); add_p2(c)
+            if case == 'back':
+                home(c); c.click('.nvh-card .prow-main[data-v=%s]' % json.dumps(x)); time.sleep(1.0)
+                open_p2(c); set_w(c, 640); c.type('#projname', ''); time.sleep(0.6)
+                js(c, "history.back(), true"); time.sleep(1.0); c.click('#nvf-layer [data-nvf=keep]'); time.sleep(0.8)
+                c.type('#nvf-as-name', 'ANTRAS', commit=False); c.key('Enter'); time.sleep(1.2)
+                if layer(c) == 'as': c.key('Enter'); time.sleep(1.2)
+                js(c, "history.back(), true"); time.sleep(1.2); js(c, "history.forward(), true"); time.sleep(1.2); js(c, "history.forward(), true"); time.sleep(1.2)
+                ok(js(c, "__nv.S.proj.id") == 'p2' and W(c) == 640, 'Back → Išsaugoti → Save as, then Back and Forward twice: the project left, saved (%s, W %s)' % (js(c, "__nv.S.proj.id"), W(c)))
+            else:
+                set_w(c, 650); c.type('#projname', ''); time.sleep(0.5); home(c)
+                c.type('#np-name', 'NAUJAS', commit=False); c.click('[data-act=pcreate]'); time.sleep(0.6)
+                c.click('#nvf-layer [data-nvf=keep]'); time.sleep(0.6); c.type('#nvf-as-name', 'VIRTUVE', commit=False); c.key('Enter'); time.sleep(1.2)
+                if layer(c) == 'as': c.key('Enter'); time.sleep(1.2)
+                names = [r['name'] for r in js(c, "__dbk.lib()")]
+                ok('NAUJAS' in names and 'VIRTUVE' in names and js(c, "__nv.S.proj.name") == 'NAUJAS', 'create → Išsaugoti → Save as a copy: the copy saved, then the new project made (%s)' % names)
+            ok(not errors(c), '%s: no page errors %s' % (case, errors(c)[:2]))
 
     print('file2_test: %d checks, %d failed' % (N[0], len(FAILS)))
     sys.exit(1 if FAILS else 0)

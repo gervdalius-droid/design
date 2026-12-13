@@ -39,11 +39,19 @@ window.addEventListener('storage', function (e) {
 /* a project as text, without the time of its last change. Both copies are compared as the app fills them in by itself:
    the cabinets as openProject() reads them (normCab), the layout the Layout stage makes the first time it is shown (room.js ensure) —
    looking at a project is not a change to it. */
-function nvfNorm(d) { var p = clone(d); p.cabinets = (p.cabinets || []).map(normCab); return p; }
+function nvfNorm(d) {
+  var p = clone(d); if (typeof nvCutsConv === 'function') nvCutsConv(p); p.cabinets = (p.cabinets || []).map(normCab);
+  if (p.look && typeof p.look === 'object') { var lk = {}; Object.keys(p.look).forEach(function (k) { var l = p.look[k], o = {}; if (!l || typeof l !== 'object') return;   // as openProject() keeps it
+      if (typeof l.tex === 'string' && /^data:image\/(png|jpeg|webp|gif);base64,[A-Za-z0-9+\/=]+$/.test(l.tex)) o.tex = l.tex; if (/^#[0-9a-f]{6}$/i.test(l.color || '')) o.color = l.color; if (num(l.mm) > 0) o.mm = num(l.mm); if (l.rot) o.rot = true;
+      if (o.tex || o.color) lk[k] = o; }); p.look = lk; } else delete p.look;
+  return p;
+}
 function nvfBody(p) {   // both copies the same way (a cabinet just added from a preset is not normalised yet; one read back from the list is)
   var q = nvfNorm(p);
   try { if (typeof RM !== 'undefined' && RM && RM.ensure) RM.ensure(q); } catch (e) {}
-  return JSON.stringify(q, function (k, v) { return k === 'updated' ? undefined : v; });
+  var str = JSON.stringify(q, function (k, v) { return k === 'updated' ? undefined : v; });
+  (q.cabinets || []).forEach(function (c, i) { var id = c && c.id; if (id && typeof id === 'string') str = str.split('"' + id + '"').join('"#c' + i + '"'); });   // a cabinet by its place: one saved without an id gets a new one each time it is read
+  return str;
 }
 function nvfSaved() {   // the saved record of the open project (the list is read again only after it was written)
   if (!S.proj) return null;
@@ -78,20 +86,32 @@ function nvfWcKeep(force) {   // the open project's unsaved changes under its na
       var same = false; try { same = nvfBody(nvfStrip(o)) === nvfBody(S.proj); } catch (e) {}
       if (!same) { NVF.snapAt = o.__tab + '|' + o.updated; try { VER.snap(nvfStrip(o), '', L('neišsaugoti pakeitimai kitame lange', 'unsaved changes in another window')); } catch (e) {} }
     }
-    try { localStorage.setItem(NVF_WC + id, JSON.stringify(Object.assign({}, S.proj, { __tab: NVF.tab, __base: nvfBase().upd || '' }))); NVF.wcAt = id + '|' + S.proj.updated; } catch (e) {}
-  } else if (NVF.wcAt !== id + '|saved') { if (nvfWcMine(nvfWcRaw(id))) nvfWcDrop(id); NVF.wcAt = id + '|saved'; }
+    try { localStorage.setItem(NVF_WC + id, JSON.stringify(Object.assign({}, S.proj, { __tab: NVF.tab, __base: nvfBase().upd || '' }))); NVF.wcAt = id + '|' + S.proj.updated; if (NVF.wcFail === id) { NVF.wcFail = null; nvfPaintSoon(); } }
+    catch (e) { nvfKeepFailed(id); }
+  } else if (NVF.wcAt !== id + '|saved') { if (nvfWcMine(nvfWcRaw(id))) nvfWcDrop(id); NVF.wcAt = id + '|saved'; if (NVF.wcFail === id) NVF.wcFail = null; }
 }
+/* the unsaved changes did not fit in the browser's storage: they are only on this screen. The dot says so (red), once a message,
+   and closing the page asks, as the browser does */
+function nvfKeepFailed(id) {
+  var was = NVF.wcFail === id; NVF.wcFail = id; NVF.wcAt = null; if (was) return;
+  nvfPaintSoon();
+  toast(L('Naršyklės atmintis pilna — neišsaugoti pakeitimai laikomi tik šiame lange. Išsaugokite (' + nvfK('S') + ') arba eksportuokite į failą.', 'Browser storage is full — the unsaved changes are only in this window. Save (' + nvfK('S') + ') or export to a file.'), true);
+}
+function nvfFailed() { return !!S.proj && (NVF.fail === S.proj.id || NVF.wcFail === S.proj.id); }
 window.addEventListener('pagehide', function () { try { nvfWcKeep(true); } catch (e) {} });
+/* the versions' database is opened (made, the first time) as the page starts. Leaving the page keeps a version (VER, app.js);
+   if the database were still to be opened then, a page the browser keeps for Back (its back/forward cache) would be frozen in
+   the middle of it, and every other page of the app would wait for it: no history, no versions kept */
+setTimeout(function () { try { if (typeof VER !== 'undefined' && VER.get) VER.get(''); } catch (e) {} }, 0);
 /* view only (someone else edits it, locks.js): save() keeps nothing, so leaving the page with changes asks, as the browser does */
-window.addEventListener('beforeunload', function (e) { if (S.proj && S.ro && S.roDirty) { e.preventDefault(); e.returnValue = ''; } });
+window.addEventListener('beforeunload', function (e) { try { if (S.proj && (S.ro || NVF.wcFail === S.proj.id) && nvfDirty()) { e.preventDefault(); e.returnValue = ''; } } catch (er) {} });   // and when they did not fit (nvfKeepFailed)
 /* a reload: this tab's own project and its own unsaved changes (another tab may have written dbKurejas.current since, even of
    the same project) */
 (function () {
   var tid = null; try { tid = sessionStorage.getItem('dbKurejas.tab'); } catch (e) {}
   if (!tid) return;
-  var o = nvfWcRaw(tid), mine = o && o.__tab === NVF.tab, w = nvfStrip(o);
-  if (S.proj && S.proj.id === tid && !mine) return;
-  var rec = w ? null : lib().filter(function (r) { return r.id === tid; })[0], p = w || (rec && rec.data);
+  var o = nvfWcRaw(tid), mine = !!o && o.__tab === NVF.tab, rec = lib().filter(function (r) { return r.id === tid; })[0];
+  var p = mine ? nvfStrip(o) : rec ? rec.data : S.proj && S.proj.id === tid ? null : nvfStrip(o);   // dbKurejas.current may be another tab's
   if (!p || !Array.isArray(p.cabinets)) return;
   try { S.proj = nvfNorm(p); S.home = false; } catch (e) { if (window.console) console.error(e); }
 })();
@@ -102,20 +122,22 @@ function nvfBase() {
   if (!S.proj) return null;
   var b = NVF.base; if (b && b.id === S.proj.id) return b;
   var s = nvfSaved(), m = nvfWcRaw(S.proj.id), mb = m && m.__base;
-  if (s.rec && (!mb || mb === s.rec.updated)) b = { id: S.proj.id, body: s.body, upd: s.rec.updated };
-  else b = { id: S.proj.id, body: null, upd: mb || null };   // kept changes of a version since replaced: compared with the newest save
+  if (s.rec && (!mb || mb === s.rec.updated)) b = { id: S.proj.id, body: s.body, upd: s.rec.updated, t: false };
+  else b = { id: S.proj.id, body: null, upd: mb || null, t: true };   // kept changes of a version since replaced: compared with the newest save
   return (NVF.base = b);
 }
-/* unsaved changes: the screen differs from the saved project and from the version it was opened as (one never saved: as soon
-   as it has anything). View only: any change (save() keeps none of them) */
+function nvfTouch(b, body) { if (b && !b.t && b.body != null && body !== b.body) b.t = true; }   // the screen was changed since its base (t: touched)
+/* unsaved changes: the screen differs from the saved project, and was changed since the version it was opened as (an untouched
+   screen of an older save is not changed — it takes the newer one, nvfFollow; once changed, even back to that version, it is
+   compared with the newest save). One never saved: as soon as it has anything; one deleted elsewhere while untouched: not
+   changed. View only the same (save() keeps the changes nowhere but here, locks.js) */
 function nvfDirty() {
   if (!S.proj) return false;
-  if (S.ro) return !!S.roDirty;
   var s = nvfSaved(), b = nvfBase(), c = NVF.cur;
   if (!c || c.obj !== S.proj || c.at !== S.proj.updated || c.gen !== s.gen || c.b !== b) {
-    var d;
-    if (!s.rec) d = nvfHasWork(S.proj);
-    else { var body = nvfBody(S.proj); d = body !== s.body && (b.body == null || body !== b.body); }
+    var d, body = nvfBody(S.proj); nvfTouch(b, body);
+    if (!s.rec) d = nvfHasWork(S.proj) && !(b.body != null && !b.t);
+    else d = body !== s.body && (b.body == null || b.t);
     c = NVF.cur = { obj: S.proj, at: S.proj.updated, gen: s.gen, b: b, dirty: d };
   }
   return c.dirty;
@@ -125,11 +147,11 @@ function nvfDirty() {
 function nvfFollow() {
   if (!S.proj || S.ro) return;
   var s = nvfSaved(); if (!s.rec) return;
-  var b = nvfBase(), body = nvfBody(S.proj);
-  if (body === s.body) { if (b.body !== s.body || b.upd !== s.rec.updated) NVF.base = { id: S.proj.id, body: s.body, upd: s.rec.updated }; return; }
-  if (b.body == null || body !== b.body || s.body === b.body) return;
+  var b = nvfBase(), body = nvfBody(S.proj); nvfTouch(b, body);
+  if (body === s.body) { if (b.body !== s.body || b.upd !== s.rec.updated || b.t) NVF.base = { id: S.proj.id, body: s.body, upd: s.rec.updated, t: false }; return; }
+  if (b.body == null || b.t || s.rec.updated === b.upd) return;   // changed here, or no newer save
   S.proj = nvfNorm(s.rec.data); store('dbKurejas.current', S.proj);
-  NVF.base = { id: S.proj.id, body: s.body, upd: s.rec.updated }; NVF.cur = null;
+  NVF.base = { id: S.proj.id, body: s.body, upd: s.rec.updated, t: false }; NVF.cur = null;
   S.sel = Math.max(0, Math.min(S.sel, S.proj.cabinets.length - 1)); S.confirm = null; NV.secSel = null;
   if (typeof roomSelSync === 'function') roomSelSync();
   NV.hist.id = null; nvHistBase();   // the other save is not a step to undo
@@ -142,7 +164,7 @@ function nvfPaint() {
   nvfWcKeep();
   if (b) b.classList.toggle('nvf-dirty', d && !home);
   var dot = document.getElementById('nvf-dot');
-  if (dot) { dot.title = NVF.fail ? L('Neišsaugota — naršyklės atmintis pilna', 'Not saved — the browser storage is full') : d ? L('Yra neišsaugotų pakeitimų — Išsaugoti (', 'Unsaved changes — Save (') + nvfK('S') + ')' : nvSavedWhere(); dot.className = 'nvf-dot' + (d ? ' on' : '') + (NVF.fail ? ' fail' : ''); }
+  if (dot) { dot.title = nvfFailed() ? L('Neišsaugota — naršyklės atmintis pilna', 'Not saved — the browser storage is full') : d ? L('Yra neišsaugotų pakeitimų — Išsaugoti (', 'Unsaved changes — Save (') + nvfK('S') + ')' : nvSavedWhere(); dot.className = 'nvf-dot' + (d ? ' on' : '') + (nvfFailed() ? ' fail' : ''); }
   var sr = document.querySelector('.nvf-doc .nvf-sr'), srt = d ? L('neišsaugota', 'not saved') : ''; if (sr && sr.textContent !== srt) sr.textContent = srt;   // said by a screen reader
   var nm = home ? '' : String(S.proj.name || '').trim() || L('Be pavadinimo', 'Untitled');
   document.title = (nm ? (d ? '• ' : '') + nm + ' — ' : '') + t('app');
@@ -155,7 +177,22 @@ var NVF_MAC = /Mac|iPhone|iPad/.test(navigator.platform || navigator.userAgent |
 function nvfK(k, shift) { return NVF_MAC ? (shift ? '⇧' : '') + '⌘' + k : 'Ctrl+' + (shift ? 'Shift+' : '') + k; }
 
 /* ----------------------------------------------------------------- save, save as */
-function nvfCloudOn() { var W = window.WorkshopAuth; try { return !!(W && W.signedIn && W.signedIn()); } catch (e) { return false; } }
+function nvfSignedIn() { var W = window.WorkshopAuth; try { return !!(W && W.signedIn && W.signedIn()); } catch (e) { return false; } }
+function nvfCloudSt0() { var C = window.BuilderCloud; try { return C && C.state ? C.state() : ''; } catch (e) { return ''; } }
+function nvfCloudOn() { return nvfSignedIn() && navigator.onLine !== false && nvfCloudSt0() !== 'err'; }   // signed in, the cloud reachable as far as is known
+function nvfCloudOk() { return nvfCloudOn() && nvfCloudSt0() === 'ok' && !NVF.cw; }   // and it has what was saved
+/* a Save, signed in: the cloud follows the list a moment later (cloud.js). "In the cloud" is said only once a sync that started
+   after the Save has come back; a failed one says so */
+window.nvfCloudSt = function (st) {
+  var w = NVF.cw; if (!w) return;
+  if (st === 'sync') { w.phase = 1; return; }
+  if (w.phase !== 1 && st !== 'err') return;   // a sync that started before the Save
+  NVF.cw = null; clearTimeout(w.t);
+  if (st === 'ok') toast(L('Išsaugota ir debesyje', 'Saved in the cloud too') + (w.nm ? ': ' + w.nm : ''));
+  else if (st === 'err') toast(L('Į debesį nusiųsti nepavyko — projektas išsaugotas šiame kompiuteryje (☁ apačioje kairėje).', 'Could not send it to the cloud — the project is saved on this computer (☁ at the bottom left).'), true);
+  else if (st === 'off') toast(L('Į debesį nenusiųsta — reikia prisijungti iš naujo (☁ apačioje kairėje). Projektas išsaugotas šiame kompiuteryje.', 'Not sent to the cloud — sign in again (☁ at the bottom left). The project is saved on this computer.'), true);
+  nvfPaint();
+};
 /* the working copy → the project list (and, signed in, the cloud after it). It is read back: only a project really in the list
    is "saved" (its kept copy dropped, the offer app told). → false: not written · 'other': saved, and a newer save from elsewhere
    that this one replaced is kept as a version · true: saved */
@@ -166,25 +203,28 @@ function nvfWrite() {
     other = true;   // with a label: an automatic version of the same text (the other tab's own) is folded away by the next one; a named version stays
     try { VER.snap(nvfNorm(s.rec.data), L('Išsaugota kitur', 'Saved elsewhere'), L('išsaugota kitur — pakeista vėlesniu išsaugojimu', 'saved elsewhere — replaced by a later save')); } catch (e) {}
   }
-  NVF.fail = false; clearTimeout(libTimer); libSave(); NVF.cur = null;
+  NVF.fail = null; saveFailShown = false; clearTimeout(libTimer); libSave(); NVF.cur = null;   // each Save says it again if it fails
   var id = S.proj.id, r = lib().filter(function (x) { return x.id === id; })[0], ok = false;
   try { ok = !NVF.fail && !!r && nvfBody(r.data) === body; } catch (e) {}
   if (!ok) { if (!NVF.fail) toast(L('Nepavyko išsaugoti — pakeitimai liko šiame lange. Bandykite dar kartą arba eksportuokite į failą.', 'Could not save — the changes are still here. Try again or export to a file.'), true); nvfPaint(); return false; }
   if (nvfWcMine(nvfWcRaw(id))) nvfWcDrop(id);   // another tab's unsaved changes of it stay
-  NVF.wcAt = id + '|saved'; NVF.base = { id: id, body: body, upd: r.updated };
+  NVF.wcAt = id + '|saved'; NVF.base = { id: id, body: body, upd: r.updated, t: false }; if (NVF.wcFail === id) NVF.wcFail = null;
   if (typeof VER !== 'undefined' && VER.flush) VER.flush();
   if (typeof nvoPublishSaved === 'function') nvoPublishSaved();   // the offer app prices the saved project (67-offerfeed.js)
   return other ? 'other' : true;
 }
 /* the live saveFailed() marked the "✓ išsaugota" label, which is gone: the dot says it now, and Save does not say "saved" */
 function saveFailed() {
-  NVF.fail = true; nvfPaint();
+  NVF.fail = S.proj ? S.proj.id : null; nvfPaint();
   if (saveFailShown) return; saveFailShown = true;
   toast(L('Naršyklės atmintis pilna — projektas neišsaugotas. Eksportuokite jį (Failas → Eksportuoti į failą) ir ištrinkite senus projektus.', 'Browser storage is full — the project was not saved. Export it (File → Export to a file) and delete old projects.'), true);
 }
-function nvfSaved1(nm, other) {
+function nvfSaved1(nm, other, wrote) {   // wrote: the list was written now (else nothing had changed)
   if (NVF.fail) return;
-  toast((nvfCloudOn() ? L('Išsaugota — ir debesyje', 'Saved — and in the cloud') : L('Išsaugota šiame kompiuteryje', 'Saved on this computer')) + (nm ? ': ' + nm : '') +
+  var cl = nvfCloudOn(), wait = cl && wrote, has = cl && !wrote && !NVF.cw && nvfCloudSt0() === 'ok';
+  if (wait) { if (NVF.cw) clearTimeout(NVF.cw.t); NVF.cw = { phase: 0, nm: nm, t: setTimeout(function () { NVF.cw = null; nvfPaint(); }, 30000) }; }
+  toast((has ? L('Išsaugota — ir debesyje', 'Saved — and in the cloud') : L('Išsaugota šiame kompiuteryje', 'Saved on this computer')) + (nm ? ': ' + nm : '') +
+    (wait ? L(' — siunčiama į debesį…', ' — sending it to the cloud…') : nvfSignedIn() && !cl ? L(' (debesis dabar nepasiekiamas)', ' (the cloud cannot be reached now)') : '') +
     (other ? L('. Projektą buvo išsaugojęs ir kitas langas ar kompiuteris — ta versija rasite: Failas → Atkurti ankstesnę būseną.', '. Another window or computer had saved it too — that version is under File → Restore an earlier state.') : ''));
 }
 var NVF_WAIT = ['Dar tikrinama, ar projekto neredaguoja kitas žmogus — po akimirkos.', 'Still checking that nobody else is editing it — a moment.'];
@@ -193,9 +233,14 @@ function nvfSave(then) {   // the keys and the menu offer it only in a project; 
   if (S.ro && S.ro.checking) { toast(L(NVF_WAIT[0], NVF_WAIT[1])); return false; }   // locks.js
   if (S.ro) { toast(L('Šį projektą dabar redaguoja kitas žmogus — išsaugokite jį kitu pavadinimu.', 'Someone else is editing this project — save it under another name.'), true); nvfSaveAs(then); return false; }
   if (nvfNeverSaved() || !String(S.proj.name || '').trim()) { nvfSaveAs(then); return false; }
-  var w = true; if (nvfDirty()) w = nvfWrite();   // nothing changed: nothing to write (the list's time and order stay)
+  var k = nvhKey(S.proj.name), sv = nvfSaved();   // renamed (in the bar) to the name another project has: said, as Save as says it
+  if (k !== nvhKey(sv.rec.name) && nvfNameTaken(S.proj.name) && NVF.dupOk !== k) {
+    NVF.dupOk = k; toast(L('Projektas „' + S.proj.name + '“ jau yra — jų failai vadintųsi vienodai. Išsaugokite dar kartą (' + nvfK('S') + '), kad išsaugotumėte vis tiek, arba pakeiskite pavadinimą.', 'A project “' + S.proj.name + '” already exists — their files would be named the same. Save again (' + nvfK('S') + ') to save anyway, or change the name.'), true);
+    return false;
+  }
+  var w = true, wrote = false; if (nvfDirty()) { w = nvfWrite(); wrote = !!w; }   // nothing changed: nothing to write (the list's time and order stay)
   nvfPaint(); if (!w) return false;
-  nvfSaved1('', w === 'other');
+  nvfSaved1('', w === 'other', wrote);
   if (typeof then === 'function') then();
   return false;
 }
@@ -217,16 +262,17 @@ function nvfDoSaveAs() {
   if (nvfNameTaken(nm, copy) && NVF.dupOk !== nvhKey(nm)) { NVF.dupOk = nvhKey(nm); nvfAsErr(L('Projektas tokiu pavadinimu jau yra — jų failai vadintųsi vienodai. Paspauskite „Išsaugoti“ dar kartą, kad išsaugotumėte vis tiek.', 'A project with this name already exists — their files would be named the same. Press “Save” again to save anyway.')); return; }
   if (!copy) { S.proj.name = nm; save(); }
   else {   // the open project becomes the new one; the saved one stays as it was
-    var H = NV.hist, past = H.past.slice(), fut = H.future.slice(), cp = clone(S.proj), tab = S.tab, sel = S.sel, pk = S.picking;
+    var H = NV.hist, past = H.past.slice(), fut = H.future.slice(), cp = clone(S.proj), tab = S.tab, sel = S.sel, pk = S.picking, home0 = !!S.home;
     if (nvfWcMine(nvfWcRaw(S.proj.id))) nvfWcDrop(S.proj.id);   // its unsaved changes went into the new one
     cp.id = uid(); cp.name = nm; cp.updated = new Date().toISOString(); delete cp.prod;
     S.ro = null; S.roDirty = false;
     openProject(cp); S.tab = tab === 'set' ? 'cab' : tab; S.sel = Math.min(sel, Math.max(0, cp.cabinets.length - 1)); S.picking = pk;
+    if (home0) S.home = true;   // asked on the start screen (create, open another): it stays, the command held back goes on from it
     var re = function (x) { try { var q = JSON.parse(x); q.id = cp.id; q.name = nm; delete q.prod; return JSON.stringify(q); } catch (e) { return x; } };
     H.id = cp.id; H.past = past.map(re); H.future = fut.map(re); H.last = nvSnap(); H.at = 0;   // the undo steps go on in the new one, as in any program
   }
   var w = nvfWrite(); NVF.as = null; nvfDlg(); render(); if (!w) { if (as.cancel) as.cancel(); return; }
-  nvfSaved1(nm, w === 'other');
+  nvfSaved1(nm, w === 'other', true);
   if (as.then) as.then();
 }
 function nvfAsErr(msg) {
@@ -254,7 +300,7 @@ function nvfBackCancel() {
   var h = NVF.bk; NVF.bk = null; if (!h) return;
   var same = false; try { same = JSON.stringify(history.state) === JSON.stringify(h.hs); } catch (e) {}
   if (!same) return;
-  NVF.bk = { v: h.v, until: Date.now() + 1500 };
+  NVF.bk = { v: h.v, until: Date.now() + 800 };   // Forward gets there within a moment; a page with nowhere to go Forward lets go soon
   try { history.forward(); } catch (e) { NVF.bk = null; }
 }
 function nvfBackDrop() {
@@ -264,6 +310,7 @@ function nvfBackDrop() {
 }
 function nvfRealView() { return S.home || !S.proj ? { h: 1 } : { p: S.proj.id, t: S.tab, s: S.tab === 'cab' ? S.sel : 0, k: !!S.picking, d: S.tab === 'drw' && S.drwOpen != null ? S.drwOpen : null }; }   // as the view's get()
 window.addEventListener('popstate', function (e) {   // capture: before back.js
+  if (NVF.menu) { NVF.menu = false; nvfDlg(); }   // the File menu closes when the screen changes (it is not a window Back closes)
   var h = NVF.bk; if (!h) return;
   if (!h.until) { var same = false; try { same = JSON.stringify(e.state) === JSON.stringify(h.hs); } catch (er) {} if (!same) nvfBackDrop(); return; }   // Back / Forward again with the question open
   try { if (e.state && e.state.v === JSON.stringify([nvfRealView()])) NVF.bk = null; } catch (er) {}   // Forward after Atšaukti got to the screen shown
@@ -299,18 +346,20 @@ app.addEventListener('click', function (e) {
     nvfLeave(function () { var w = nvfWcGet(v); if (!w) return; if (S.proj) { try { VER.flush(); } catch (er) {} } openProject(w); NVF.cur = null; NVF.base = null; render(); window.scrollTo(0, 0); });
     return;
   }
+  if ((a === 'pdup' || a === 'pjson') && v && (!S.proj || v !== S.proj.id)) {   // a card that says "neišsaugota": its copy and backup are of what it shows
+    var wk = nvfWcGet(v); if (wk) { e.stopPropagation(); e.preventDefault(); NV.hMenu = null; nvfCopyOut(a, wk); render(); return; }
+  }
   if (!S.proj) return;
   var mine = v === S.proj.id;
   if (a === 'popen' && mine) { e.stopPropagation(); e.preventDefault(); S.home = false; S.confirm = null; NV.hMenu = null; render(); window.scrollTo(0, 0); return; }
   if ((a === 'pdup' || a === 'pjson') && mine && nvfDirty()) {
     e.stopPropagation(); e.preventDefault(); NV.hMenu = null;
-    if (a === 'pjson') nvfExport();
-    else { var cp = clone(S.proj); cp.id = uid(); cp.name = (cp.name || '') + ' ' + t('copySfx'); cp.updated = new Date().toISOString(); delete cp.prod; libSet([libRec(cp)].concat(lib())); toast(t('prDupDone')); }
-    render(); return;
+    nvfCopyOut(a, S.proj); render(); return;
   }
   if (!/^(popen|pcreate|psample|pimport)$/.test(a) || !nvfDirty()) return;
   if (a === 'pcreate') { var st = nvhNameState((document.getElementById('np-name') || {}).value || ''); if (st.k === 'need' || (st.k === 'dup' && NV.hDupOk !== st.key)) return; }   // the name is not right yet: 20-home.js says so first, nothing is replaced
   e.stopPropagation(); e.preventDefault();
+  if (a === 'pcreate') NV.pendMats = null;   // the click again takes the materials (70-firstrun.js) — not a create that is cancelled
   nvfLeave(function () { nvfReplay(el, a, v); });
 }, true);
 /* the command the question held back, once answered: on the same button if it is still on the page (the start screen may have
@@ -355,8 +404,22 @@ function nvfOpenRec(id) {
 function nvfImport() {   // the file first: the question about unsaved changes comes only once a file is chosen (cancelling the chooser changes nothing)
   var fi = document.getElementById('nvf-imp');
   if (!fi) { fi = document.createElement('input'); fi.type = 'file'; fi.id = 'nvf-imp'; fi.accept = '.json,application/json'; fi.hidden = true; document.body.appendChild(fi);
-    fi.addEventListener('change', function () { var f = fi.files && fi.files[0]; fi.value = ''; if (f) nvfLeave(function () { if (S.proj) { try { VER.flush(); } catch (e) {} } importFile(f); }); }); }
+    fi.addEventListener('change', function () {
+      var f = fi.files && fi.files[0]; fi.value = ''; if (!f) return;
+      var rd = new FileReader();   // read first: a file that is not a project says so, and nothing is asked or changed
+      rd.onload = function () {
+        var ok = false; try { var d = JSON.parse(rd.result); ok = !!d && Array.isArray(d.cabinets) && (d.app === 'db-kurejas' || !!fromOffer(clone(d))); } catch (e) {}
+        if (!ok) { importFile(f); return; }   // the live import says "not a project file"
+        nvfLeave(function () { if (S.proj) { try { VER.flush(); } catch (e) {} } importFile(f); });
+      };
+      rd.onerror = function () { importFile(f); };
+      rd.readAsText(f);
+    }); }
   fi.click();
+}
+function nvfCopyOut(a, p) {   // a card's ⋯ → Atsarginė kopija (pjson) / Kopijuoti (pdup) of what the card shows
+  if (a === 'pjson') { saveFile(E.safeName(p.name || 'PROJEKTAS') + '_projektas.json', JSON.stringify(p, null, 1)); return; }
+  var cp = clone(p); cp.id = uid(); cp.name = (cp.name || '') + ' ' + t('copySfx'); cp.updated = new Date().toISOString(); delete cp.prod; libSet([libRec(cp)].concat(lib())); toast(t('prDupDone'));
 }
 function nvfExport() {   // what is on the screen
   if (!S.proj) return;
@@ -391,7 +454,7 @@ function nvfDoc() {
   var d = nvfDirty();
   return '<label class="nv-proj nvf-doc" title="' + esc(L('Projekto pavadinimas — juo vadinamos CNC programos ir failai', 'Project name — the CNC programs and files are named after it')) + '">' +
     '<input id="projname" type="text" data-bind="p.name" value="' + esc(S.proj.name) + '" placeholder="' + esc(t('projPh')) + '" autocomplete="off" spellcheck="false"' + (S.proj.name ? '' : ' aria-invalid="true"') + '>' +
-    '<i id="nvf-dot" class="nvf-dot' + (d ? ' on' : '') + (NVF.fail ? ' fail' : '') + '" title="' + esc(NVF.fail ? L('Neišsaugota — naršyklės atmintis pilna', 'Not saved — the browser storage is full') : d ? L('Yra neišsaugotų pakeitimų — Išsaugoti (', 'Unsaved changes — Save (') + nvfK('S') + ')' : nvSavedWhere()) + '"></i>' +
+    '<i id="nvf-dot" class="nvf-dot' + (d ? ' on' : '') + (nvfFailed() ? ' fail' : '') + '" title="' + esc(nvfFailed() ? L('Neišsaugota — naršyklės atmintis pilna', 'Not saved — the browser storage is full') : d ? L('Yra neišsaugotų pakeitimų — Išsaugoti (', 'Unsaved changes — Save (') + nvfK('S') + ')' : nvSavedWhere()) + '"></i>' +
     '<span class="nvf-sr" aria-live="polite">' + (d ? L('neišsaugota', 'not saved') : '') + '</span></label>';
 }
 
@@ -429,9 +492,9 @@ function nvfAsHtml() {
 }
 function nvfAskHtml() {
   var s = S.proj ? nvfSaved() : null, rec = s && s.rec, nm = S.proj && (String(S.proj.name || '').trim() || (rec && String(rec.name || '').trim())), q = nm ? '„' + esc(nm) + '“' : '', qe = nm ? '“' + esc(nm) + '”' : '';
-  var txt = S.ro ? L('Projektą ' + q + ' dabar redaguoja kitas žmogus — jūsų pakeitimus galima išsaugoti tik kitu pavadinimu. Jei neišsaugosite, juos rasite: Failas → Atkurti ankstesnę būseną.', 'Someone else is editing ' + (qe || 'this project') + ' — your changes can only be saved under another name. If you do not save them, they are under File → Restore an earlier state.')
+  var txt = S.ro ? L((nm ? 'Projektą ' + q : 'Šį projektą') + ' dabar redaguoja kitas žmogus — jūsų pakeitimus galima išsaugoti tik kitu pavadinimu. Jei neišsaugosite, juos rasite: Failas → Atkurti ankstesnę būseną.', 'Someone else is editing ' + (qe || 'this project') + ' — your changes can only be saved under another name. If you do not save them, they are under File → Restore an earlier state.')
     : !rec ? L((nm ? 'Projektas ' + q : 'Šis projektas') + ' neišsaugotas — projektų sąraše jo nėra. Jei neišsaugosite, jis bus išmestas.', (qe || 'This project') + ' is not saved — it is not in the project list. If you do not save it, it is thrown away.')
-    : L('Projekte ' + q + ' yra neišsaugotų pakeitimų. Jei neišsaugosite, jie nedings — juos rasite: Failas → Atkurti ankstesnę būseną.', qe + ' has unsaved changes. If you do not save them they are not lost — they are under File → Restore an earlier state.');
+    : L((nm ? 'Projekte ' + q : 'Šiame projekte') + ' yra neišsaugotų pakeitimų. Jei neišsaugosite, jie nedings — juos rasite: Failas → Atkurti ankstesnę būseną.', (qe || 'This project') + ' has unsaved changes. If you do not save them they are not lost — they are under File → Restore an earlier state.');
   return '<div class="nvf-dlg nvf-askdlg" role="alertdialog" aria-modal="true" aria-labelledby="nvf-ask-h" aria-describedby="nvf-ask-d"><div class="nvf-dh"><h2 id="nvf-ask-h">' + L('Išsaugoti pakeitimus?', 'Save the changes?') + '</h2></div>' +
     '<div class="nvf-db"><p id="nvf-ask-d">' + txt + '</p>' +
     '<div class="nvf-acts"><button type="button" class="btn" data-nvf="cancel">' + L('Atšaukti', 'Cancel') + '</button><span class="nv-grow"></span><button type="button" class="btn" data-nvf="drop">' + L('Neišsaugoti', 'Don’t save') + '</button><button type="button" class="btn pri" data-nvf="keep">' + L('Išsaugoti', 'Save') + '</button></div></div></div>';
@@ -439,6 +502,7 @@ function nvfAskHtml() {
 function nvfLayer() {
   var box = document.getElementById('nvf-layer');
   if (!box) { box = document.createElement('div'); box.id = 'nvf-layer'; document.body.appendChild(box); box.addEventListener('click', nvfClick); box.addEventListener('input', nvfInput); }   // its keys: the window listener below
+  if (NVF.bk && !NVF.bk.until) box.setAttribute('data-back-ignore', ''); else box.removeAttribute('data-back-ignore');   // held for a Back: back.js adds no step for the question or the Save as it leads to
   return box;
 }
 function nvfDlg() {
@@ -524,6 +588,25 @@ function nvfCmdKey(e) {
   return true;
 }
 document.addEventListener('keydown', nvfCmdKey, true);
+/* the versions window (the live verOpen / verPaint, file_patches.py): the focus goes into it and back when it closes; keys act on
+   it only — Esc closes it, Tab stays in it, nothing behind it (undo, Save, Open) sees them */
+var NVF_VERB = null;
+function nvfVerFocus(el, sel) {
+  if (el.contains(document.activeElement)) return;
+  var f = (sel && el.querySelector(sel)) || el.querySelector('#ver-label') || el.querySelector('[data-vact=close]'); if (f) { try { f.focus(); } catch (e) {} }
+}
+function nvfVerBack() {
+  var b = NVF_VERB; NVF_VERB = null; if (!(b && b.isConnected && b !== document.body)) b = document.getElementById('nvf-file');
+  if (b && b.focus) { try { b.focus(); } catch (e) {} }
+}
+window.addEventListener('keydown', function (e) {
+  var el = document.getElementById('verdlg'); if (!el || NVF.ask || NVF.as || NVF.open || NVF.menu) return;
+  e.stopImmediatePropagation();
+  if ((e.ctrlKey || e.metaKey) && /^[sozy]$/i.test(e.key || '') && !(e.target && e.target.id === 'ver-label' && /^[zy]$/i.test(e.key))) e.preventDefault();
+  if (e.key === 'Escape') { e.preventDefault(); verClose(); return; }
+  if (e.key === 'Enter' && e.target && e.target.id === 'ver-label') { e.preventDefault(); verClick({ target: el.querySelector('[data-vact=save]') }); return; }
+  if (e.key === 'Tab') { var fs = [].slice.call(el.querySelectorAll('button:not(:disabled), input')), i0 = fs.indexOf(document.activeElement); if (fs.length) { e.preventDefault(); fs[(i0 + (e.shiftKey ? -1 : 1) + fs.length) % fs.length].focus(); } }
+}, true);
 /* while a dialog or the File menu is open, keys act on it only: nothing behind it (undo, the page's own keys) sees them —
    typing in its fields still types */
 window.addEventListener('keydown', function (e) {

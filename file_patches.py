@@ -4,6 +4,13 @@
 # has unsaved changes asks first (15-file.js catches the clicks; the Back button asks here). The working copy
 # (dbKurejas.current) is still kept after every change, as before.
 PATCHES = [
+    # the versions window behaves as the other dialogs (15-file.js nvfVerFocus): the focus goes into it and back
+    ('app', "function verClose() { VD.pid = null; var el = document.getElementById('verdlg'); if (el) el.remove(); }",
+            "function verClose() { VD.pid = null; var el = document.getElementById('verdlg'); if (el) el.remove(); nvfVerBack(); }"),
+    ('app', "el.setAttribute('aria-modal', 'true'); document.body.appendChild(el);",
+            "el.setAttribute('aria-modal', 'true'); NVF_VERB = document.activeElement; document.body.appendChild(el);"),
+    ('app', "  el.innerHTML = h + '</div></div>';",
+            "  var vf = document.activeElement && el.contains(document.activeElement) && document.activeElement.id ? '#' + document.activeElement.id : null;\n  el.innerHTML = h + '</div></div>'; nvfVerFocus(el, vf);"),
     ('app', "    case 'home': if (S.proj) { clearTimeout(libTimer); libSave(); } S.home = true; S.confirm = null; window.scrollTo(0, 0); break;",
             "    case 'home': S.home = true; S.confirm = null; window.scrollTo(0, 0); break;   /* builder2: the working copy stays as it is (15-file.js) */"),
     ('app', "    case 'pnew': if (S.proj) { clearTimeout(libTimer); libSave(); VER.flush(); } S.home = true;",

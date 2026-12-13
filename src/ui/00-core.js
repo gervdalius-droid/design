@@ -67,10 +67,27 @@ function nvCounts(list) {
 function nvWorst(list) { var n = nvCounts(list); return n.error ? 'error' : n.todo ? 'todo' : n.warn ? 'warn' : 'ok'; }
 
 /* ----------------------------------------------------------------- undo / redo over the whole project
-   Every save() notes the project as text; quick bursts (typing) fold into one step. The material look
-   (texture photos) and the time stamp are left out: they are large / not an edit. */
-function nvSnap() { var p = S.proj; return JSON.stringify(p, function (k, v) { return this === p && (k === 'look' || k === 'updated') ? undefined : v; }); }
-function nvHistBase() { var H = NV.hist; if (S.proj && H.id !== S.proj.id) { H.id = S.proj.id; H.past = []; H.future = []; H.last = nvSnap(); H.at = 0; } }
+   Every save() notes the project as text; quick bursts (typing) fold into one step. The time stamp is left out (not an edit);
+   the material look (texture photos — large) is kept once per look and a step names it by its fingerprint, so a new photo or
+   colour is a step to undo too. */
+var NV_LOOKS = {};
+function nvLookKey(look) {
+  if (look === undefined || look === null) return '';
+  var j = JSON.stringify(look), h1 = 5381, h2 = 52711; for (var i = 0; i < j.length; i++) { var ch = j.charCodeAt(i); h1 = (h1 * 33) ^ ch; h2 = (h2 * 33) ^ ch; }
+  var k = 'look:' + (h1 >>> 0).toString(36) + (h2 >>> 0).toString(36) + j.length; NV_LOOKS[k] = j; return k;
+}
+/* cutouts drawn in an earlier builder2 (c.nvCuts) → the live app's part operations (c.sketch). The ids are made from the
+   cutout's place, so the saved project read again converts the same way and is not "changed" (15-file.js nvfNorm) */
+function nvCutsConv(p) {
+  ((p && p.cabinets) || []).forEach(function (c, ci) {
+    if (!c || !c.nvCuts) return; c.sketch = c.sketch || {};
+    Object.keys(c.nvCuts).forEach(function (k, ki) { (c.nvCuts[k] || []).forEach(function (q, i) {
+      var id = 900000000 + ci * 10000 + ki * 500 + i, dr = q.k === 'circ' && E.R.drills.top.indexOf(+q.d) >= 0;
+      (c.sketch[k] = c.sketch[k] || []).push(q.k === 'circ' ? { id: id, t: 'circle', x: q.x, y: q.y, r: q.d / 2, op: dr ? 'drill' : 'in', face: 'A', through: true } : { id: id, t: 'rect', x: q.x, y: q.y, w: q.w, h: q.h, op: 'in', face: 'A', through: true }); }); });
+    delete c.nvCuts; });
+}
+function nvSnap() { var p = S.proj, q = Object.assign({}, p, { look: nvLookKey(p.look) }); delete q.updated; return JSON.stringify(q); }   // every step names its look ('' = none)
+function nvHistBase() { var H = NV.hist; if (S.proj && H.id !== S.proj.id) { H.id = S.proj.id; H.past = []; H.future = []; NV_LOOKS = {}; H.last = nvSnap(); H.at = 0; } }
 function nvHistNote() {
   var H = NV.hist; if (H.mute || !S.proj) return;
   if (H.id !== S.proj.id) { nvHistBase(); return; }
@@ -81,7 +98,8 @@ function nvHistNote() {
 }
 function nvRestore(s) {
   var H = NV.hist, look = S.proj.look, p = JSON.parse(s);
-  if (look !== undefined) p.look = look;
+  if (typeof p.look === 'string') { var lj = NV_LOOKS[p.look]; if (lj) p.look = JSON.parse(lj); else if (p.look) p.look = look; else delete p.look; }   // the step's own look
+  else if (look !== undefined && p.look === undefined) p.look = look;   // a step noted before looks were kept
   p.cabinets = (p.cabinets || []).map(normCab); S.proj = p;
   S.sel = Math.max(0, Math.min(S.sel, p.cabinets.length - 1)); S.confirm = null; S.jcheck = false; S.echeck = false; NV.secSel = null;
   if (typeof roomSelSync === 'function') roomSelSync();
@@ -98,7 +116,11 @@ function nvRedo() { var H = NV.hist; if (typeof nvpIs === 'function' && nvpIs(S.
 function save() {
   if (!S.proj) return;
   if (typeof nvpGuard === 'function' && nvpGuard()) return;   // produced and locked (65-produced.js) — also while only viewing
-  if (S.ro) { S.roDirty = true; return; }   // view only / not yet confirmed that nobody else edits it (locks.js)
+  if (S.ro) {   // view only / not yet confirmed that nobody else edits it (locks.js): the change stays on this screen only. It can be
+    nvHistNote();   // undone, and it is a change only if the project now differs from the saved one (looking at it is not)
+    if (typeof nvfDirty === 'function') { NVF.cur = null; S.roDirty = nvfDirty(); nvfPaintSoon(); } else S.roDirty = true;
+    return;
+  }
   VER.touched();
   clearTimeout(clibTimer); clibTimer = setTimeout(clibSync, 300);
   if (S.tab !== 'room' && S.roomUndo && S.roomUndo.length) S.roomUndo = [];
@@ -159,8 +181,9 @@ function nvStageBadge(k) {
 NVLIVE.stagebadge = function (c, inf, arg) { return nvStageBadge(arg); };
 /* where the project is kept: signed in to the workshop cloud, or only in this browser — "saved" alone hid that */
 function nvSavedWhere() {
-  var W = window.WorkshopAuth, on = false; try { on = !!(W && W.signedIn && W.signedIn()); } catch (e) {}
-  return on ? L('išsaugota debesyje', 'saved in the cloud') : L('išsaugota šiame kompiuteryje', 'saved on this computer');
+  if (typeof nvfCloudOk === 'function' && nvfCloudOk()) return L('išsaugota debesyje', 'saved in the cloud');
+  if (typeof NVF !== 'undefined' && NVF.cw) return L('išsaugota šiame kompiuteryje, siunčiama į debesį', 'saved on this computer, sending it to the cloud');
+  return L('išsaugota šiame kompiuteryje', 'saved on this computer') + (typeof nvfSignedIn === 'function' && nvfSignedIn() ? L(' (debesis nepasiekiamas)', ' (the cloud cannot be reached)') : '');
 }
 function nvHeader() {
   var st = nvStageOf(S.tab);
@@ -204,12 +227,7 @@ function render() {
   // joints have one place: the topic "Jungtys" (49-joints.js)
   nvHistBase();
   if (window.DBLook) window.DBLook.set(S.proj.look);
-  S.proj.cabinets.forEach(function (c) {   // cutouts drawn in an earlier builder2 (c.nvCuts) → the live app's part operations (c.sketch)
-    if (!c.nvCuts) return; c.sketch = c.sketch || {};
-    Object.keys(c.nvCuts).forEach(function (k) { (c.nvCuts[k] || []).forEach(function (q, i) {
-      var id = Date.now() % 1e9 + i + Math.floor(Math.random() * 1e6), dr = q.k === 'circ' && E.R.drills.top.indexOf(+q.d) >= 0;
-      (c.sketch[k] = c.sketch[k] || []).push(q.k === 'circ' ? { id: id, t: 'circle', x: q.x, y: q.y, r: q.d / 2, op: dr ? 'drill' : 'in', face: 'A', through: true } : { id: id, t: 'rect', x: q.x, y: q.y, w: q.w, h: q.h, op: 'in', face: 'A', through: true }); }); });
-    delete c.nvCuts; });
+  nvCutsConv(S.proj);
   var cabInfo = S.proj.cabinets.map(function (c, i) { return buildOne(i); });
   cabInfo.forEach(function (inf, i) {   // a plinth fitted by its gaps: its row's length and height as the cabinet makes them
     var pl = inf && inf.r && inf.r.visual && inf.r.visual.plinth, c = S.proj.cabinets[i], k = pl && pl.fit ? plinthIdx(c) : -1; if (k < 0) return;

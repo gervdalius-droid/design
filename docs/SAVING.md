@@ -26,7 +26,10 @@ The top bar of a project, left to right:
 - **Atkurti ankstesnę būseną…** — the version history (it was the 🕘 button)
 - **Debesis: prisijungti… / atsijungti…** — the workshop sign-in (the cloud chip at the bottom left does the same)
 
-The menu: arrows, Home / End, Esc; Tab leaves it. The dialogs keep the focus inside, Esc closes them, Enter confirms.
+The menu: arrows, Home / End, Esc; Tab leaves it; Back closes it. The dialogs — the version history too — keep the focus
+inside, Esc closes them, Enter confirms, and nothing behind them (undo, Save, Open) sees a key. Undo covers every change,
+a material's photo or colour too (each look is kept once, a step names it by its fingerprint — `NV_LOOKS`); a project just
+made has nothing to undo.
 
 ## Two copies of the open project
 
@@ -37,7 +40,8 @@ The menu: arrows, Home / End, Esc; Tab leaves it. The dialogs keep the focus ins
   start screen marks every project with kept unsaved changes "neišsaugota". Save, "Neišsaugoti" and deleting the project
   take the kept copy away — only the one this tab kept: the same project with unsaved changes in another tab keeps its own,
   and a tab whose copy another tab's Save took away writes it again. A kept copy carries the tab that kept it and the saved
-  version it was changed from; a reload takes the tab's own copy, even when another tab wrote `dbKurejas.current` since.
+  version it was changed from; a reload takes the tab's own copy, and a tab with no unsaved changes of its own the saved
+  project — never `dbKurejas.current`, which another tab may have written since.
   Another tab's unsaved changes of the same project that this tab's take the place of are kept as a version first.
 - **The saved project** — the project list (`dbKurejas.lib`) and, when signed in, the cloud (`cloud.js` pushes whatever
   is written to the list). Other computers, Nesting and the project cards read this one. It changes only on:
@@ -46,28 +50,43 @@ The menu: arrows, Home / End, Esc; Tab leaves it. The dialogs keep the focus ins
     (the card's ⋯, the view-only lock's "copy"), a version copied out of the history;
   - marking a project as produced, taking the mark off, and its new version (`65-produced.js`).
 
-"Unsaved changes" means the working copy is neither the saved project nor the saved version it was opened as. A newer
-save from elsewhere — another tab, the cloud's pull, another computer — is not a change of this screen: a screen with no
-changes of its own takes the newer save at once, as a program reloads a file changed elsewhere (no dot, nothing to undo
-into); a screen with changes keeps them, and its Save keeps the other save as a version first ("išsaugota kitur — pakeista
-vėlesniu išsaugojimu") and says where it is. So neither Save nor the question's default ever writes an older copy over a
-newer one unrecoverably. The copies are compared as the app fills them in by
-itself — the cabinets as `openProject()` reads them (`normCab`) and the layout the Layout stage makes the first time it is
-shown (`room.js` `ensure`) — so looking at a project is never a change to it. Undo back to the saved state takes the dot
-away. A project the list does not have (deleted on another computer) has the dot as soon as it has anything; Save then goes
-through Save as.
+"Unsaved changes" means the working copy is not the saved project and was changed since the saved version it was opened
+as. A newer save from elsewhere — another tab, the cloud's pull, another computer — is not a change of this screen: a
+screen not changed since it was opened (or saved) takes the newer save at once, as a program reloads a file changed
+elsewhere (no dot, nothing to undo into). A screen once changed keeps what it shows — even undone back to how it was
+opened, it is then compared with the newer save, so the dot stays and Save writes it — and its Save keeps the other save
+as a named version first ("Išsaugota kitur", "išsaugota kitur — pakeista vėlesniu išsaugojimu") and says where it is. So
+neither Save nor the question's default ever writes an older copy over a newer one unrecoverably, and nothing says
+"saved" that is not. The copies are compared as the app fills them in by itself — the cabinets as `openProject()` reads
+them (`normCab`; a cabinet saved without an id is compared by its place, as it gets a new id each time it is read), a
+material look as `openProject()` keeps it, cutouts drawn in an earlier builder2 converted alike (`nvCutsConv`), and the
+layout the Layout stage makes the first time it is shown (`room.js` `ensure`) — so opening or looking at a project is
+never a change to it. Undo back to the saved state takes the dot away. A project the list does not have (deleted in
+another tab or on another computer) is a change only once it is changed here (then Save goes through Save as); untouched,
+it is not kept back, so a deleted project does not return.
 
 Save with nothing changed writes nothing (the list's order and times stay). Save reads the list back: only a project
-really in it is "saved" — its kept copy dropped, the offer app told. If the browser storage is full, the dot turns red,
-Save says so and not "saved", and the unsaved changes stay kept (`saveFailed()` is overridden).
+really in it is "saved" — its kept copy dropped, the offer app told. Renamed in the bar to the name another project has,
+Save says so first (their files would be named the same) and saves on the second Save, as Save as does. If the browser
+storage is full, the dot turns red, each Save says so and not "saved", and the unsaved changes stay kept
+(`saveFailed()` is overridden); the red dot is that project's — another project opened is not marked. When even the kept
+copy does not fit (`nvfKeepFailed`), the dot is red, a message says the changes are only in this window, and closing the
+page asks as the browser does. Signed in, the cloud follows the list a moment later (`cloud.js`), so Save says "Išsaugota
+šiame kompiuteryje — siunčiama į debesį…" and, once a sync that started after it has come back, "Išsaugota ir debesyje" —
+or that sending failed (`nvfCloudSt`, called by `cloud.js`). The dot's words say "išsaugota debesyje" only then. Offline
+or after a failed sync: "šiame kompiuteryje (debesis nepasiekiamas)".
 
-View only (someone else edits the project, `locks.js`): the live `save()` keeps nothing, so every change has the dot, the
-title's "•" and the question when leaving; closing the page asks as the browser does.
+View only (someone else edits the project, `locks.js`): the live `save()` keeps the change only on this screen, so a
+change has the dot, the title's "•", the question when leaving and the browser's question when the page closes; it can be
+undone. It is a change only if the project differs from the saved one — opening the Layout or Drawings stage is not, and
+the screen keeps following the editor's saves. Losing the lock with unsaved changes keeps the dot; leaving the project
+(⌂) keeps them as the project's unsaved changes ("neišsaugota"). Getting the lock with unsaved changes kept from before
+keeps them (a newer save in the cloud is kept as a version by Save, as above).
 
 ## Leaving a project with unsaved changes
 
-Opening another project (a card, the menu, Ctrl+O, Back), creating one, the example and import (once a file is chosen:
-cancelling the file chooser changes nothing) ask first:
+Opening another project (a card, the menu, Ctrl+O, Back), creating one, the example and import (once a project file is
+chosen: cancelling the file chooser, or a file that is not a project, changes nothing and asks nothing) ask first:
 
 > **Išsaugoti pakeitimus?** — Projekte „…“ yra neišsaugotų pakeitimų. Jei neišsaugosite, pakeitimai nedings — juos
 > rasite: Failas → Atkurti ankstesnę būseną.
@@ -75,10 +94,11 @@ cancelling the file chooser changes nothing) ask first:
 
 A project not in the list (never saved, or deleted elsewhere) is said to be thrown away by "Neišsaugoti" — it is. A
 project someone else edits says its changes can only be saved under another name. A saved project whose name was cleared
-is named by its saved name. While the question (or any dialog, or the File menu) is open, keys act on it only — Ctrl+Z
+is named by its saved name, one with no name at all "Šiame projekte…". While the question (or any dialog, or the File menu) is open, keys act on it only — Ctrl+Z
 and the page's own keys do not reach the project behind it.
 
-- **Išsaugoti** saves (a project never saved goes through Save as first), then goes on.
+- **Išsaugoti** saves (a project never saved goes through Save as first), then goes on. Saved as a copy under another
+  name from the start screen (create, open another), the start screen stays and the command goes on from it.
 - **Neišsaugoti** keeps the changes as a version ("neišsaugoti pakeitimai"), puts the working copy back to the saved
   project (nothing left to undo into), then goes on. The command held back runs even if the start screen was drawn again
   meanwhile.
@@ -90,13 +110,14 @@ view in `file_patches.py`): while the question is open the view tells `shared/ba
 is neither re-labelled nor a new one added. Išsaugoti / Neišsaugoti: that project opens; the next Back goes on to the step
 before it, Forward comes back to the project left. Atšaukti (or Esc): Forward takes the browser back to the project's own
 step, as if Back had not been pressed — Back asks again. Back or Forward again with the question open: the question goes,
-the browser goes where it was sent (the unsaved changes stay kept). Before, `back.js` labelled the step with the screen that
+the browser goes where it was sent (the unsaved changes stay kept). The Save as that Išsaugoti may lead to adds no step
+either (the layer is `data-back-ignore` while a Back is held), so Forward still comes back after it. Before, `back.js` labelled the step with the screen that
 stayed and pushed a new one when the screen changed: Back then went back to the project just left, Forward was lost, and
 after Atšaukti a Forward press did nothing.
 
 The start screen does not ask: the open project's card shows the working copy (its cabinets, its pictures),
 says "atidarytas" and "neišsaugota", and opens it again. Its ⋯ → Kopijuoti / Atsarginė kopija take the working copy too —
-what the card shows.
+what the card shows; so do those of any card that says "neišsaugota" (its kept unsaved changes).
 
 ## Save as
 
