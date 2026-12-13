@@ -26,6 +26,9 @@ ROOT = os.path.dirname(os.path.dirname(HERE))
 sys.path.insert(0, os.path.join(ROOT, 'tools')); sys.path.insert(0, HERE)
 from cdp import Chrome
 import cloudmock
+if os.environ.get('NV_CLOUD'):   # another stand-in with cloudmock's interface (e.g. real Postgres + PostgREST): its file
+    import importlib.util
+    _spec = importlib.util.spec_from_file_location('nv_cloud', os.environ['NV_CLOUD']); cloudmock = importlib.util.module_from_spec(_spec); _spec.loader.exec_module(cloudmock)
 
 URL = os.environ.get('NV_URL') or 'http://127.0.0.1:8765/index.html'   # NV_URL: a deployed copy (served locally) instead
 BLANK = URL.rsplit('/', 1)[0] + '/tools/blank.html'
