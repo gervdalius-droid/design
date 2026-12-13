@@ -12,14 +12,14 @@ The top bar of a project, left to right:
 |---|---|
 | ⌂ | the start screen (all projects). It never asks: the open project stays as it is, with its unsaved changes. On the start screen ⌂ goes to all the workshop's apps (`/hub/shopfloor/`), as the offer app's ⌂ does. |
 | **Failas** | the File menu (below) |
-| 💾 | Išsaugoti — Ctrl+S (⌘S on a Mac) |
-| ↶ ↷ | undo / redo — Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y |
+| 💾 | Išsaugoti — Ctrl+S (⌘S on a Mac). The shortcuts work in any keyboard layout (a Russian one too: the key's place). |
+| ↶ ↷ | undo / redo — Ctrl+Z, Ctrl+Shift+Z / Ctrl+Y. They follow typing at once; pressed while typing in a field, the field is left first and its value is the step undone. A number typed is kept as the number at once (not its text until the field is left), so Save, then leaving the field, is no change and one number is one step. |
 | the name | the project's name, typed in place. A **dot** after it while there are unsaved changes; the page title then starts with "•". |
 
 **Failas** (on the start screen too; what needs an open project is greyed out there):
 
 - **Naujas projektas** — the start screen's "new project" card (the name comes first: the CNC files are named after it)
-- **Atidaryti…** — Ctrl+O. A search field and every saved project, newest first; "Iš failo…" imports a `.json`
+- **Atidaryti…** — Ctrl+O. A search field and every saved project, newest first (↑ ↓ move through them, Enter opens); "Iš failo…" imports a `.json`
 - **Naujausi** — the six newest; ✓ on the open one, "neišsaugota" when it has unsaved changes
 - **Išsaugoti** — Ctrl+S · **Išsaugoti kaip…** — Ctrl+Shift+S
 - **Importuoti iš failo (.json)…** · **Eksportuoti į failą (.json)** (what is on the screen)
@@ -43,6 +43,11 @@ made has nothing to undo.
   version it was changed from; a reload takes the tab's own copy, and a tab with no unsaved changes of its own the saved
   project — never `dbKurejas.current`, which another tab may have written since.
   Another tab's unsaved changes of the same project that this tab's take the place of are kept as a version first.
+  Which tabs are open: each marks itself (`dbKurejas.alive.<tab>`, renewed every half minute, taken away when its page goes —
+  a reload too). A duplicated tab (the browser copies `sessionStorage`) finds the other one's mark and takes a name of its
+  own, so the two never count as one. A new tab opens the last project as saved, not another open tab's unsaved changes;
+  the changes kept by a tab now closed it takes up as its own, as that project's card would. A reload on the start screen
+  stays on the start screen.
 - **The saved project** — the project list (`dbKurejas.lib`) and, when signed in, the cloud (`cloud.js` pushes whatever
   is written to the list). Other computers, Nesting and the project cards read this one. It changes only on:
   - Išsaugoti / Išsaugoti kaip…;
@@ -99,7 +104,8 @@ and the page's own keys do not reach the project behind it.
 
 - **Išsaugoti** saves (a project never saved goes through Save as first), then goes on. Saved as a copy under another
   name from the start screen (create, open another), the start screen stays and the command goes on from it.
-- **Neišsaugoti** keeps the changes as a version ("neišsaugoti pakeitimai"), puts the working copy back to the saved
+- **Neišsaugoti** keeps the changes as a version ("neišsaugoti pakeitimai"; a project with no cabinets as a named one, which
+  the history keeps), puts the working copy back to the saved
   project (nothing left to undo into), then goes on. The command held back runs even if the start screen was drawn again
   meanwhile.
 - **Atšaukti** stays (a project the held-back "create" would have made is not made, nor are its materials kept for
@@ -109,7 +115,8 @@ Back to another project asks as well, and the browser's history goes on as in a 
 view in `file_patches.py`): while the question is open the view tells `shared/back.js` the screen Back went to, so the step
 is neither re-labelled nor a new one added. Išsaugoti / Neišsaugoti: that project opens; the next Back goes on to the step
 before it, Forward comes back to the project left. Atšaukti (or Esc): Forward takes the browser back to the project's own
-step, as if Back had not been pressed — Back asks again. Back or Forward again with the question open: the question goes,
+step, as if Back had not been pressed — Back asks again; after Forward it goes back the same way, and Forward asks again
+(the browser's step numbers, which `back.js` keeps in each step, tell Back from Forward). Back or Forward again with the question open: the question goes,
 the browser goes where it was sent (the unsaved changes stay kept). The Save as that Išsaugoti may lead to adds no step
 either (the layer is `data-back-ignore` while a Back is held), so Forward still comes back after it. Before, `back.js` labelled the step with the screen that
 stayed and pushed a new one when the screen changed: Back then went back to the project just left, Forward was lost, and
@@ -122,12 +129,17 @@ what the card shows; so do those of any card that says "neišsaugota" (its kept 
 ## Save as
 
 The name field is filled in with the project's name. No name is refused under the field; a name another project has
-(the same file names — `nvhKey`) is said once, and a second press saves anyway, as on the start screen.
+(the same file names — `nvhKey`) is said once, and a second press saves anyway, as on the start screen. Save (Ctrl+S)
+after renaming the project in the bar to such a name says it the same way, once for that project and name; Išsaugoti in the
+question before leaving saves and goes on, and says it after.
 
-- the same name (or a project never saved): saves this project;
+- the same name (or a project never saved, or one saved without a name): saves this project, with the name;
 - another name, or a produced project, or one someone else edits: a new project (a new id, without a production mark)
   with everything on the screen is saved and stays open; the project it came from stays as it was saved. The open
   project's own saved name then counts as taken. The undo steps go on in the new project, as in any program.
+
+If the list cannot be written (the browser's storage full), the project before stays open as it was, with its unsaved
+changes, and the dialog stays with the reason under the field.
 
 While someone else edits the project (view only, `locks.js`), Save offers Save as: the copy is a project of its own.
 While the lock is still being checked, Save and Save as wait ("po akimirkos") — nothing is claimed saved.
@@ -139,6 +151,15 @@ the named ones. Restoring a version into the open project now puts it on the scr
 undo step (Undo: what was there, Redo: the version); Save writes it. Restoring a version of a project that is not open
 writes the list as before; that project's kept unsaved changes become a version first, so the restored one shows. Versions are written one at a time — two at once read the same list, and the second one's write took the first
 one away (`file_patches.py`).
+
+The versions window merges a version's own copy with the cloud's copy of it — only those: the same second and the same content
+(it merged any two kept in the same second, and "Neišsaugoti" keeps the changes and then the project left a millisecond
+apart, so the changes the question promised were not shown). "Neišsaugoti" also takes the place of the version kept on
+leaving, so the saved project is not kept once more on top of it.
+
+The versions' database (IndexedDB) is opened as the page starts (`15-file.js`). Leaving the page keeps a version; if the
+database were opened only then, a page the browser keeps for Back (the back/forward cache) was frozen half-way through
+making it, and every other page of the app waited for it — no history, no versions kept — until the browser dropped it.
 
 ## The live app's corrections (`file_patches.py`)
 

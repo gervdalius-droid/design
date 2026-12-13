@@ -20,7 +20,25 @@
    ===================================================================== */
 var NVF = { gen: 0, saved: null, cur: null, menu: false, ask: null, as: null, open: null, pass: false, dupOk: null, pt: null, fail: false, back: null, wcAt: null,
   base: null, ft: null, snapAt: null,
-  tab: (function () { try { var k = sessionStorage.getItem('dbKurejas.tabId'); if (!k) { k = Math.random().toString(36).slice(2, 10); sessionStorage.setItem('dbKurejas.tabId', k); } return k; } catch (e) { return 'tab'; } })() };
+  tab: (function () { try { var k = sessionStorage.getItem('dbKurejas.tabId');   // a duplicated tab has the other one's sessionStorage: that tab still open → a name of its own
+    if (!k || nvfAlive(k)) { k = Math.random().toString(36).slice(2, 10); sessionStorage.setItem('dbKurejas.tabId', k); } return k; } catch (e) { return 'tab'; } })() };
+/* which tabs are open: each marks itself (dbKurejas.alive.<tab>, renewed every half minute) and takes the mark away when its
+   page goes (a reload too). A mark not renewed for 3 minutes is of a tab gone without saying so */
+function nvfAlive(t) { try { var a = +localStorage.getItem('dbKurejas.alive.' + t); return a > 0 && Date.now() - a < 180000; } catch (e) { return false; } }
+function nvfBeat() { try { localStorage.setItem('dbKurejas.alive.' + NVF.tab, String(Date.now())); } catch (e) {} }
+function nvfUnbeat() { try { localStorage.removeItem('dbKurejas.alive.' + NVF.tab); } catch (e) {} }
+nvfBeat(); setInterval(nvfBeat, 30000);
+window.addEventListener('pagehide', nvfUnbeat); document.addEventListener('freeze', nvfUnbeat);
+window.addEventListener('pageshow', function (e) { if (e.persisted) nvfBeat(); }); document.addEventListener('resume', nvfBeat);
+(function () { try { for (var i = localStorage.length - 1; i >= 0; i--) { var k = localStorage.key(i); if (k && k.indexOf('dbKurejas.alive.') === 0 && Date.now() - (+localStorage.getItem(k) || 0) > 864e5) localStorage.removeItem(k); } } catch (e) {} })();
+/* Back or Forward: the browser's step numbers (back.js keeps one in each step) — the step held while the question is open goes
+   back the way it came when the answer is Atšaukti */
+NVF.hi = (function () { try { var s = history.state; return s && typeof s.i === 'number' ? s.i : null; } catch (e) { return null; } })();
+NVF.popDir = -1;
+['pushState', 'replaceState'].forEach(function (m) {
+  var f = history[m]; if (typeof f !== 'function') return;
+  history[m] = function (st) { var r = f.apply(this, arguments); try { if (st && typeof st.i === 'number') NVF.hi = st.i; } catch (e) {} return r; };
+});
 
 /* ----------------------------------------------------------------- what is saved, and is the working copy different */
 /* every write of the list (here, the live commands, the cloud's pull, another tab) makes the saved copy be read again */
@@ -49,7 +67,7 @@ function nvfNorm(d) {
 function nvfBody(p) {   // both copies the same way (a cabinet just added from a preset is not normalised yet; one read back from the list is)
   var q = nvfNorm(p);
   try { if (typeof RM !== 'undefined' && RM && RM.ensure) RM.ensure(q); } catch (e) {}
-  var str = JSON.stringify(q, function (k, v) { return k === 'updated' ? undefined : v; });
+  var str = JSON.stringify(q, function (k, v) { return k === 'updated' ? undefined : typeof v === 'string' && /^-?\d+(\.\d+)?$/.test(v) && String(+v) === v ? +v : v; });   // "650" typed = 650
   (q.cabinets || []).forEach(function (c, i) { var id = c && c.id; if (id && typeof id === 'string') str = str.split('"' + id + '"').join('"#c' + i + '"'); });   // a cabinet by its place: one saved without an id gets a new one each time it is read
   return str;
 }
@@ -98,7 +116,7 @@ function nvfKeepFailed(id) {
   toast(L('Naršyklės atmintis pilna — neišsaugoti pakeitimai laikomi tik šiame lange. Išsaugokite (' + nvfK('S') + ') arba eksportuokite į failą.', 'Browser storage is full — the unsaved changes are only in this window. Save (' + nvfK('S') + ') or export to a file.'), true);
 }
 function nvfFailed() { return !!S.proj && (NVF.fail === S.proj.id || NVF.wcFail === S.proj.id); }
-window.addEventListener('pagehide', function () { try { nvfWcKeep(true); } catch (e) {} });
+window.addEventListener('pagehide', function () { try { nvfWcKeep(true); } catch (e) {} try { sessionStorage.setItem('dbKurejas.home', S.home ? '1' : ''); } catch (e) {} });
 /* the versions' database is opened (made, the first time) as the page starts. Leaving the page keeps a version (VER, app.js);
    if the database were still to be opened then, a page the browser keeps for Back (its back/forward cache) would be frozen in
    the middle of it, and every other page of the app would wait for it: no history, no versions kept */
@@ -108,12 +126,21 @@ window.addEventListener('beforeunload', function (e) { try { if (S.proj && (S.ro
 /* a reload: this tab's own project and its own unsaved changes (another tab may have written dbKurejas.current since, even of
    the same project) */
 (function () {
-  var tid = null; try { tid = sessionStorage.getItem('dbKurejas.tab'); } catch (e) {}
-  if (!tid) return;
+  var tid = null, home = false; try { tid = sessionStorage.getItem('dbKurejas.tab'); home = sessionStorage.getItem('dbKurejas.home') === '1'; } catch (e) {}
+  if (!tid) {   // a new tab: the live start-up opened dbKurejas.current — maybe another open tab's working copy
+    if (!S.proj) return;
+    var o0 = nvfWcRaw(S.proj.id), r0 = lib().filter(function (r) { return r.id === S.proj.id; })[0];
+    try {
+      if (o0 && o0.__tab && o0.__tab !== NVF.tab && nvfAlive(o0.__tab)) { if (r0) S.proj = nvfNorm(r0.data); else { S.proj = null; S.home = true; } }   // that tab's changes stay its own
+      else if (o0) { S.proj = nvfNorm(nvfStrip(o0)); o0.__tab = NVF.tab; try { localStorage.setItem(NVF_WC + S.proj.id, JSON.stringify(o0)); } catch (e) {} }   // kept by a tab now closed: taken up as this tab's, as its card opens them
+      else if (r0) S.proj = nvfNorm(r0.data);
+    } catch (e) { if (window.console) console.error(e); }
+    return;
+  }
   var o = nvfWcRaw(tid), mine = !!o && o.__tab === NVF.tab, rec = lib().filter(function (r) { return r.id === tid; })[0];
   var p = mine ? nvfStrip(o) : rec ? rec.data : S.proj && S.proj.id === tid ? null : nvfStrip(o);   // dbKurejas.current may be another tab's
   if (!p || !Array.isArray(p.cabinets)) return;
-  try { S.proj = nvfNorm(p); S.home = false; } catch (e) { if (window.console) console.error(e); }
+  try { S.proj = nvfNorm(p); S.home = home; } catch (e) { if (window.console) console.error(e); }   // on the start screen it stays there
 })();
 /* the saved version the screen comes from (its text and the saved record's time). A newer save from elsewhere — another tab,
    the cloud — is not an unsaved change of this screen: an untouched screen follows it (nvfFollow), a changed one keeps the
@@ -233,14 +260,16 @@ function nvfSave(then) {   // the keys and the menu offer it only in a project; 
   if (S.ro && S.ro.checking) { toast(L(NVF_WAIT[0], NVF_WAIT[1])); return false; }   // locks.js
   if (S.ro) { toast(L('Šį projektą dabar redaguoja kitas žmogus — išsaugokite jį kitu pavadinimu.', 'Someone else is editing this project — save it under another name.'), true); nvfSaveAs(then); return false; }
   if (nvfNeverSaved() || !String(S.proj.name || '').trim()) { nvfSaveAs(then); return false; }
-  var k = nvhKey(S.proj.name), sv = nvfSaved();   // renamed (in the bar) to the name another project has: said, as Save as says it
-  if (k !== nvhKey(sv.rec.name) && nvfNameTaken(S.proj.name) && NVF.dupOk !== k) {
-    NVF.dupOk = k; toast(L('Projektas „' + S.proj.name + '“ jau yra — jų failai vadintųsi vienodai. Išsaugokite dar kartą (' + nvfK('S') + '), kad išsaugotumėte vis tiek, arba pakeiskite pavadinimą.', 'A project “' + S.proj.name + '” already exists — their files would be named the same. Save again (' + nvfK('S') + ') to save anyway, or change the name.'), true);
-    return false;
+  var k = nvhKey(S.proj.name), sv = nvfSaved(), dk = S.proj.id + '|' + k, note = false;   // renamed (in the bar) to the name another project has: said, as Save as says it
+  if (k !== nvhKey(sv.rec.name) && nvfNameTaken(S.proj.name) && NVF.dupS !== dk) {
+    if (typeof then === 'function') note = true;   // Išsaugoti in the question saves and goes on; the name is said after
+    else { NVF.dupS = dk; toast(L('Projektas „' + S.proj.name + '“ jau yra — jų failai vadintųsi vienodai. Išsaugokite dar kartą (' + nvfK('S') + '), kad išsaugotumėte vis tiek, arba pakeiskite pavadinimą.', 'A project “' + S.proj.name + '” already exists — their files would be named the same. Save again (' + nvfK('S') + ') to save anyway, or change the name.'), true);
+    return false; }
   }
   var w = true, wrote = false; if (nvfDirty()) { w = nvfWrite(); wrote = !!w; }   // nothing changed: nothing to write (the list's time and order stay)
   nvfPaint(); if (!w) return false;
   nvfSaved1('', w === 'other', wrote);
+  if (note) toast(L('Išsaugota. Projektas „' + S.proj.name + '“ jau yra — jų failai vadintųsi vienodai; galite pakeisti pavadinimą.', 'Saved. A project “' + S.proj.name + '” already exists — their files would be named the same; you can rename it.'), true);
   if (typeof then === 'function') then();
   return false;
 }
@@ -258,11 +287,13 @@ function nvfDoSaveAs() {
   if (S.ro && S.ro.checking) { nvfAsErr(L(NVF_WAIT[0], NVF_WAIT[1])); return; }
   if (!nm) { nvfAsErr(L('Įrašykite pavadinimą — juo vadinamos CNC programos ir failai.', 'Type a name — the CNC programs and files are named after it.')); return; }
   var s = nvfSaved(), first = !s || !s.rec, prod = typeof nvpIs === 'function' && nvpIs(S.proj);
-  var copy = !!S.ro || (!first && (prod || nvhKey(nm) !== nvhKey(s.rec.name)));   // view only, produced, or another name: a new project; else this one, (re)named
+  var copy = !!S.ro || (!first && (prod || (!!nvhKey(s.rec.name) && nvhKey(nm) !== nvhKey(s.rec.name))));   // view only, produced, or another name: a new project; else this one, (re)named (one saved without a name gets it)
   if (nvfNameTaken(nm, copy) && NVF.dupOk !== nvhKey(nm)) { NVF.dupOk = nvhKey(nm); nvfAsErr(L('Projektas tokiu pavadinimu jau yra — jų failai vadintųsi vienodai. Paspauskite „Išsaugoti“ dar kartą, kad išsaugotumėte vis tiek.', 'A project with this name already exists — their files would be named the same. Press “Save” again to save anyway.')); return; }
-  if (!copy) { S.proj.name = nm; save(); }
+  var back = null;   // what to put back if the list cannot be written
+  if (!copy) { back = { name: S.proj.name }; S.proj.name = nm; save(); }
   else {   // the open project becomes the new one; the saved one stays as it was
     var H = NV.hist, past = H.past.slice(), fut = H.future.slice(), cp = clone(S.proj), tab = S.tab, sel = S.sel, pk = S.picking, home0 = !!S.home;
+    back = { p: clone(S.proj), wc: nvfWcRaw(S.proj.id), hid: H.id, past: past, fut: fut, last: H.last, ro: S.ro, roDirty: S.roDirty, base: NVF.base, tab: tab, sel: sel, pk: pk, home: S.home };
     if (nvfWcMine(nvfWcRaw(S.proj.id))) nvfWcDrop(S.proj.id);   // its unsaved changes went into the new one
     cp.id = uid(); cp.name = nm; cp.updated = new Date().toISOString(); delete cp.prod;
     S.ro = null; S.roDirty = false;
@@ -271,7 +302,20 @@ function nvfDoSaveAs() {
     var re = function (x) { try { var q = JSON.parse(x); q.id = cp.id; q.name = nm; delete q.prod; return JSON.stringify(q); } catch (e) { return x; } };
     H.id = cp.id; H.past = past.map(re); H.future = fut.map(re); H.last = nvSnap(); H.at = 0;   // the undo steps go on in the new one, as in any program
   }
-  var w = nvfWrite(); NVF.as = null; nvfDlg(); render(); if (!w) { if (as.cancel) as.cancel(); return; }
+  var w = nvfWrite();
+  if (!w) {   // not written (the browser's storage full): the project before stays open as it was, the dialog stays — retry or Atšaukti
+    if (back && back.p) {
+      var nid = S.proj.id; nvfWcDrop(nid);
+      S.ro = back.ro; S.roDirty = back.roDirty; openProject(back.p); S.tab = back.tab; S.sel = back.sel; S.picking = back.pk; S.home = back.home;
+      NV.hist.id = back.hid; NV.hist.past = back.past; NV.hist.future = back.fut; NV.hist.last = back.last; NV.hist.at = 0;
+      if (back.wc) { try { localStorage.setItem(NVF_WC + back.p.id, JSON.stringify(back.wc)); } catch (e) {} }
+      NVF.base = back.base; NVF.cur = null; NVF.wcAt = null; NVF.fail = S.proj.id;
+    } else if (back) { S.proj.name = back.name; save(); }
+    render(); nvfDlg(); var f2 = document.getElementById('nvf-as-name'); if (f2) f2.value = nm;   // the name typed stays
+    nvfAsErr(L('Neišsaugota — naršyklės atmintis pilna. Atlaisvinkite vietos (ištrinkite nereikalingus projektus) arba eksportuokite į failą.', 'Not saved — the browser storage is full. Free some space (delete projects you do not need) or export to a file.'));
+    return;
+  }
+  NVF.as = null; nvfDlg(); render();
   nvfSaved1(nm, w === 'other', true);
   if (as.then) as.then();
 }
@@ -301,23 +345,25 @@ function nvfBackCancel() {
   var same = false; try { same = JSON.stringify(history.state) === JSON.stringify(h.hs); } catch (e) {}
   if (!same) return;
   NVF.bk = { v: h.v, until: Date.now() + 800 };   // Forward gets there within a moment; a page with nowhere to go Forward lets go soon
-  try { history.forward(); } catch (e) { NVF.bk = null; }
+  try { if (h.d > 0) history.back(); else history.forward(); } catch (e) { NVF.bk = null; }   // back the way it came: after Forward, Back
 }
 function nvfBackDrop() {
   if (!NVF.bk) return; NVF.bk = null;
   if (NVF.ask && NVF.ask.cancel === nvfBackCancel) { NVF.ask = null; nvfDlg(); }
   if (NVF.as && NVF.as.cancel === nvfBackCancel) { NVF.as = null; nvfDlg(); }
 }
-function nvfRealView() { return S.home || !S.proj ? { h: 1 } : { p: S.proj.id, t: S.tab, s: S.tab === 'cab' ? S.sel : 0, k: !!S.picking, d: S.tab === 'drw' && S.drwOpen != null ? S.drwOpen : null }; }   // as the view's get()
 window.addEventListener('popstate', function (e) {   // capture: before back.js
+  var ni = e.state && typeof e.state.i === 'number' ? e.state.i : null;
+  NVF.popDir = ni != null && NVF.hi != null && ni > NVF.hi ? 1 : -1; if (ni != null) NVF.hi = ni;   // Forward or Back
   if (NVF.menu) { NVF.menu = false; nvfDlg(); }   // the File menu closes when the screen changes (it is not a window Back closes)
   var h = NVF.bk; if (!h) return;
   if (!h.until) { var same = false; try { same = JSON.stringify(e.state) === JSON.stringify(h.hs); } catch (er) {} if (!same) nvfBackDrop(); return; }   // Back / Forward again with the question open
-  try { if (e.state && e.state.v === JSON.stringify([nvfRealView()])) NVF.bk = null; } catch (er) {}   // Forward after Atšaukti got to the screen shown
+  // after Atšaukti (h.until): back.js finds the held screen differs from the step's and shows the step's — the view's set lets the
+  // hold go (nvfBackDrop). Let go here, at a window's empty step on the way, back.js took the next press for the screen before
 }, true);
 function nvfDiscard() {   // "Neišsaugoti": the changes become a version; the working copy goes back to the saved project (one never saved goes)
   var s = nvfSaved();
-  if ((S.proj.cabinets || []).length) { try { VER.snap(S.proj, '', L('neišsaugoti pakeitimai', 'changes not saved')); } catch (e) {} }
+  try { var nc = (S.proj.cabinets || []).length, why = L('neišsaugoti pakeitimai', 'changes not saved'); VER.snap(S.proj, nc ? '' : why, why); VER.flush(); } catch (e) {}   // without cabinets only a named version is kept   // flush: the version kept on leaving is this one, not the saved project once more
   if (nvfWcMine(nvfWcRaw(S.proj.id))) nvfWcDrop(S.proj.id);
   S.roDirty = false;
   if (s && s.rec) { S.proj = nvfNorm(s.rec.data); store('dbKurejas.current', S.proj); NVF.base = { id: S.proj.id, body: s.body, upd: s.rec.updated }; }
@@ -483,7 +529,7 @@ function nvfOpenHtml() {
       : '<p class="nvf-none">' + (all.length ? L('Projekto tokiu pavadinimu nėra.', 'No project with such a name.') : L('Išsaugotų projektų dar nėra.', 'No saved projects yet.')) + '</p>') + '</div></div>';
 }
 function nvfAsHtml() {
-  var s = nvfSaved(), nm = S.proj ? String(S.proj.name || '') : '', other = s && s.rec && !S.ro;
+  var s = nvfSaved(), nm = S.proj ? String(S.proj.name || '') : '', other = s && s.rec && !S.ro && !!nvhKey(s.rec.name);   // saved without a name: Save as names it
   return '<div class="nvf-dlg nvf-asdlg" role="dialog" aria-modal="true" aria-labelledby="nvf-as-h"><div class="nvf-dh"><h2 id="nvf-as-h">' + L('Išsaugoti kaip', 'Save as') + '</h2><span class="nv-grow"></span><button type="button" class="nvf-x" data-nvf="close" aria-label="' + esc(L('Uždaryti', 'Close')) + '">✕</button></div>' +
     '<div class="nvf-db"><label class="nvf-f"><span>' + L('Projekto pavadinimas', 'Project name') + '</span><input id="nvf-as-name" type="text" value="' + esc(nm) + '" autocomplete="off" spellcheck="false" aria-describedby="nvf-as-err"></label>' +
     '<p class="nvf-err" id="nvf-as-err" role="alert" hidden></p>' +
@@ -557,6 +603,12 @@ function nvfKeys(e) {
   if (e.key === 'Escape') { e.preventDefault(); var wasMenu = NVF.menu && !NVF.open && !NVF.as && !NVF.ask; nvfClose(); if (wasMenu) { var fb = document.getElementById('nvf-file'); if (fb) fb.focus(); } return; }
   if (e.key === 'Enter' && e.target.id === 'nvf-as-name') { e.preventDefault(); nvfDoSaveAs(); return; }
   if (e.key === 'Enter' && e.target.id === 'nvf-q') { var first = document.querySelector('#nvf-layer .nvf-row'); if (first) { e.preventDefault(); first.click(); } return; }
+  if (NVF.open && !NVF.ask && !NVF.as && (e.key === 'ArrowDown' || e.key === 'ArrowUp')) {   // the projects list: up and down, from the search field too
+    var rs = [].slice.call(document.querySelectorAll('#nvf-layer .nvf-row')), j = rs.indexOf(document.activeElement), qf = document.getElementById('nvf-q');
+    if (!rs.length) return; e.preventDefault();
+    if (e.key === 'ArrowDown') (j < 0 ? rs[0] : rs[Math.min(j + 1, rs.length - 1)]).focus(); else if (j > 0) rs[j - 1].focus(); else if (qf) qf.focus();
+    return;
+  }
   if (e.key === 'Tab' && (NVF.ask || NVF.as || NVF.open)) {   // the focus stays in the dialog
     var fs = [].slice.call(document.querySelectorAll('#nvf-layer .nvf-dlg button:not(:disabled), #nvf-layer .nvf-dlg input')), i0 = fs.indexOf(document.activeElement);
     if (fs.length) { e.preventDefault(); fs[(i0 + (e.shiftKey ? -1 : 1) + fs.length) % fs.length].focus(); } return;
@@ -578,7 +630,7 @@ NVA.nvfSave = function () { return nvfSave(); };
 /* ----------------------------------------------------------------- the keys every program has */
 function nvfCmdKey(e) {
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return false;
-  var k = (e.key || '').toLowerCase(); if (k !== 's' && k !== 'o') return false;
+  var k = nvKeyL(e); if (k !== 's' && k !== 'o') return false;   // any keyboard layout (00-core.js)
   e.preventDefault();   // not the browser's "save page" / "open file"
   if (NVF.ask) return true;
   if (k === 'o') { NVF.menu = false; NVF.as = null; NVF.open = { q: '' }; nvfDlg(); return true; }
@@ -602,7 +654,7 @@ function nvfVerBack() {
 window.addEventListener('keydown', function (e) {
   var el = document.getElementById('verdlg'); if (!el || NVF.ask || NVF.as || NVF.open || NVF.menu) return;
   e.stopImmediatePropagation();
-  if ((e.ctrlKey || e.metaKey) && /^[sozy]$/i.test(e.key || '') && !(e.target && e.target.id === 'ver-label' && /^[zy]$/i.test(e.key))) e.preventDefault();
+  var vk = nvKeyL(e); if ((e.ctrlKey || e.metaKey) && /^[sozy]$/.test(vk) && !(e.target && e.target.id === 'ver-label' && /^[zy]$/.test(vk))) e.preventDefault();
   if (e.key === 'Escape') { e.preventDefault(); verClose(); return; }
   if (e.key === 'Enter' && e.target && e.target.id === 'ver-label') { e.preventDefault(); verClick({ target: el.querySelector('[data-vact=save]') }); return; }
   if (e.key === 'Tab') { var fs = [].slice.call(el.querySelectorAll('button:not(:disabled), input')), i0 = fs.indexOf(document.activeElement); if (fs.length) { e.preventDefault(); fs[(i0 + (e.shiftKey ? -1 : 1) + fs.length) % fs.length].focus(); } }

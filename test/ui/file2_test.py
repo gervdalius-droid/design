@@ -21,8 +21,11 @@ as it was reproduced, and what must happen instead.
     back on the project's own step; Back or Forward with the question open: it goes, the browser goes where it was sent
 14. what a second review found: undo to the opened version after another save, a reload, a project deleted elsewhere, view
     only, a new project's undo, a full storage, a bad import, a card's copy, the versions window, older data, a taken name,
-    the menu on Back, a project with no name, the cloud failing, a look's undo, another page in the same tab, Save as reached
-    from the question
+    the menu on Back, a project with no name, the cloud failing, a look's undo, the changes not saved in the versions window,
+    another page in the same tab, Save as reached from the question
+15. what a third review found: a number typed then Save then the field left, ↶ while typing, a duplicated tab, a new tab, the
+    start screen over a reload, Forward with the question, names another project has, a project saved without a name, Save
+    as with the storage full, other keyboard layouts and the Open list's keys, an empty project not saved, long names
 """
 import os, sys, time, json, urllib.request
 ROOT = os.path.dirname(os.path.dirname(os.path.dirname(os.path.abspath(__file__))))
@@ -501,6 +504,15 @@ def main():
         js(c, "__nv.S.proj.look = {carc: {color: '#aa3322'}}, __dbk.saveNow(), __nv.render(), true"); time.sleep(0.8)
         js(c, "document.activeElement && document.activeElement.blur(), true"); ctrl(c, 'z'); time.sleep(0.8)
         ok(js(c, "JSON.stringify(__nv.S.proj.look||{})") == '{}' and not dirty(c), 'a material colour, then Ctrl+Z: undone, no dot (%s)' % js(c, "JSON.stringify(__nv.S.proj.look||null)"))
+    with Chrome(width=1440, height=900) as c:   # "Neišsaugoti": the changes are in the versions window, as the question says
+        x = fresh(c); add_p2(c); set_w(c, 680); time.sleep(0.4)
+        open_p2(c); c.click('#nvf-layer [data-nvf=drop]'); time.sleep(1.0)
+        ctrl(c, 'o'); c.click('#nvf-layer .nvf-row[data-v=%s]' % json.dumps(x)); time.sleep(1.0)
+        c.click('#nvf-file'); time.sleep(0.3); c.click('#nvf-layer [data-nvf=ver]'); time.sleep(1.5)
+        rows = js(c, "[].slice.call(document.querySelectorAll('#verdlg [data-vact=copy]')).map(function(b){var r=b.closest('li,tr,.vrow,div');return r?r.innerText.replace(/\\s+/g,' '):''})")
+        ok(W(c) == 600 and any('neišsaugoti pakeitimai' in r and 'Atkurti' in r for r in rows), '"Neišsaugoti", then the project again: its versions window shows the changes, to restore (%s)' % rows)
+        ok(len(rows) == len(versions(c, x)), 'and every version kept, none merged away (%d shown)' % len(rows))
+        c.key('Escape'); time.sleep(0.3)
     with Chrome(width=1440, height=900) as c:   # a change, then another page in the same tab: the versions are not held up by the left page
         x = fresh(c); set_w(c, 650); time.sleep(0.6)
         js(c, "setTimeout(function(){location.href=%s},0), true" % json.dumps(URL.replace('index.html', 'tools/blank.html'))); time.sleep(2.0)
@@ -528,6 +540,117 @@ def main():
                 names = [r['name'] for r in js(c, "__dbk.lib()")]
                 ok('NAUJAS' in names and 'VIRTUVE' in names and js(c, "__nv.S.proj.name") == 'NAUJAS', 'create → Išsaugoti → Save as a copy: the copy saved, then the new project made (%s)' % names)
             ok(not errors(c), '%s: no page errors %s' % (case, errors(c)[:2]))
+
+    # ---- 15. what a third review found
+    print('15. a third review')
+    def nav(c):
+        r = c.cmd("Page.getNavigationHistory"); return r['currentIndex']
+    def key_raw(c, k, code, vk, mods):
+        q = {"key": k, "code": code, "windowsVirtualKeyCode": vk, "modifiers": mods}
+        c.cmd("Input.dispatchKeyEvent", dict(q, type="rawKeyDown")); c.cmd("Input.dispatchKeyEvent", dict(q, type="keyUp")); time.sleep(0.5)
+    with Chrome(width=1440, height=900) as c:   # a number typed, Save with the caret in the field, then the field left
+        x = fresh(c); add_p2(c)
+        js(c, "__nv.S.picking=false, __nv.go({tab:'cab', sel:0}), true"); time.sleep(0.5)
+        js(c, "(function(){var b=document.querySelector('[data-nv=topic][data-v=size]');if(b)b.click();return true})()"); time.sleep(0.5)
+        c.type('#f-c-W', '650', commit=False); time.sleep(0.6)
+        ctrl(c, 's'); time.sleep(0.6)
+        ok(not dirty(c) and savedW(c, x) == 650, 'a number typed, Save with the caret in the field: saved as the number (%r)' % savedW(c, x))
+        c.key('Tab'); time.sleep(0.8)
+        ok(not dirty(c) and not dot(c), 'then the field left: no dot')
+        ok(js(c, "__nv.NV.hist.past.length") == 1, 'one number typed is one undo step (%s)' % js(c, "__nv.NV.hist.past.length"))
+        open_p2(c); time.sleep(0.4)
+        ok(layer(c) == '' and js(c, "__nv.S.proj.id") == 'p2', 'and another project opens without asking')
+    with Chrome(width=1440, height=900) as c:   # ↶ follows typing; a click on it while typing undoes at once
+        x = fresh(c)
+        c.type('#projname', 'KITAS', commit=False); time.sleep(0.5)
+        ok(js(c, "!document.querySelector('.nv-top [data-nv=undo]').disabled") and js(c, "document.querySelector('.nv-top [data-nv=redo]').disabled"), 'typing the name: ↶ on, ↷ off at once')
+        c.click('.nv-top [data-nv=undo]'); time.sleep(0.8)
+        ok(js(c, "__nv.S.proj.name") == 'PAVYZDYS', 'a click on ↶ while typing: undone at once (%r)' % js(c, "__nv.S.proj.name"))
+    with Chrome(width=1440, height=900) as c:   # a duplicated tab (its sessionStorage copied) is a tab of its own
+        x = fresh(c); set_w(c, 650); time.sleep(0.6)
+        sj = json.loads(js(c, "JSON.stringify({tabId: sessionStorage.getItem('dbKurejas.tabId'), tab: sessionStorage.getItem('dbKurejas.tab')})"))
+        b = Tab(c)
+        b.cmd("Page.addScriptToEvaluateOnNewDocument", {"source": "try{if(!sessionStorage.getItem('dbKurejas.tabId')){sessionStorage.setItem('dbKurejas.tabId',%s);sessionStorage.setItem('dbKurejas.tab',%s)}}catch(e){}" % (json.dumps(sj['tabId']), json.dumps(sj['tab']))})
+        b.goto(URL, wait=3.0); js(b, "__nv.S.picking=false, __nv.render(), true")
+        ok(js(b, "__nv.file.F.tab") != sj['tabId'], 'a duplicated tab takes a name of its own')
+        set_w(c, 660); time.sleep(0.6); set_w(b, 700); time.sleep(0.8)
+        ok(any(v[2] == 660 for v in versions(b, x)), 'its changes taking the place of the first tab\'s keep those as a version (%s)' % versions(b, x)[:3])
+        b.close()
+    with Chrome(width=1440, height=900) as c:   # a new tab: not another open tab's unsaved changes
+        x = fresh(c); set_w(c, 650); time.sleep(0.6)
+        b = Tab(c); b.goto(URL, wait=3.0)
+        ok(js(b, "__nv.S.proj && __nv.S.proj.cabinets[0].W") == 600 and not dirty(b), 'a new tab opens the project as saved, no dot (W %s)' % js(b, "__nv.S.proj && __nv.S.proj.cabinets[0].W"))
+        b.close()
+    with Chrome(width=1440, height=900) as c:   # the start screen stays over a reload, and Back goes on
+        x = fresh(c); home(c)
+        c.goto(URL, wait=2.5)
+        ok(js(c, "__nv.S.home"), 'a reload on the start screen: still the start screen')
+        js(c, "history.back(), true"); time.sleep(1.2)
+        ok(not js(c, "__nv.S.home") and js(c, "__nv.S.proj.id") == x, 'and Back goes to the project before')
+    with Chrome(width=1440, height=900) as c:   # Forward to another project, the question, Atšaukti: Forward asks again
+        x = fresh(c); add_p2(c); home(c)
+        c.click('.nvh-card .prow-main[data-v="p2"]'); time.sleep(1.0)
+        ctrl(c, 'o'); c.click('#nvf-layer .nvf-row[data-v=%s]' % json.dumps(x)); time.sleep(0.9)
+        js(c, "history.back(), true"); time.sleep(1.2)
+        set_w(c, 640); time.sleep(0.5); n0 = nav(c)
+        js(c, "history.forward(), true"); time.sleep(1.2)
+        ok(layer(c) == 'ask', 'Forward to another project with unsaved changes: the question')
+        c.click('#nvf-layer [data-nvf=cancel]'); time.sleep(2.0)
+        ok(js(c, "__nv.S.proj.id") == 'p2' and nav(c) == n0, 'Atšaukti: the browser back on the project\'s own step (%s, %s)' % (nav(c), n0))
+        js(c, "history.forward(), true"); time.sleep(1.2)
+        ok(layer(c) == 'ask', 'Forward again asks again')
+        c.key('Escape'); time.sleep(1.5)
+    with Chrome(width=1440, height=900) as c:   # names another project has
+        x = fresh(c); add_p2(c)
+        ctrl(c, 's', shift=True); c.type('#nvf-as-name', 'ANTRAS', commit=False); c.key('Enter'); time.sleep(0.5); c.key('Escape'); time.sleep(0.4)
+        c.type('#projname', 'ANTRAS'); time.sleep(0.5); ctrl(c, 's'); time.sleep(0.5)
+        ok('jau yra' in toast(c) and rec(c, x)['name'] == 'PAVYZDYS', 'Save as warned, closed, then renamed in the bar + Save: said again (%r)' % toast(c)[:40])
+    with Chrome(width=1440, height=900) as c:
+        x = fresh(c); add_p2(c); c.type('#projname', 'ANTRAS'); time.sleep(0.5)
+        open_p2(c); c.click('#nvf-layer [data-nvf=keep]'); time.sleep(1.2)
+        ok(rec(c, x)['name'] == 'ANTRAS' and js(c, "__nv.S.proj.id") == 'p2' and 'jau yra' in toast(c), 'renamed to such a name, Išsaugoti in the question: saved, the other project open, the name said (%r)' % toast(c)[:40])
+    with Chrome(width=1440, height=900) as c:   # a project saved without a name: Save names it
+        x = fresh(c)
+        js(c, "(function(){var l=__dbk.lib(); l[0].name=''; l[0].data.name=''; __dbk.libSet(l); __nv.S.proj.name=''; __nv.render(); return true})()"); time.sleep(0.5)
+        ctrl(c, 's'); time.sleep(0.4)
+        ok(layer(c) == 'as' and not js(c, "!!document.querySelector('#nvf-layer .nvf-note')"), 'Save on a project saved without a name: Save as, no "a new project" note')
+        c.type('#nvf-as-name', 'VIRTUVE', commit=False); c.key('Enter'); time.sleep(1.0)
+        ok([r['name'] for r in js(c, "__dbk.lib()")] == ['VIRTUVE'] and js(c, "__nv.S.proj.id") == x, 'it is named, not copied (%s)' % [r['name'] for r in js(c, "__dbk.lib()")])
+    with Chrome(width=1440, height=900) as c:   # Save as a copy that cannot be written: the project before stays
+        x = fresh(c); set_w(c, 650); time.sleep(0.5)
+        js(c, "(function(){var f=Storage.prototype.setItem;window.__setItem=f;Storage.prototype.setItem=function(k,v){if(k==='dbKurejas.lib'){var e=new Error('full');e.name='QuotaExceededError';throw e}return f.apply(this,arguments)};return true})()")
+        ctrl(c, 's', shift=True); c.type('#nvf-as-name', 'KOPIJA', commit=False); c.key('Enter'); time.sleep(1.0)
+        ok(js(c, "__nv.S.proj.id") == x and W(c) == 650 and dirty(c) and layer(c) == 'as' and js(c, "document.getElementById('nvf-as-name').value") == 'KOPIJA',
+           'Save as a copy, storage full: the project before open with its changes, the dialog stays with the name typed')
+        ok(not js(c, "document.getElementById('nvf-as-err').hidden") and wcW(c, x) == 650, 'the reason under the field; its kept changes stay')
+        js(c, "Storage.prototype.setItem = window.__setItem, true"); c.key('Escape'); time.sleep(0.4)
+    with Chrome(width=1440, height=900) as c:   # shortcuts in a Russian keyboard layout
+        x = fresh(c); set_w(c, 650); time.sleep(0.5); js(c, "document.activeElement.blur(), true")
+        key_raw(c, 'ы', 'KeyS', 83, 2)
+        ok(not dirty(c) and savedW(c, x) == 650, 'Ctrl+S in a Russian layout saves')
+        set_w(c, 660); time.sleep(0.5); js(c, "document.activeElement.blur(), true")
+        key_raw(c, 'я', 'KeyZ', 90, 2)
+        ok(W(c) == 650, 'Ctrl+Z in a Russian layout undoes (W %s)' % W(c))
+        key_raw(c, 'щ', 'KeyO', 79, 2)
+        ok(layer(c) == 'open', 'Ctrl+O in a Russian layout opens the list')
+        c.key('ArrowDown'); time.sleep(0.2)
+        ok(js(c, "document.activeElement.classList.contains('nvf-row')"), 'in the list, ↓ from the search field goes to the first project')
+        c.key('Escape'); time.sleep(0.3)
+    with Chrome(width=1440, height=900) as c:   # "Neišsaugoti" on a project with no cabinets: a version too
+        x = fresh(c); add_p2(c)
+        js(c, "(function(){__nv.S.proj.cabinets=[]; __dbk.saveNow(); var l=__dbk.lib(); l[0].data.cabinets=[]; __dbk.libSet(l); __nv.render(); return true})()"); time.sleep(0.5)
+        c.type('#projname', 'TUSCIAS'); time.sleep(0.5)
+        open_p2(c); c.click('#nvf-layer [data-nvf=drop]'); time.sleep(1.2)
+        v = json.loads(c.eval("__dbk.VER.get(%s).then(function(l){return JSON.stringify(l.map(function(v){return v.name}))})" % json.dumps(x), await_promise=True))
+        ok('TUSCIAS' in v, '"Neišsaugoti" on a project with no cabinets: its changes are a version (%s)' % v)
+    with Chrome(width=1280, height=800) as c:   # a very long name stays inside the menu and the list
+        x = fresh(c); c.type('#projname', 'X' * 160); time.sleep(0.4); ctrl(c, 's'); time.sleep(0.5)
+        c.click('#nvf-file'); time.sleep(0.4)
+        mw = js(c, "document.querySelector('#nvf-layer .nvf-fmenu').getBoundingClientRect().right")
+        c.key('Escape'); time.sleep(0.3); ctrl(c, 'o'); time.sleep(0.4)
+        rw = js(c, "(function(){var d=document.querySelector('#nvf-layer .nvf-dlg').getBoundingClientRect(),r=document.querySelector('#nvf-layer .nvf-row').getBoundingClientRect();return r.right<=d.right+1})()")
+        ok(mw <= 1280 and rw, 'a long name: the menu inside the window (%s), the list row inside the dialog (%s)' % (mw, rw))
+        c.key('Escape')
 
     print('file2_test: %d checks, %d failed' % (N[0], len(FAILS)))
     sys.exit(1 if FAILS else 0)

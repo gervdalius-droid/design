@@ -87,7 +87,7 @@ function nvCutsConv(p) {
     delete c.nvCuts; });
 }
 function nvSnap() { var p = S.proj, q = Object.assign({}, p, { look: nvLookKey(p.look) }); delete q.updated; return JSON.stringify(q); }   // every step names its look ('' = none)
-function nvHistBase() { var H = NV.hist; if (S.proj && H.id !== S.proj.id) { H.id = S.proj.id; H.past = []; H.future = []; NV_LOOKS = {}; H.last = nvSnap(); H.at = 0; } }
+function nvHistBase() { var H = NV.hist; if (S.proj && H.id !== S.proj.id) { H.id = S.proj.id; H.past = []; H.future = []; NV_LOOKS = {}; H.last = nvSnap(); H.at = 0; nvHistBtns(); } }
 function nvHistNote() {
   var H = NV.hist; if (H.mute || !S.proj) return;
   if (H.id !== S.proj.id) { nvHistBase(); return; }
@@ -95,6 +95,12 @@ function nvHistNote() {
   var now = Date.now();
   if (now - H.at > 450 || !H.past.length) { H.past.push(H.last); if (H.past.length > 100) H.past.shift(); }
   H.last = s; H.at = now; H.future = [];
+  nvHistBtns();
+}
+function nvHistBtns() {   // ↶ ↷ as the steps are now — also while typing, when nothing is drawn again
+  var H = NV.hist;
+  [].forEach.call(document.querySelectorAll('[data-nv=undo]'), function (b) { b.disabled = !H.past.length; });
+  [].forEach.call(document.querySelectorAll('[data-nv=redo]'), function (b) { b.disabled = !H.future.length; });
 }
 function nvRestore(s) {
   var H = NV.hist, look = S.proj.look, p = JSON.parse(s);
@@ -307,9 +313,12 @@ app.addEventListener('change', function (e) {
   var b = e.target && e.target.getAttribute && e.target.getAttribute('data-bind');
   if (b && /^c\./.test(b) && typeof later === 'function') later('render');
 });
+/* a shortcut's letter in any keyboard layout: the typed one when it is a Latin letter (AZERTY and QWERTZ keep their own),
+   else the key's place (with a Russian or Greek layout Ctrl+S types Ctrl+ы) */
+function nvKeyL(e) { var k = String(e.key || '').toLowerCase(); if (/^[a-z]$/.test(k)) return k; var m = /^Key([A-Z])$/.exec(e.code || ''); return m ? m[1].toLowerCase() : k; }
 document.addEventListener('keydown', function (e) {   // Ctrl/Cmd+Z, Ctrl+Shift+Z / Ctrl+Y: the whole project, wherever the focus is — except while typing in a field (the field's own undo)
   if (!(e.ctrlKey || e.metaKey) || e.altKey) return;
-  var k = (e.key || '').toLowerCase(); if (k !== 'z' && k !== 'y') return;
+  var k = nvKeyL(e); if (k !== 'z' && k !== 'y') return;
   var a = document.activeElement, typing = a && (/^(TEXTAREA)$/.test(a.tagName) || (a.tagName === 'INPUT' && !/^(checkbox|radio|button|range)$/.test(a.type)) || a.isContentEditable);
   if (typing || S.home || !S.proj) return;
   e.preventDefault(); e.stopImmediatePropagation();
@@ -320,8 +329,12 @@ NVA.ack = function (el, v, i) {
   c.nvAck = c.nvAck || {}; c.nvAck[v] = nvAckSig(x); save(); toast(L('Patvirtinta — įspėjimas nebestabdys', 'Confirmed — this warning will not ask again'));
 };
 NVA.unack = function (el, v, i) { var c = S.proj.cabinets[i]; if (c && c.nvAck) { delete c.nvAck[v]; save(); } };
-NVA.undo = function () { nvUndo(); return false; };
-NVA.redo = function () { nvRedo(); return false; };
+/* ↶ ↷ clicked while typing in a field: the field is left first (its value is the last step), then the step is undone. The
+   button keeps the press (mousedown): leaving the field draws the bar again, and a click on a button drawn away was lost */
+function nvCommitField() { var a = document.activeElement; if (a && a !== document.body && /^(INPUT|TEXTAREA|SELECT)$/.test(a.tagName) && a.blur) a.blur(); }
+document.addEventListener('mousedown', function (e) { var b = e.target && e.target.closest && e.target.closest('[data-nv=undo],[data-nv=redo]'); if (b && !b.disabled) e.preventDefault(); }, true);
+NVA.undo = function () { nvCommitField(); nvUndo(); return false; };
+NVA.redo = function () { nvCommitField(); nvRedo(); return false; };
 /* <button data-nv="go" data-tab data-sel data-topic data-sec data-col data-field> — used by every "fix" link */
 NVA.go = function (el) {
   var g = function (k) { var v = el.getAttribute('data-' + k); return v == null || v === '' ? null : v; };

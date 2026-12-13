@@ -19,7 +19,7 @@ a.nvf-ib{text-decoration:none}
 .nvf-dot.fail{visibility:visible;background:var(--bad);box-shadow:0 0 0 3px var(--bad-bg)}
 .nvf-sr{position:absolute;width:1px;height:1px;overflow:hidden;clip:rect(0 0 0 0);white-space:nowrap}
 /* the menu */
-#nvf-layer .nvf-fmenu{position:fixed;z-index:940;min-width:280px;background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:5px;box-shadow:0 12px 32px rgba(0,0,0,.18)}
+#nvf-layer .nvf-fmenu{position:fixed;z-index:940;min-width:280px;max-width:min(440px,calc(100vw - 24px));background:var(--panel);border:1px solid var(--line);border-radius:12px;padding:5px;box-shadow:0 12px 32px rgba(0,0,0,.18)}
 #nvf-layer .nvf-fmenu button{display:flex;align-items:center;width:100%;gap:10px;border:0;background:none;padding:7px 10px;min-height:32px;border-radius:7px;font:14px var(--f-body);color:var(--ink);cursor:pointer;text-align:left}
 #nvf-layer .nvf-fmenu button:hover:not(:disabled),#nvf-layer .nvf-fmenu button:focus-visible{background:var(--accent-soft);outline:0}
 #nvf-layer .nvf-fmenu button:disabled{opacity:.4;cursor:default}
@@ -40,9 +40,10 @@ a.nvf-ib{text-decoration:none}
 #nvf-layer .nvf-q{width:100%;box-sizing:border-box;border:1px solid var(--line2);border-radius:10px;padding:9px 12px;font:14px var(--f-body);margin:0 0 10px}
 #nvf-layer .nvf-q:focus{border-color:var(--accent);outline:0;box-shadow:0 0 0 3px var(--accent-soft)}
 #nvf-layer .nvf-list{display:flex;flex-direction:column;gap:2px}
-#nvf-layer .nvf-row{display:flex;flex-direction:column;align-items:flex-start;text-align:left;border:0;background:none;border-radius:9px;padding:8px 10px;cursor:pointer;color:var(--ink);font:inherit}
+#nvf-layer .nvf-row{display:flex;flex-direction:column;align-items:flex-start;text-align:left;min-width:0;max-width:100%;border:0;background:none;border-radius:9px;padding:8px 10px;cursor:pointer;color:var(--ink);font:inherit}
 #nvf-layer .nvf-row:hover,#nvf-layer .nvf-row:focus-visible{background:var(--accent-soft);outline:0}
 #nvf-layer .nvf-row small{color:var(--muted);font-size:12px}
+#nvf-layer .nvf-row b,#nvf-layer .nvf-row small{max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}   /* a long name without spaces */
 #nvf-layer .nvf-row.cur b::after{content:" ✓"}
 #nvf-layer .nvf-none{margin:6px 2px;color:var(--muted)}
 #nvf-layer .nvf-f{display:flex;flex-direction:column;gap:4px}
@@ -52,6 +53,7 @@ a.nvf-ib{text-decoration:none}
 #nvf-layer .nvf-f input[aria-invalid="true"]{border-color:var(--bad);background:var(--bad-bg)}
 #nvf-layer .nvf-err{color:var(--bad);font-size:13px;margin:8px 0 0}
 #nvf-layer .nvf-note{color:var(--muted);font-size:13px;margin:10px 0 0}
+#nvf-layer .nvf-dlg p,#nvf-layer .nvf-dlg h2{overflow-wrap:anywhere}   /* a long name without spaces breaks, inside the dialog */
 #nvf-layer p{margin:0}
 #nvf-layer .nvf-acts{display:flex;align-items:center;gap:8px;justify-content:flex-end;margin-top:16px}
 #nvf-layer .btn{border:1px solid var(--line2);background:var(--panel);color:var(--ink);border-radius:10px;min-height:36px;padding:6px 14px;font:600 14px var(--f-body);cursor:pointer}
