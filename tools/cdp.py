@@ -273,6 +273,12 @@ class Chrome:
         return path
 
     def drain_logs(self):
+        # events are read only while a command waits for its answer: one round trip first, so an error the page threw since
+        # the last command (a timer, a late render) is in the list and not left unread in the socket
+        try:
+            self.cmd("Runtime.evaluate", {"expression": "0"}, timeout=10)
+        except Exception:
+            pass
         out, self.logs = self.logs[:], []
         return out
 

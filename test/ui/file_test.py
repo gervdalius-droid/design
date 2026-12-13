@@ -11,7 +11,7 @@ working copy (its card says "neišsaugota" and opens it again) · opening, creat
 "Išsaugoti pakeitimus?" (Atšaukti / Neišsaugoti — kept as a version / Išsaugoti) · Save as: a new project, a taken name is said
 once, no name is refused · a project missing from the list saves through Save as · a restored version goes into the working
 copy · every write of the list reaches the cloud's hook · English · Back to another project asks too · File → Export gives the
-screen's project as a file, File → Import asks first and opens the file as a new, saved project · two tabs: a reload brings back
+screen's project as a file, File → Import lets one choose the file, then asks, and opens it as a new, saved project · two tabs: a reload brings back
 this tab's own project and unsaved change; a tab closed with unsaved changes — its project says "neišsaugota" and opens with
 them; Save / Neišsaugoti take the kept copy away · the offer app's quantities are the saved project's (not while unsaved, at
 once on Save) · ⌂ on the start screen goes to all the apps · Back then Atšaukti: the history follows the screen, Forward too ·
@@ -301,18 +301,19 @@ def main():
         set_w(c, 655)
         c.click('#nvf-file'); c.click('#nvf-layer [data-nvf=export]'); time.sleep(0.4)
         ok(js(c, "__dl.join(',')") == 'PAVYZDYS_projektas.json', 'File → Export: PAVYZDYS_projektas.json (%s)' % js(c, "__dl.join(',')"))
-        # import: asks first (unsaved changes), then the chosen file opens as a new project
+        # import: the file chooser first (cancelled, nothing changes), the question once a file is chosen, then it opens as a new project
         path = os.path.join(SHOTS, 'import.json')
         with open(path, 'w') as f:
             f.write(js(c, "(function(){var d=JSON.parse(JSON.stringify(__nv.S.proj)); d.name='IKELTAS'; return JSON.stringify(d)})()"))
         n0 = len(js(c, "__dbk.lib()"))
         c.click('#nvf-file'); c.click('#nvf-layer [data-nvf=import]'); time.sleep(0.3)
-        ok(layer(c) == 'ask', 'File → Import: asks first')
-        c.click('#nvf-layer [data-nvf=keep]'); time.sleep(0.6)
-        ok(rec(c, a)['data']['cabinets'][0]['W'] == 655 and js(c, "!!document.getElementById('nvf-imp')"), 'Išsaugoti, then the file chooser')
+        ok(layer(c) == '' and js(c, "!!document.getElementById('nvf-imp')") and W(c) == 655 and dirty(c), 'File → Import: the file chooser first; no file chosen, nothing changes')
         doc = c.cmd("DOM.getDocument")["root"]["nodeId"]
         node = c.cmd("DOM.querySelector", {"nodeId": doc, "selector": "#nvf-imp"})["nodeId"]
-        c.cmd("DOM.setFileInputFiles", {"nodeId": node, "files": [path]}); time.sleep(1.5)
+        c.cmd("DOM.setFileInputFiles", {"nodeId": node, "files": [path]}); time.sleep(0.6)
+        ok(layer(c) == 'ask', 'a file chosen: then it asks about the unsaved changes')
+        c.click('#nvf-layer [data-nvf=keep]'); time.sleep(1.5)
+        ok(rec(c, a)['data']['cabinets'][0]['W'] == 655, 'Išsaugoti: the open project saved first')
         ok(js(c, "__nv.S.proj.name") == 'IKELTAS' and js(c, "__nv.S.proj.id") != a and len(js(c, "__dbk.lib()")) == n0 + 1 and not dirty(c), 'the file opens as a new project, saved, no dot')
         ok(not errors(c), 'Back / import / export: no page errors: %s' % errors(c)[:3])
 

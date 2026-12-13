@@ -145,12 +145,12 @@ app.addEventListener('input', function (e) { var k = e.target && e.target.getAtt
 document.addEventListener('click', function (e) {   // before the live 'pcreate': the materials go with the new project
   var b = e.target && e.target.closest ? e.target.closest('[data-act="pcreate"]') : null; if (!b || !S.home) return;
   var nm = ((document.getElementById('np-name') || {}).value || '').trim(); if (!nm) return;
-  NV.pendMats = S.npMats ? clone(S.npMats) : null;
+  NV.pendMats = S.npMats ? { m: clone(S.npMats), ids: lib().map(function (r) { return r.id; }).concat(S.proj ? [S.proj.id] : []) } : null;
 }, true);
-NVAFTER.push(function () {
-  if (!NV.pendMats || S.home || !S.proj) return;
-  if (!S.proj.cabinets.length && !S.proj.nvMats) { S.proj.nvMats = NV.pendMats; save(); clearTimeout(libTimer); libSave(); }   // part of creating it: into the list too (15-file.js — no dot on a project just made)
+NVAFTER.push(function () {   // only the project that click made: not one there before it (the question about unsaved changes may hold the click back; cancelled, it clears them — 15-file.js)
+  var pm = NV.pendMats; if (!pm || S.home || !S.proj || pm.ids.indexOf(S.proj.id) >= 0) return;
   NV.pendMats = null; S.npMats = null;
+  if (!S.proj.cabinets.length && !S.proj.nvMats) { S.proj.nvMats = pm.m; save(); clearTimeout(libTimer); libSave(); }   // part of creating it: into the list too (15-file.js — no dot on a project just made)
 });
 
 /* Medžiagos: this cabinet's boards made the project's, for every cabinet at once */

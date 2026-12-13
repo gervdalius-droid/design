@@ -1,8 +1,8 @@
 # Projects and saving
 
 Saving works as in any desktop program, and the same as in the offer app (Pasiūlymai, `/offer/`, "Failas"). The code is
-`src/ui/15-file.js` (+ `15-file.css`), with four corrections to the live app in `file_patches.py`. The test is
-`test/ui/file_test.py`.
+`src/ui/15-file.js` (+ `15-file.css`), with its corrections to the live app in `file_patches.py`. The test is
+`test/ui/file_test.py` (the everyday cases) and `test/ui/file2_test.py` (two tabs, the cloud, view only, a full storage, undo).
 
 ## What the person sees
 
@@ -35,7 +35,10 @@ The menu: arrows, Home / End, Esc; Tab leaves it. The dialogs keep the focus ins
   own project (`sessionStorage`), so a reload, a crash, a closed tab, or a second tab with another project loses nothing:
   the project opens again — in this tab after a reload, from the start screen or File → Open anywhere — with its dot. The
   start screen marks every project with kept unsaved changes "neišsaugota". Save, "Neišsaugoti" and deleting the project
-  take the kept copy away.
+  take the kept copy away — only the one this tab kept: the same project with unsaved changes in another tab keeps its own,
+  and a tab whose copy another tab's Save took away writes it again. A kept copy carries the tab that kept it and the saved
+  version it was changed from; a reload takes the tab's own copy, even when another tab wrote `dbKurejas.current` since.
+  Another tab's unsaved changes of the same project that this tab's take the place of are kept as a version first.
 - **The saved project** — the project list (`dbKurejas.lib`) and, when signed in, the cloud (`cloud.js` pushes whatever
   is written to the list). Other computers, Nesting and the project cards read this one. It changes only on:
   - Išsaugoti / Išsaugoti kaip…;
@@ -43,28 +46,50 @@ The menu: arrows, Home / End, Esc; Tab leaves it. The dialogs keep the focus ins
     (the card's ⋯, the view-only lock's "copy"), a version copied out of the history;
   - marking a project as produced, taking the mark off, and its new version (`65-produced.js`).
 
-"Unsaved changes" means the working copy is not the saved project. Both are compared as the app fills them in by
+"Unsaved changes" means the working copy is neither the saved project nor the saved version it was opened as. A newer
+save from elsewhere — another tab, the cloud's pull, another computer — is not a change of this screen: a screen with no
+changes of its own takes the newer save at once, as a program reloads a file changed elsewhere (no dot, nothing to undo
+into); a screen with changes keeps them, and its Save keeps the other save as a version first ("išsaugota kitur — pakeista
+vėlesniu išsaugojimu") and says where it is. So neither Save nor the question's default ever writes an older copy over a
+newer one unrecoverably. The copies are compared as the app fills them in by
 itself — the cabinets as `openProject()` reads them (`normCab`) and the layout the Layout stage makes the first time it is
 shown (`room.js` `ensure`) — so looking at a project is never a change to it. Undo back to the saved state takes the dot
 away. A project the list does not have (deleted on another computer) has the dot as soon as it has anything; Save then goes
 through Save as.
 
-Save with nothing changed writes nothing (the list's order and times stay). If the browser storage is full, the dot turns
-red and Save does not say "saved" (`saveFailed()` is overridden).
+Save with nothing changed writes nothing (the list's order and times stay). Save reads the list back: only a project
+really in it is "saved" — its kept copy dropped, the offer app told. If the browser storage is full, the dot turns red,
+Save says so and not "saved", and the unsaved changes stay kept (`saveFailed()` is overridden).
+
+View only (someone else edits the project, `locks.js`): the live `save()` keeps nothing, so every change has the dot, the
+title's "•" and the question when leaving; closing the page asks as the browser does.
 
 ## Leaving a project with unsaved changes
 
-Opening another project (a card, the menu, Ctrl+O, Back), creating one, the example and import ask first:
+Opening another project (a card, the menu, Ctrl+O, Back), creating one, the example and import (once a file is chosen:
+cancelling the file chooser changes nothing) ask first:
 
 > **Išsaugoti pakeitimus?** — Projekte „…“ yra neišsaugotų pakeitimų. Jei neišsaugosite, pakeitimai nedings — juos
 > rasite: Failas → Atkurti ankstesnę būseną.
 > [Atšaukti] … [Neišsaugoti] [**Išsaugoti**]
 
+A project not in the list (never saved, or deleted elsewhere) is said to be thrown away by "Neišsaugoti" — it is. A
+project someone else edits says its changes can only be saved under another name. A saved project whose name was cleared
+is named by its saved name. While the question (or any dialog, or the File menu) is open, keys act on it only — Ctrl+Z
+and the page's own keys do not reach the project behind it.
+
 - **Išsaugoti** saves (a project never saved goes through Save as first), then goes on.
 - **Neišsaugoti** keeps the changes as a version ("neišsaugoti pakeitimai"), puts the working copy back to the saved
-  project, then goes on.
-- **Atšaukti** stays. After Back, the browser's history step is re-labelled with the screen that stays (`shared/back.js`),
+  project (nothing left to undo into), then goes on. The command held back runs even if the start screen was drawn again
+  meanwhile.
+- **Atšaukti** stays (a project the held-back "create" would have made is not made, nor are its materials kept for
+  another). After Back, the browser's history step is re-labelled with the screen that stays (`shared/back.js`),
   so Back and Forward keep matching what is shown.
+
+After Back answered with Išsaugoti or Neišsaugoti, the step Back went to keeps its own label (`nvfHistBack`): the next Back
+goes on to the step before it and Forward comes back to the project left, as in a browser (before, `back.js` had labelled the
+step with the screen that stayed while the question was open, then pushed a new step when the screen changed — Back then
+went back to the project just left, and Forward was lost).
 
 The start screen does not ask: the open project's card shows the working copy (its cabinets, its pictures),
 says "atidarytas" and "neišsaugota", and opens it again. Its ⋯ → Kopijuoti / Atsarginė kopija take the working copy too —
@@ -76,17 +101,19 @@ The name field is filled in with the project's name. No name is refused under th
 (the same file names — `nvhKey`) is said once, and a second press saves anyway, as on the start screen.
 
 - the same name (or a project never saved): saves this project;
-- another name: a new project (a new id, without a production mark) with everything on the screen is saved and stays
-  open; the project it came from stays as it was saved.
+- another name, or a produced project, or one someone else edits: a new project (a new id, without a production mark)
+  with everything on the screen is saved and stays open; the project it came from stays as it was saved. The open
+  project's own saved name then counts as taken. The undo steps go on in the new project, as in any program.
 
 While someone else edits the project (view only, `locks.js`), Save offers Save as: the copy is a project of its own.
-While the lock is still being checked, Save waits ("po akimirkos").
+While the lock is still being checked, Save and Save as wait ("po akimirkos") — nothing is claimed saved.
 
 ## Versions
 
 The history (`VER` in the live app) still keeps a version a minute after editing stops and when leaving a project, plus
-the named ones. Restoring a version into the open project now puts it on the screen as unsaved changes (the dot); Save
-writes it. Versions are written one at a time — two at once read the same list, and the second one's write took the first
+the named ones. Restoring a version into the open project now puts it on the screen as unsaved changes (the dot), one
+undo step (Undo: what was there, Redo: the version); Save writes it. Restoring a version of a project that is not open
+writes the list as before; that project's kept unsaved changes become a version first, so the restored one shows. Versions are written one at a time — two at once read the same list, and the second one's write took the first
 one away (`file_patches.py`).
 
 ## The live app's corrections (`file_patches.py`)
@@ -96,7 +123,8 @@ one away (`file_patches.py`).
 | `home`, Back to the start screen | wrote the open project to the list | nothing |
 | `pnew` | wrote the list | only the version flush |
 | `popen`, Back to another project | wrote the list, then opened | `15-file.js` asks first; Back asks here; the project's kept unsaved changes open |
-| a version restored into the open project | wrote the list | the working copy only |
+| a version restored into the open project | wrote the list | the working copy only, one undo step |
+| a version restored into a project not open | wrote the list | the same, its kept unsaved changes a version first |
 | `VER.snap` | two at once could lose one | one at a time |
 
 `save()` (`00-core.js`) keeps only the working copy and repaints the dot. Every write of the list — by this file, the live
