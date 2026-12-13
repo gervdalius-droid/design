@@ -22,13 +22,16 @@ def now():
 
 
 def parse_ts(s):
+    """a time as Postgres reads one: any number of fraction digits ("…09.71+00:00", as it writes them; Python 3.9's
+    fromisoformat takes only 3 or 6). One it cannot read is an error, never "now" (that would let a conditional write through)"""
     if s is None:
         return now()
-    s = str(s).replace('Z', '+00:00')
-    try:
-        return datetime.fromisoformat(s)
-    except Exception:
-        return now()
+    s = str(s).strip().replace('Z', '+00:00')
+    m = re.match(r'^(\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2})(?:\.(\d+))?([+-]\d{2}:\d{2})?$', s)
+    if not m:
+        raise ValueError('mock: not a time: %r' % s)
+    frac = (m.group(2) or '')[:6].ljust(6, '0')
+    return datetime.fromisoformat(m.group(1) + '.' + frac + (m.group(3) or '+00:00'))
 
 
 def pg_ts(dt):
