@@ -18,3 +18,12 @@
 .nvp-gb small{font-weight:500;color:var(--muted);font-variant-numeric:tabular-nums}
 .nvp-gb.on{background:#fff1e8;box-shadow:inset 0 0 0 2px #e8590c}
 .nvp-gb:hover:not(.on){background:var(--sunk)}
+/* an extra board's own card: how it is used in the picture, then its settings and removing it */
+.nvp-x{width:320px}
+.nvp-how{list-style:none;margin:0 0 12px;padding:10px 12px;display:flex;flex-direction:column;gap:7px;background:var(--sunk);border:1px solid var(--line);border-radius:10px;font-size:13px;line-height:1.4;color:var(--muted)}
+.nvp-how li{display:grid;grid-template-columns:18px 1fr;gap:9px;align-items:start}
+.nvp-how svg{width:18px;height:18px;margin-top:.5px;fill:none;stroke:var(--ink);stroke-width:1.5;stroke-linecap:round;stroke-linejoin:round}
+.nvp-how b{font-weight:600;color:var(--ink)}
+.nvp-how kbd{display:inline-block;font:600 11px/1 var(--f-body);padding:2px 5px 1px;border:1px solid var(--line2);border-bottom-width:2px;border-radius:5px;background:var(--panel);color:var(--ink);vertical-align:1px}
+.nvp-how.short{gap:6px;font-size:12.5px}
+.nvp-foot{display:flex;gap:6px;align-items:center;justify-content:space-between;margin-top:12px;padding-top:12px;border-top:1px solid var(--line)}
