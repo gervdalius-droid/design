@@ -115,6 +115,34 @@ pulled from the cloud is taken as another tab's: an untouched screen follows it 
 išsaugojimas iš kito kompiuterio", what it showed kept as a version), a changed one keeps its changes. A request that does not
 answer in 30 seconds counts as failed, so one that hangs does not stop the saves after it.
 
+"Later" is the order of the saves, not of the computers' clocks, with one rule above it: **the one editing wins.** A save made
+by the window that holds the project's lock is the project even when another computer's save has a later time (its clock
+ahead, or a window that lost the editing and did not know yet); that other save is kept as a version. Before counting on it,
+the push asks the lock itself (`lock_beat` with the editing window's device): a window that has lost the lock without knowing
+it yet is not the editor, and its late save becomes a version of the editor's. `locks.js` marks which window of this browser
+edits which project (`dbKurejas.editing.<id>`, refreshed every 2 s); `cloud.js` reads that mark.
+
+What a sync decides is checked again against the list as it is when the data has come: a Save made while a sync was bringing
+something stays (it goes up next, compared there), a project deleted here meanwhile is not brought back, and a delete made
+while this browser's save was still going up does not delete a later save from another computer (the project comes back,
+said). Two saves with the same time are the same save only with the same content. The record of what this browser sent
+(`dbKurejas.cloud`) is shared by its tabs: every change to it is read-modify-write, and every decision reads it as it is then,
+so a tab never takes another tab's sent save for one of its own.
+
+A project deleted elsewhere while open here untouched is forgotten as the last open project too, so a reload or a new tab opens
+the start screen, not the deleted project as unsaved. On the start screen a save pulled from the cloud is not announced (no
+screen shows it).
+
+Messages about something that happened by itself — two saves met, a project came back, the editing was handed over — stay
+long enough to be read (6–12 s, by their length); the automatic ones that follow ("Išsaugota ir debesyje", "Atnaujinta…") wait
+their turn instead of replacing them; a message about what the person just did shows at once, and a held one it replaced
+within 3 s comes back after it (`15-file.js` `toast`). "Išsaugota ir debesyje" is said whenever the cloud has the save, even if
+another part of that sync (the library, the settings) failed — the chip says that part.
+
+The lock: a window that only views, or that lost the editing, gets it when the one editing leaves (asked every 20 s) and is
+told so; while someone else edits, its bar names who edits now (handed on meanwhile: the bar follows), and "Perimti" asks the
+lock who has it before the question — free, it edits without one (`shared/project-lock.js` `update`, the bar's take).
+
 ## Leaving a project with unsaved changes
 
 Opening another project (a card, the menu, Ctrl+O, Back), creating one, the example and import (once a project file is
