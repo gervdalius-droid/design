@@ -289,11 +289,15 @@ function nvtExtra(c, x, i) {
     nvtBoardPlace(c, x, b) +
     nvtSegF(L('Jungtys', 'Joints'), b + 'join', ['confirmat', 'dowel', 'cam', 'none'].indexOf(x.join) >= 0 ? x.join : 'confirmat', [['confirmat', L('Konfirmatai', 'Confirmats')], ['dowel', L('Kaiščiai', 'Dowels')], ['cam', L('Ekscentrikai', 'Cams')], ['none', L('Be jungčių', 'None')]]) +
     (x.join === 'cam' ? nvtSegF(L('Ekscentrikai pusėje', 'Cams on face'), b + 'camFace', x.camFace === 'B' ? 'B' : 'A', [['A', L('Viršutinėje / vidinėje (A)', 'Top / inner (A)')], ['B', L('Kitoje (B)', 'Other (B)')]]) : '') +
-    nvtNote(L('3D vaizde plokštę galima tempti: ji prilimpa prie kitų plokščių (Shift — be prilipimo), už kraštų tempiant keičiasi dydis. Kur plokštės kraštas remiasi į kitą plokštę, gręžiama jungtis — ją galima keisti Jungtyse.',
-      'In the 3D view the board can be dragged: it snaps to other boards (Shift — no snapping); dragging an edge resizes it. Where its edge rests on another board a joint is drilled — edit it under Joints.')) + '</div>';
+    '</div>';
   else if (x.kind === 'plinth') more = '<div class="nvt-x-more"><div class="nv-fields">' + fN(t('plYf'), b + 'yf', x.yf == null ? '' : x.yf, 's') + '<span class="nvt-side">' + t('plYfH') + '</span></div></div>';
-  return '<div class="nvt-x' + (x.kind === 'side' || x.kind === 'board' ? ' side' : '') + '"><div class="nvt-x-h">' + fT(t('exName'), b + 'name', x.name, null, 'grow') +
+  /* what kind of part it is, said first; a board with joints also: the picture with it marked, and how it is used there */
+  var kind = x.kind === 'board' ? L('Plokštė su jungtimis', 'Board with joints') : x.kind === 'side' ? t('exSide') : x.kind === 'plinth' ? t('exPlinth') : L('Detalė — tik išpjaunama', 'Part — cut only');
+  return '<div class="nvt-x' + (x.kind === 'side' || x.kind === 'board' ? ' side' : '') + '" id="nvt-x-' + i + '"><div class="nvt-x-top"><b>' + esc(kind) + '</b>' +
+      (x.kind === 'board' ? '<button type="button" class="nv-btn sm" data-nvx3="' + i + '">' + L('Rodyti 3D vaizde', 'Show in 3-D') + '</button>' : '') +
       '<button type="button" class="xbtn" data-act="rmx" data-i="' + i + '" aria-label="' + esc(t('rm')) + '" title="' + esc(t('rm')) + '">✕</button></div>' +
+    (x.kind === 'board' && typeof nvpHow === 'function' ? '<div class="nvt-x-how"><span>' + L('3D vaizde', 'In the 3-D view') + '</span>' + nvpHow(c, x, nvpXused()) + '</div>' : '') +
+    '<div class="nvt-x-h">' + fT(t('exName'), b + 'name', x.name, null, 'grow') + '</div>' +
     '<div class="nv-fields nvt-x-dims">' + inv(fN(t('cL'), b + 'L', x.L, 's'), 'L') + inv(fN(t('cW'), b + 'W', x.W, 's'), 'W') + fN(t('cT'), b + 'T', x.T, 's') + (x.kind === 'board' ? '' : fN(t('cQ'), b + 'qty', x.qty, 's')) + '</div>' +
     '<div class="nv-fields">' + fT(t('cMat'), b + 'mat', x.mat, 'dl-mat') + '</div>' + nvtEdges(t('exEdges'), eb, true) + more + '</div>';
 }

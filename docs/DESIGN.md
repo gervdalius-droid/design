@@ -60,6 +60,12 @@ Aukštos / Kita**, each with its default size; the saved-cabinet library above i
   of every column to add a section, and the three outer dimensions as clickable labels that jump to the field.
   `3d`: the live 3-D assembly view (`<div id="assembly-preview">`, mounted by the core) for looking, materials by
   drag-and-drop and connectors. Under the picture: this cabinet's open issues as compact rows ("Taisyti →").
+  A click on a board opens its card beside the picture (46-pick): material, grain, edges, drawing on it, "Visi nustatymai →".
+  An **extra board with joints** (Priedai) has a card of its own: its name and "Papildoma plokštė · length × width × thickness"
+  as its settings name them, how it is used in the picture (drag — move, an edge — size, Shift — no snapping, its joints;
+  one line once the person has dragged a board), "Plokštės nustatymai →" (Priedai, its card in view and lit, the board lit
+  in the picture as long) and "Pašalinti" (with the message that brings it back). Its card in Priedai is titled by kind
+  and has "Rodyti 3D vaizde" (the picture, the board marked, its card open).
 - **Inspector:** a rail of topics (icon, short label, state mark) and the body of the open topic `NV.topic`.
   Footer: "← Atgal" and the primary **"Toliau →"** = the next topic in order (every topic the cabinet is made of — Vidus
   too; the optional Priedai / Gręžimas only when something is open there); on the last topic "Kita spintelė →" (the next
@@ -74,7 +80,7 @@ live editor must exist somewhere, docs/map/app-editor.md §5 and app-sections.md
 | `inside` | Vidus / Inside | partitions (0 / 1 / 2) + column widths; then the **selected section's editor** (kind as icon buttons, count steppers, runner / hinge choices, height: "Užima likusį aukštį" or mm), or — nothing selected — the column's section list (top first) with ▲ ▼ ✕ and "+ Pridėti"; zone bar "Fasadų zona 718 mm · užimta 718" that turns red on overflow; front heights; shelves; *Daugiau:* front gaps, shelf setback |
 | `body` | Korpusas / Carcass | one summary line of the construction in plain words, then groups: **Atramos** (legs / feet / none, with count, rows, height and the plan picture right there; plinth right there) · **Dugnas** · **Viršus** (+ rails) · **Nugara** (per column) · **Matomi šonai** · **Jungimas** (confirmat / cam cards) |
 | `mats` | Medžiagos / Materials | carcass, fronts, back, top, drawer; edges; required ones marked; look (colour / texture) under *Daugiau* |
-| `addons` | Priedai / Add-ons | worktop; LED; extra parts table (incl. side panels) with the plinth fit block |
+| `addons` | Priedai / Add-ons | worktop; LED; extra parts as cards titled by kind (part, side panel, plinth, board with joints) with the plinth fit block |
 | `cnc` | Gręžimas / Drilling | the CNC operation switches that apply to this cabinet (others are not listed at all) |
 | `review` | Patikra / Review | everything open for this cabinet: issues with "Taisyti →", **Sujungimai** and **Kraštai** confirmation cards (open the live modals `jcopen` / `ecopen`), counts (parts, programs), then "Kita spintelė →" |
 

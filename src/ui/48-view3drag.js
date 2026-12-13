@@ -139,6 +139,7 @@ function nv3dEnd(e) {
   var D = NV3.xdrag; if (!D) return; NV3.xdrag = null; NV3.ctl.enabled = true; nv3dTip(e, null); nv3dClear(D); D.top.visible = true;
   if (!D.moved) return;   // a click: the part is selected as before
   NV3.down = null; e.stopImmediatePropagation();
+  try { localStorage.setItem('dbKurejas.xdragUsed', '1'); } catch (x0) {}   // it has been tried: the board's card says how in one line from now on (46-pick.js)
   var c = cur(), x = c && c.extras[D.xi]; if (!x) return;
   var e0 = D.ext0, e1 = D.ext, r1 = function (v) { return Math.round(v * 10) / 10; };
   var bs = D.p && D.p.xbase ? D.p.xbase : [num(x.x) || 0, num(x.y) || 0, num(x.z) || 0], dl = [0, 1, 2].map(function (i) { return e1[i][0] - e0[i][0]; });   // from where the first of its copies stands
