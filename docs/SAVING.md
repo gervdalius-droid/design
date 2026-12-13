@@ -1,8 +1,9 @@
 # Projects and saving
 
 Saving works as in any desktop program, and the same as in the offer app (Pasiūlymai, `/offer/`, "Failas"). The code is
-`src/ui/15-file.js` (+ `15-file.css`), with its corrections to the live app in `file_patches.py`. The test is
-`test/ui/file_test.py` (the everyday cases) and `test/ui/file2_test.py` (two tabs, the cloud, view only, a full storage, undo).
+`src/ui/15-file.js` (+ `15-file.css`), with its corrections to the live app in `file_patches.py`. The tests are
+`test/ui/file_test.py` (the everyday cases), `test/ui/file2_test.py` (two tabs, the cloud, view only, a full storage, undo) and
+`test/ui/cloud_test.py` (two computers signed in to a stand-in for the workshop's database, `test/ui/cloudmock.py`).
 
 ## What the person sees
 
@@ -78,15 +79,41 @@ storage is full, the dot turns red, each Save says so and not "saved", and the u
 copy does not fit (`nvfKeepFailed`), the dot is red, a message says the changes are only in this window, and closing the
 page asks as the browser does. Signed in, the cloud follows the list a moment later (`cloud.js`), so Save says "Išsaugota
 šiame kompiuteryje — siunčiama į debesį…" and, once a sync that started after it has come back, "Išsaugota ir debesyje" —
-or that sending failed (`nvfCloudSt`, called by `cloud.js`). The dot's words say "išsaugota debesyje" only then. Offline
-or after a failed sync: "šiame kompiuteryje (debesis nepasiekiamas)".
+or that sending failed (`nvfCloudSt`, called by `cloud.js`). "In the cloud" means the cloud has that very save
+(`BuilderCloud.has`: the time it was sent with); a failure is said only of a sync that started after the Save (an earlier one
+did not carry it); no answer in 70 seconds is said too ("dar nenusiųsta … bus bandoma vėl"). The dot's words say "išsaugota
+debesyje" only then; while it is on its way "siunčiama į debesį"; offline or after a failed sync "šiame kompiuteryje (debesis
+nepasiekiamas)"; when the cloud refused the session, "debesiui reikia prisijungti iš naujo" — and the chip and File → Debesis
+then sign in again (not "sign out?"). A Save's time is its own and after the save it replaces (even with this computer's
+clock behind the other's), so the cloud's newest is always the last save.
 
 View only (someone else edits the project, `locks.js`): the live `save()` keeps the change only on this screen, so a
 change has the dot, the title's "•", the question when leaving and the browser's question when the page closes; it can be
 undone. It is a change only if the project differs from the saved one — opening the Layout or Drawings stage is not, and
 the screen keeps following the editor's saves. Losing the lock with unsaved changes keeps the dot; leaving the project
 (⌂) keeps them as the project's unsaved changes ("neišsaugota"). Getting the lock with unsaved changes kept from before
-keeps them (a newer save in the cloud is kept as a version by Save, as above).
+keeps them (a newer save in the cloud is kept as a version by Save, as above), and their Save goes to the cloud like any
+other. The screen follows the editor's saves as it follows another tab's (`nvfFollow`), so the saved version it is compared
+with and undo start from the newest. When the one editing leaves (the lock is free — asked every 20 seconds while viewing),
+this window edits: "… baigė redaguoti — dabar redaguojate jūs", changes made while viewing kept. A duplicated browser tab is
+an editor of its own (the lock's device, `hub.lockdev.v1`, is renewed while the tab it was copied from is open).
+
+### Two computers (the cloud, `cloud.js`)
+
+The cloud is written as a careful program writes a shared file: a project goes up only if the cloud still has the save this
+browser last had of it (a PATCH conditional on `updated_at`; a new one is added only if it is not there). Otherwise the two
+saves met, and the later one is the project:
+- this computer's save is later: the other computer's save is kept here as a named version ("Išsaugota kitur") and said,
+  then this one goes up;
+- the other's is later: it is the project here too, and this computer's save becomes a named version ("Išsaugota šiame
+  kompiuteryje") — said; an untouched screen shows the newer one, a changed one keeps its changes.
+A save made offline is the same when it goes up. The versions go to the cloud merged with the other computers' (not replaced),
+so either version can be restored on either computer. A delete does not remove a save it could not have seen (made after
+what the deleting computer had) — the project comes back, said; a project deleted elsewhere goes from this list, the open one
+too: its screen stays, untouched it is not kept, changed its Save goes through Save as. A newer save of the open project
+pulled from the cloud is taken as another tab's: an untouched screen follows it ("Atnaujinta: rodomas naujausias
+išsaugojimas iš kito kompiuterio", what it showed kept as a version), a changed one keeps its changes. A request that does not
+answer in 30 seconds counts as failed, so one that hangs does not stop the saves after it.
 
 ## Leaving a project with unsaved changes
 
@@ -180,5 +207,6 @@ The quantities for the offer app (`67-offerfeed.js`) are the saved project's: pu
 engine at once, so opening the next project right after does not cancel it) and after a redraw while the screen shows the
 saved project — never while there are unsaved changes, which would price what may be thrown away.
 
-When the edit lock is granted and the cloud has a newer save of the project (`locks.js`), what was on the screen is kept as
-a version ("prieš atnaujinant iš debesies") before the newer one replaces it.
+When the edit lock is granted, the cloud is synced at once (`locks.js`): a newer save there replaces an untouched screen, what
+was on it kept as a version ("prieš atnaujinant iš debesies"), through `nvfFollow` — the live `locks.js` compared the times
+of a project the example had made without one, and said "updated" for nothing.

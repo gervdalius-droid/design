@@ -188,7 +188,8 @@ NVLIVE.stagebadge = function (c, inf, arg) { return nvStageBadge(arg); };
 /* where the project is kept: signed in to the workshop cloud, or only in this browser — "saved" alone hid that */
 function nvSavedWhere() {
   if (typeof nvfCloudOk === 'function' && nvfCloudOk()) return L('išsaugota debesyje', 'saved in the cloud');
-  if (typeof NVF !== 'undefined' && NVF.cw) return L('išsaugota šiame kompiuteryje, siunčiama į debesį', 'saved on this computer, sending it to the cloud');
+  if (typeof nvfCloudOn === 'function' && nvfCloudOn()) return L('išsaugota šiame kompiuteryje, siunčiama į debesį', 'saved on this computer, sending it to the cloud');   // signed in, reachable: the next sync takes it
+  if (typeof nvfSignedIn === 'function' && nvfSignedIn() && nvfCloudSt0() === 'off') return L('išsaugota šiame kompiuteryje (debesiui reikia prisijungti iš naujo)', 'saved on this computer (sign in again for the cloud)');
   return L('išsaugota šiame kompiuteryje', 'saved on this computer') + (typeof nvfSignedIn === 'function' && nvfSignedIn() ? L(' (debesis nepasiekiamas)', ' (the cloud cannot be reached)') : '');
 }
 function nvHeader() {
