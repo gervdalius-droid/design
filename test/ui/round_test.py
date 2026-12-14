@@ -167,6 +167,9 @@ def main():
         f3 = J(c, """(function(){var sc=window.DBRoom&&window.DBRoom.items3d?window.DBRoom.items3d(__nv.S.proj,__nv.info()):[];return {items:sc.length,prism:sc.filter(function(q){return q.prism}).length}})()""")
         ok(f3["prism"] == 4, "the 3-D room and its realistic picture get the four boards as their outline: %r" % f3)
         ok(J(c, "!!document.querySelector('#room .rm3-canvas')"), "… the 3-D room is drawn")
+        nf = J(c, """(function(){var sc=window.DBRoom._scene3d&&window.DBRoom._scene3d();if(!sc)return null;var F=sc.faces.filter(function(f){return f.cab!=null});
+            return {n:F.length,weak:F.filter(function(f){return !(Math.abs(Math.hypot(f.n[0],f.n[1],f.n[2])-1)<1e-6)}).length}})()""")
+        ok(nf and nf["n"] > 20 and nf["weak"] == 0, "… every face of the cabinet in the 3-D room has a normal (its shading): %r" % nf)
         shot(c, "5-room3d")
 
         print("6. drawings")

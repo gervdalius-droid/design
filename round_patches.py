@@ -164,7 +164,12 @@ FACES3D_PRISM = r'''  var prism = function (tr, pr, e, color, o) {   // a shaped
       var w = pts.map(W3), nn = [0, 0, 0];
       for (var k = 0; k < w.length; k++) { var p1 = w[k], p2 = w[(k + 1) % w.length]; nn[0] += (p1[1] - p2[1]) * (p1[2] + p2[2]); nn[1] += (p1[2] - p2[2]) * (p1[0] + p2[0]); nn[2] += (p1[0] - p2[0]) * (p1[1] + p2[1]); }   // Newell
       var fc = [0, 1, 2].map(function (k) { return w.reduce(function (s, v) { return s + v[k]; }, 0) / w.length; });
-      if (r3dot(nn, r3sub(fc, ctr)) < 0) pts = pts.slice().reverse();
+      if (r3dot(nn, r3sub(fc, ctr)) < 0) { pts = pts.slice().reverse(); w = w.slice().reverse(); }
+      // face() and the photo's frame take the normal from the first three points: start where they turn most (on a curve, or with
+      // three points in a line, the first three would give a weak or no normal)
+      var best = -1, bk = 0; for (var k2 = 0; k2 < w.length; k2++) { var q0 = w[k2], q1 = w[(k2 + 1) % w.length], q2 = w[(k2 + 2) % w.length], cr = Math.hypot.apply(null, r3cross(r3sub(q1, q0), r3sub(q2, q0)));
+        if (cr > best) { best = cr; bk = k2; } }
+      if (bk) pts = pts.slice(bk).concat(pts.slice(0, bk));
       face(pts, color, o, tex ? LK.frame(tex.name, c[0], axes, tex.g || 0, r3unit(r3cross(r3sub(pts[1], pts[0]), r3sub(pts[2], pts[0]))), [e[1] - e[0], e[3] - e[2], e[5] - e[4]]) : null);
     };
     put(A); put(B);
@@ -193,6 +198,7 @@ PATCHES += [
     ('engine', "    if (P.kind === 'shelf' && (Q.id === 'back' || Q.id === 'front')) return;   // shelves only rest against a back / front",
                "    if (P.kind === 'shelf' && (Q.id === 'back' || Q.id === 'front') && !(Q.id === 'back' && bx.round && (bx.round.side === 'L' || bx.round.side === 'R'))) return;   // shelves only rest against a back / front — but a rounded end's are held by it (round_patches.py)"),
     ('room', "function draw3d() {", ROOM_HELPER + SHAPE_FACES + "function draw3d() {"),
+    ('room', "            ptsOf:ptsOf, ptParts:ptParts, ptBox:ptBox, normPts:normPts, PT_DEF:PT_DEF };", "            ptsOf:ptsOf, ptParts:ptParts, ptBox:ptBox, normPts:normPts, PT_DEF:PT_DEF, _scene3d:function () { return scene3d; } };   // the last 3-D picture's faces, for the tests (round_patches.py)"),
     ('room', "  // floor and walls of the room", DRAW3D_PRISM + "  // floor and walls of the room"),
     ('room', "      box(tr, mn[0], mx[0], mn[1], mx[1], mn[2], mx[2], cls + (sel ? ' sel' : ''), o.i);",
              "      var prR = partPrism(p); if (prR) prism(tr, prR, cls + (sel ? ' sel' : ''), o.i); else box(tr, mn[0], mx[0], mn[1], mx[1], mn[2], mx[2], cls + (sel ? ' sel' : ''), o.i);"),
