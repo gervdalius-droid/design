@@ -6,7 +6,7 @@ the end of a row; it was drawn in SolidCraft, while the builder drew it as a squ
 - Engine, views and drawings: `round_patches.py` (build-time patches of `src/lib/engine.js`, `room.js`, `realistic.js`,
   `drawings.js`, `partdrw.js` and `iso.js`).
 - Presets and settings: `src/ui/75-round.js`. The 3-D view's part mesh is in `src/ui/48-view3.js`.
-- Tests: `test/engine/round_check.js` and `test/ui/round_test.py`.
+- Tests: `test/engine/round_check.js`, `test/ui/round_test.py` and `test/ui/round_edit_test.py`.
 
 ## How it is used
 
@@ -101,11 +101,20 @@ The board is still cut as its blank, `L × W` in every list. The curve is routed
   - the cabinet and part sheets come out clean, with the R on rounded parts.
 
   A path planted at half the tool's radius fails on every rounded board.
-- `test/ui/round_test.py` drives the page (30 checks):
+- `test/ui/round_test.py` drives the page (33 checks):
   - the chooser;
   - the preset;
   - the 3-D mesh;
   - Forma: sides, radius, square again, and the boards and messages;
-  - the room plan and 3-D;
+  - the room plan and 3-D, and 40 random rounded ends drawn in the 3-D room, every face shaded;
   - the sheets;
   - no page errors.
+- `test/ui/round_edit_test.py` edits a rounded end the way a person would (29 checks):
+  - undo and redo of the side and the radius;
+  - square again after a board was switched on by hand;
+  - a radius typed wrong;
+  - copying the cabinet;
+  - save, reload and reopen;
+  - English;
+  - the CNC build and its ZIP;
+  - the Shape group on a phone, at 1280 and at 1440: its choices in one row, its note whole.
