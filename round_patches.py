@@ -374,6 +374,6 @@ PATCHES += [
 EXP_FAC = "                   ebFac:p.ebFac ? { eb1:!!p.ebFac.y0, eb2:!!p.ebFac.y1, eb3:!!p.ebFac.x0, eb4:!!p.ebFac.x1 } : null,\n"
 EXP_LEN = "  var ebLen = function (p) { return ((p.eb.eb1 ? p.L : 0) + (p.eb.eb2 ? p.L : 0) + (p.eb.eb3 ? p.W : 0) + (p.eb.eb4 ? p.W : 0)) * p.qty; };"
 PATCHES += [
-    ('export', EXP_FAC, EXP_FAC + "                   arcEb:p.arc && p.arc.eb ? p.arc.eb : '', arcLen:p.arc && p.arc.eb ? +p.arc.len || 0 : 0,   // a rounded end's curve, banded by hand (round_patches.py)\n"),
+    ('export', EXP_FAC, EXP_FAC + "                   arcEb:p.arc && p.arc.eb ? p.arc.eb : undefined, arcLen:p.arc && p.arc.eb ? +p.arc.len || 0 : undefined,   // a rounded end's curve, banded by hand (round_patches.py); no field on other parts, so their list is unchanged\n"),
     ('export', EXP_LEN, EXP_LEN.replace("(p.eb.eb4 ? p.W : 0)) * p.qty", "(p.eb.eb4 ? p.W : 0) + (p.arcLen || 0)) * p.qty")),
 ]

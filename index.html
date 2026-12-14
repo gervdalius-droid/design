@@ -6258,7 +6258,7 @@ function buildProject(col, opts) {
       parts.push({ name:p.name, short:p.short, cab:c.nr, role:p.role, mat:p.mat || '', L:p.L, W:p.W, T:p.T, qty:1, grainVert:!!p.grainVert,
                    eb:{ eb1:p.eb.y0 || '', eb2:p.eb.y1 || '', eb3:p.eb.x0 || '', eb4:p.eb.x1 || '' },
                    ebFac:p.ebFac ? { eb1:!!p.ebFac.y0, eb2:!!p.ebFac.y1, eb3:!!p.ebFac.x0, eb4:!!p.ebFac.x1 } : null,
-                   arcEb:p.arc && p.arc.eb ? p.arc.eb : '', arcLen:p.arc && p.arc.eb ? +p.arc.len || 0 : 0,   // a rounded end's curve, banded by hand (round_patches.py)
+                   arcEb:p.arc && p.arc.eb ? p.arc.eb : undefined, arcLen:p.arc && p.arc.eb ? +p.arc.len || 0 : undefined,   // a rounded end's curve, banded by hand (round_patches.py); no field on other parts, so their list is unchanged
                    op1:pr.files[0] ? pr.files[0].id : '', op2:pr.files[1] ? pr.files[1].id : '',
                    progs:pr.files.map(function (f) { return { id:f.id, kind:f.kind, file:f.file }; }), src:'cab',
                    pic:{ holes:p.holes.map(function (h) { return { x:h.x, y:h.y, d:h.d, face:h.face, through:!!h.through }; }),
@@ -14592,7 +14592,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 })(typeof window !== 'undefined' ? window : this);
 
 </script>
-<script>window.NV_BUILD="7d50a43d6b"</script>
+<script>window.NV_BUILD="3eafbdd336"</script>
 <script>
 /* =====================================================================
    app.js — Dėdės Baldai spintelių kūrėjas (cabinet creator).

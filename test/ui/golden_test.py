@@ -55,12 +55,14 @@ def main():
     res = {}
     with Chrome() as c:
         c.goto(base + 'legacy/index.html', wait=2.5)
+        c.wait("!!window.__dbk && typeof window.__dbk.openProject === 'function'", timeout=60)   # a busy machine can take longer than the fixed wait to run the page's scripts
         proj = c.eval(MAKE)
         if not isinstance(proj, str): sys.exit('could not make the project in the live snapshot: %r' % (proj,))
         res['live'] = c.eval(OUT % json.dumps(proj))
         errs = []
         for k, pg in (('plain', plain), ('new', page)):
             c.goto(base + pg, wait=2.5)
+            c.wait("!!window.__dbk && typeof window.__dbk.openProject === 'function'", timeout=60)
             c.eval('localStorage.clear()')
             res[k] = c.eval(OUT % json.dumps(proj))
             errs += [l for l in c.drain_logs() if '[pageerror]' in l]
