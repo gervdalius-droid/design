@@ -239,7 +239,7 @@ def main():
         c.eval("__nv.S.lang='lt'")
         c.eval("T.presets(); T.keep('pr')")
         res = json.loads(c.eval("T.run('pr',0,'')"))
-        ok(c.eval("__nv.S.proj.cabinets.length") == c.eval("__dbk.PRESETS.filter(function(p){return !p.robe}).length") == 18, 'every preset but the wardrobes (18)')
+        ok(c.eval("__nv.S.proj.cabinets.length") == c.eval("__dbk.PRESETS.filter(function(p){return !p.robe}).length") == 20, 'every preset but the wardrobes (20: with the two rounded end shelves)')
         # the standing blind corners keep the customer's full-width shelf (1162 mm): the sag warning is true and stays on them
         CORNERS = json.loads(c.eval("JSON.stringify(__nv.S.proj.cabinets.map(function(c,i){return c.type==='PASTATOMOS'&&(c.sections||[]).some(function(s){return s&&s.blindSide})?i:-1}).filter(function(i){return i>=0}))"))
         ok(len(CORNERS) == 2, 'two standing blind corners among the presets')
@@ -457,7 +457,7 @@ def main():
             t0=performance.now();for(k=0;k<300;k++)l=__nvc.compute(S.proj,S._info);var b=(performance.now()-t0)/300;
             return JSON.stringify({n:n,clean:a,dirty:b,issues:l.length})})()"""))
         print('   %d cabinets: %.2f ms per run clean, %.2f ms with %d issues' % (t['n'], t['clean'], t['dirty'], t['issues']))
-        ok(t['n'] == 36 and t['clean'] < 5 and t['dirty'] < 5, 'one run over 36 cabinets stays under 5 ms (%.2f / %.2f)' % (t['clean'], t['dirty']))
+        ok(t['n'] == 40 and t['clean'] < 5 and t['dirty'] < 5, 'one run over 40 cabinets stays under 5 ms (%.2f / %.2f)' % (t['clean'], t['dirty']))
 
         # ---------------------------------------------------------------- the page itself: issues decorate their fields, no console errors
         c.eval("T.load('ex'); __nv.S.proj.cabinets[1].mat.carc=''; __nv.S.proj.cabinets[1].legH=500; __nv.go({tab:'chk'})"); time.sleep(0.5)

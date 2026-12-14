@@ -113,9 +113,9 @@ def desktop():
         ok(js(c, "!!document.querySelector('.nvh-pick') && __nv.S.proj.cabinets.length === 0"), 'a new project opens on the chooser')
         ok(js(c, "document.querySelector('.nvh-pick h1').textContent") == 'Pirmoji spintelė — kokią kuriame?', 'first cabinet: its own question')
         n_pre = js(c, "__dbk.PRESETS.length")
-        ok(js(c, "document.querySelectorAll('.nvh-pre[data-nv=nvhPreset]').length") == n_pre == 22, 'all presets are offered: the ten of the live app, four wardrobes, cutlery, four corners and three drawn as spaces')
-        ok(js(c, "document.querySelectorAll('.nvh-pre .nvh-pic svg').length") == 20 and js(c, "document.querySelectorAll('.nvh-pre .nvh-pre-ico svg').length") == 2,
-           'twenty real front pictures, an icon for the panel and the empty 3-D construction')
+        ok(js(c, "document.querySelectorAll('.nvh-pre[data-nv=nvhPreset]').length") == n_pre == 24, 'all presets are offered: the ten of the live app, four wardrobes, cutlery, four corners, three drawn as spaces and two rounded end shelves (75-round.js)')
+        ok(js(c, "document.querySelectorAll('.nvh-pre .nvh-pic svg').length") == 20 and js(c, "document.querySelectorAll('.nvh-pre .nvh-pre-ico svg').length") == 4,
+           'twenty real front pictures, an icon for the panel, the empty 3-D construction and the two rounded end shelves (a front picture cannot show the curve)')
         ok(js(c, "[].every.call(document.querySelectorAll('.nvh-pre .nvh-pic'), function (e) { var r = e.getBoundingClientRect(); return r.width > 20 && r.height > 60; })"), 'the pictures have a size')
         ok(js(c, "[].slice.call(document.querySelectorAll('.nvh-grp h3 b')).map(function (e) { return e.textContent; }).join('|')") == 'Apatinės|Viršutinės|Aukštos|Spintos|Kita|Braižomos erdvėmis', 'grouped Apatinės / Viršutinės / Aukštos / Spintos / Kita / Braižomos erdvėmis (72-spaces.js)')
         ok(js(c, "!document.querySelector('.nvh-pick [data-act=unpick]')"), 'no Cancel while the project has no cabinet')
@@ -308,7 +308,7 @@ def phone():
         c.click('.nvh-new [data-act=psample]')
         c.wait("!__nv.S.home")
         js(c, "__nv.S.picking = true; __nv.render(); true")
-        ok(js(c, "document.documentElement.scrollWidth <= window.innerWidth") and js(c, "document.querySelectorAll('.nvh-pre').length") == 22, 'phone: the chooser does not scroll sideways')
+        ok(js(c, "document.documentElement.scrollWidth <= window.innerWidth") and js(c, "document.querySelectorAll('.nvh-pre').length") == 24, 'phone: the chooser does not scroll sideways (24 cards)')
         c.shot(os.path.join(SHOTS, 't-phone-pick.png'))
         js(c, "__nv.S.picking = false; __nv.render(); true")
         go_home(c)

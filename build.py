@@ -347,6 +347,8 @@ from file_patches import PATCHES as FILE_PATCHES   # the project list changes on
 PATCHES = PATCHES + FILE_PATCHES
 from joint_patches import PATCHES as JOINT_PATCHES   # joints nobody chose: one the machine can drill and the board can take
 PATCHES = PATCHES + JOINT_PATCHES
+from round_patches import PATCHES as ROUND_PATCHES   # a rounded end: lying boards with a quarter-round corner (c.box.round)
+PATCHES = PATCHES + ROUND_PATCHES
 
 def patched(n, t):
     for (m, old, new) in PATCHES:

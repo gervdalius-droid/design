@@ -446,7 +446,7 @@ function nvcInsideRules(out, X) {
         hint: L('Pridėkite stalčius, duris ar lentynas. Atvirai nišai — „Lentynos“ su 0 lentynų.', 'Add drawers, doors or shelves. For an open niche use “Shelves” with 0 shelves.') });
       return;
     }
-    var z = zoneInfo(c, col);
+    var z = zoneInfo(c.cnc && typeof c.cnc === 'object' ? c : Object.assign({}, c, { cnc: {} }), col);   // the live helper reads c.cnc.bottom: a damaged import may have none
     if (z.over) {
       var big = -1; list.forEach(function (k) { var s = secs[k]; if (!s.fill && (big < 0 || nvcNum(s.height) > nvcNum(secs[big].height))) big = k; });
       nvcAdd(out, { id: 'sec.over', cab: i, c: c, topic: 'inside', col: col, sec: big >= 0 ? big : undefined, field: big >= 0 ? nvcFid('c.sections.' + big + '.height') : null,

@@ -138,8 +138,14 @@ function nv3Board(p, color, opt) {
   var T = NV3.T, q = p.place, g = null, fe = (cur().edge.facade || 'PAGAL FASADA'), mats;
   var dim = opt && opt.dim, edgeMode = NV3.edges && !dim && p.key, cuts = !edgeMode && p.key && nv3Cuts(p);
   if (cuts && cuts.length) { try { var shp = nv3CutShapes(p.L, p.W, cuts); if (shp.length) { g = new T.ExtrudeGeometry(shp, { depth: p.T, bevelEnabled: false, curveSegments: 28 }); g.translate(-p.L / 2, -p.W / 2, -p.T / 2); } } catch (e) { g = null; } }
+  if (!g && p.outline && p.outline.length > 2) {   // a part routed to a shape (a rounded end, round_patches.py): its outline, not its blank
+    try { g = new T.ExtrudeGeometry(new T.Shape(p.outline.map(function (q) { return new T.Vector2(q[0], q[1]); })), { depth: p.T, bevelEnabled: false, curveSegments: 4 });
+      g.translate(-p.L / 2, -p.W / 2, -p.T / 2); } catch (e) { g = null; } }
   if (!g) g = new T.BoxGeometry(p.L, p.W, p.T);
-  if (edgeMode) { var em = function (e) { var st = ecState(p, e, fe); return new T.MeshStandardMaterial({ color: new T.Color(st === 1 ? '#1f5fbf' : st === 2 ? '#d9730d' : '#b9b4a8'), roughness: 0.6, emissive: new T.Color(st === 1 ? '#0b2a5c' : st === 2 ? '#6a3200' : '#000000'), emissiveIntensity: st ? 0.35 : 0 }); };
+  if (edgeMode && g.type === 'ExtrudeGeometry') {   // a shaped part: its faces, and its edge all round in the colour of its curved edge
+    var stO = ecState(p, (p.arc && p.arc.edges && p.arc.edges[0]) || 'y0', fe);
+    mats = [nv3Mat(color), new T.MeshStandardMaterial({ color: new T.Color(stO === 1 ? '#1f5fbf' : stO === 2 ? '#d9730d' : '#b9b4a8'), roughness: 0.6 })]; }
+  else if (edgeMode) { var em = function (e) { var st = ecState(p, e, fe); return new T.MeshStandardMaterial({ color: new T.Color(st === 1 ? '#1f5fbf' : st === 2 ? '#d9730d' : '#b9b4a8'), roughness: 0.6, emissive: new T.Color(st === 1 ? '#0b2a5c' : st === 2 ? '#6a3200' : '#000000'), emissiveIntensity: st ? 0.35 : 0 }); };
     var face = nv3Mat(color); mats = [em('x1'), em('x0'), em('y1'), em('y0'), face, face]; }
   else mats = dim ? nv3Mat(color, { transparent: true, opacity: 0.1, depthWrite: false }) : nv3Mat(color);
   var m = new T.Mesh(g, mats), u = new T.Vector3().fromArray(q.u).normalize(), v = new T.Vector3().fromArray(q.v).normalize(), n = new T.Vector3().fromArray(q.n).normalize();
