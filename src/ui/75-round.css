@@ -1,0 +1,9 @@
+/* Forma (75-round.js): the three corner choices keep one row. On a wide panel they are as wide as their words; on a phone they
+   share the width, as the room bar's choices do (40-skin.css), a long word wrapping inside its button instead of a choice dropping
+   to a second row */
+#nr-shape .seg{display:inline-grid;grid-template-columns:repeat(3,auto)}
+#nr-shape .seg button{white-space:normal;line-height:1.2}
+@media (max-width:760px){
+  #nr-shape .seg{display:grid;width:100%;grid-template-columns:repeat(3,minmax(0,1fr))}
+  #nr-shape .seg button{padding:6px;text-align:center}
+}

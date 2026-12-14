@@ -54,8 +54,8 @@ function nrShapeGrp(c) {
   if (sd) {
     var rv = +rd.r > 0 ? +rd.r : '', Rr = rv ? Math.min(rv, auto) : auto;
     html += '<div class="nv-fields"><label class="f n s" for="f-c-box-round-r"><span>' + L('Spindulys', 'Radius') + '</span><input id="f-c-box-round-r" inputmode="decimal" type="text" data-bind="c.box.round.r" data-num="1" data-empty="1" value="' + esc(rv === '' ? '' : fmt(rv)) + '" placeholder="' + esc(fmt(auto)) + '" autocomplete="off"></label></div>' +
-      nvtNote(L('Viršus, apačia ir lentynos — su lanku R' + fmt(Rr) + '; CNC išfrezuoja kontūrą, lenktą kraštą laminuokite rankomis. Tuščias spindulys — ' + fmt(auto) + ' (mažesnis iš pločio ir gylio).',
-        'The top, bottom and shelves get an R' + fmt(Rr) + ' curve; the CNC routes the outline, band the curved edge by hand. An empty radius is ' + fmt(auto) + ' (the smaller of the width and the depth).'));
+      nvtNote(L('Viršus, apačia ir lentynos — R' + fmt(Rr) + ', lanką frezuoja CNC; laminuokite jį rankomis. Tuščias — mažesnis iš pločio ir gylio (' + fmt(auto) + ').',   // under 135 characters: shown whole (nvtNote)
+        'Top, bottom and shelves: R' + fmt(Rr) + ', the CNC routes the curve; band it by hand. Empty: the smaller of width and depth (' + fmt(auto) + ').'));
   }
   return nvtGrp(L('Forma', 'Shape'), L('iš viršaus', 'from above'), html, 'nr-shape');
 }
