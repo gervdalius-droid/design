@@ -171,6 +171,24 @@ def main():
             return {n:F.length,weak:F.filter(function(f){return !(Math.abs(Math.hypot(f.n[0],f.n[1],f.n[2])-1)<1e-6)}).length}})()""")
         ok(nf and nf["n"] > 20 and nf["weak"] == 0, "… every face of the cabinet in the 3-D room has a normal (its shading): %r" % nf)
         shot(c, "5-room3d")
+        # the same over 40 rounded ends of other sizes, radii, sides and shelves (both faces, the curve's sides, the cut ends):
+        # every redraw of the 3-D room gives each face of the cabinet a normal; the cabinet is put back after
+        sw = J(c, """(function(){var S=__nv.S,k=__nv.cur(),keep=JSON.stringify(k),seed=11,rnd=function(n){seed=(seed*1103515245+12345)&0x7fffffff;return seed%n},
+            o={runs:0,stale:0,weak:0,noShape:0,faces:0,bad:[]};
+            for(var r=0;r<40;r++){
+              var side=rnd(2)?'L':'R',B=k.box.boards;k.W=[200,250,330,450,600][rnd(5)];k.D=[300,330,350,560][rnd(4)];k.H=[600,720,900][rnd(3)];k.thick=[16,18,25][rnd(3)];
+              k.box.round={side:side,r:['',60,150,200,5000][rnd(5)],off:[]};B.left.on=side!=='L';B.right.on=side!=='R';B.front.on=false;
+              if(k.box.space&&k.box.space.fill){k.box.space.fill.n=rnd(4);k.box.space.fill.adj=false;}
+              __dbk.saveNow();var prev=window.DBRoom._scene3d();__nv.render();var sc=window.DBRoom._scene3d();
+              if(!sc||sc===prev){o.stale++;continue}
+              var F=sc.faces.filter(function(f){return f.cab!=null}),wk=F.filter(function(f){return !(Math.abs(Math.hypot(f.n[0],f.n[1],f.n[2])-1)<1e-6)}).length;
+              var np=window.DBRoom.items3d(S.proj,__nv.info()).filter(function(q){return q.prism}).length;
+              o.runs++;o.faces+=F.length;o.weak+=wk;if(!np)o.noShape++;if((wk||!np)&&o.bad.length<4)o.bad.push([k.W,k.D,k.H,k.thick,side,k.box.round.r,wk,np]);}
+            var back=JSON.parse(keep);Object.keys(k).forEach(function(q){delete k[q]});Object.keys(back).forEach(function(q){k[q]=back[q]});__dbk.saveNow();__nv.render();
+            return o})()""")
+        print("   40 rounded ends in the 3-D room: %d redrawn, %d cabinet faces, %d without a normal, %d without shaped boards" % (sw["runs"], sw["faces"], sw["weak"], sw["noShape"]))
+        ok(sw["runs"] == 40 and sw["weak"] == 0 and sw["noShape"] == 0, "… 40 other rounded ends redrawn in the 3-D room: every face has a normal, each has its shaped boards: %r" % sw)
+        ok(J(c, "__nv.cur().box.round.side") == "R" and len([p for p in J(c, PARTS)["parts"] if p["r"] == 330]) == 4, "… and the cabinet is as it was (R330 on the right)")
 
         print("6. drawings")
         dr = J(c, """(function(){var D=window.DBDraw,out={};try{var a=D.sheets(__nv.S.proj,__nv.info(),{lang:'lt',RM:window.DBRoom});
