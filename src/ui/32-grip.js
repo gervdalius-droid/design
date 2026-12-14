@@ -41,7 +41,8 @@ function nvgBody(c, inf) {
     '<p class="nv-hint">' + L('Naujoms spintelėms bus parinkta ta pati rankena.', 'New cabinets get the same handle.') + '</p>';
   return h + '</div>';
 }
-nvTopic({ key: 'grip', order: 22, icon: nvtIcon('<rect x="4" y="3.5" width="16" height="17" rx="1.5"/><path d="M8 8.5h8M8 8.5v2M16 8.5v2"/>'), label: function () { return L('Rankenos', 'Handles'); }, applies: nvgHas, body: nvgBody });
+if (typeof NVE_OPTIONAL === 'object') NVE_OPTIONAL.grip = 1;   // beside Priedai: the guided road (Toliau →) passes it by unless something is open there
+nvTopic({ key: 'grip', order: 48, icon: nvtIcon('<rect x="4" y="3.5" width="16" height="17" rx="1.5"/><path d="M8 8.5h8M8 8.5v2M16 8.5v2"/>'), label: function () { return L('Rankenos', 'Handles'); }, applies: nvgHas, body: nvgBody });
 app.addEventListener('click', function (e) {
   var bt = e.target && e.target.closest && e.target.closest('[data-nvg="all"]'); if (!bt) return;
   var c = cur(); if (!c) return; var g = JSON.parse(JSON.stringify(c.grip || {})), n = 0;
