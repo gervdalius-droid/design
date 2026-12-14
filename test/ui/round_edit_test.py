@@ -7,6 +7,7 @@
   - English: the Shape group, its message and the part sheets
   - the project's CNC build carries the routing, and its ZIP is made
   - the Shape group's choices stay in one row and its note is shown whole: phone, 1280 and 1440 wide
+  - 3-D: a sketch through-hole keeps the curve; in the edge view each edge and the curve are their own, a click on the curve cycles its banding
     python3 test/ui/round_edit_test.py            (NV_URL: another page)
 """
 import sys, json, time
@@ -91,5 +92,35 @@ for name, kw in (('phone', dict(mobile=True, width=390, height=844, dpr=2)), ('1
             c.eval("__nv.S.lang='%s';__nv.render();__nv.go({topic:'bx-dims'})" % lang); time.sleep(.6)
             m = J(c, LAY)
             ok(m['rows'] == 1 and m['right'] <= m['w'] and not m['over'] and not m['clamp'], '%s, %s: the corner choices in one row, the note whole %r' % (name, lang, m))
+# ---- the 3-D view: a sketch through-hole keeps the curve; in the edge view a click on the curve cycles its banding
+def screen_of(c, key, which):
+    return J(c, """(function(){var N=__nv.NV3,T=N.T,m=null;N.pick.forEach(function(o){if(o.userData&&o.userData.key===%s&&!o.userData.grain)m=o});if(!m)return null;
+      var g=m.geometry,pos=g.attributes.position,grp=(g.groups||[]).filter(function(q){return q.materialIndex===%d}),cam=N.cam,el=N.R.domElement,r=el.getBoundingClientRect(),best=null;
+      grp.forEach(function(q){for(var t=q.start;t<q.start+q.count;t+=3){var c3=new T.Vector3();for(var k=0;k<3;k++)c3.add(new T.Vector3().fromBufferAttribute(pos,t+k));c3.multiplyScalar(1/3).applyMatrix4(m.matrixWorld);
+        var nrm=new T.Vector3().fromBufferAttribute(g.attributes.normal,t).transformDirection(m.matrixWorld),toCam=cam.position.clone().sub(c3).normalize();if(nrm.dot(toCam)<0.25)continue;
+        var s=c3.clone().project(cam);if(Math.abs(s.x)>0.95||Math.abs(s.y)>0.95)continue;var sc=nrm.dot(toCam);if(!best||sc>best.sc)best={sc:sc,x:r.left+(s.x+1)/2*r.width,y:r.top+(1-s.y)/2*r.height}}});
+      return best})()""" % (json.dumps(key), which))
+with Chrome() as c:
+    c.goto(URL, wait=1.5); c.eval("localStorage.clear()"); c.goto(URL, wait=1.5)
+    c.type('#np-name', 'V3'); c.key('Enter'); time.sleep(1.0)
+    i = J(c, "__dbk.PRESETS.findIndex(function(p){return p.k==='pRoundB'})"); c.click('[data-nv=nvhPreset][data-i="%d"]' % i, pause=2.0)
+    J(c, "(function(){var k=__nv.cur();k.sketch={VIRSUS:[{id:7,t:'circle',x:100,y:100,r:17.5,op:'drill',face:'A',through:true}]};__dbk.saveNow();__nv.NV.view='3d';__nv.render();})()")
+    c.wait("__nv.NV3 && __nv.NV3.root && (__nv.NV3.pick||[]).length > 3", timeout=20); time.sleep(1.2)
+    top = J(c, """(function(){var m=null;__nv.NV3.pick.forEach(function(o){if(o.userData&&o.userData.key==='VIRSUS'&&!o.userData.grain)m=o});if(!m)return null;
+        var sh=(m.geometry.parameters||{}).shapes;sh=Array.isArray(sh)?sh[0]:sh;return {type:m.geometry.type,holes:sh&&sh.holes?sh.holes.length:-1,pts:sh?sh.getPoints().length:0}})()""")
+    ok(top and top['type'] == 'ExtrudeGeometry' and top['holes'] == 1 and top['pts'] > 20, '3-D: a top with a through-hole keeps its curve, the hole in it %r' % top)
+    J(c, "(function(){var k=__nv.cur();delete k.sketch;__dbk.saveNow();__nv.NV3.edges=true;__nv.render();})()"); time.sleep(1.5)
+    g = J(c, """(function(){var m=null;__nv.NV3.pick.forEach(function(o){if(o.userData&&o.userData.key==='VIRSUS'&&!o.userData.grain)m=o});var mi={};(m.geometry.groups||[]).forEach(function(q){mi[q.materialIndex]=1});
+        return {edges:!!m.geometry.userData.shapeEdges,mats:m.material.length,idx:Object.keys(mi).map(Number).sort()}})()""")
+    ok(g['edges'] and g['mats'] == 7 and 6 in g['idx'] and 4 in g['idx'], 'edge view: the rounded top shows each edge and the curve in its own material %r' % g)
+    st = lambda: J(c, "(function(){var p=__nv.info()[0].r.panels.filter(function(p){return p.role==='VIRSUS'})[0];return p.arc.eb})()")
+    seen = [st()]
+    for k in range(3):
+        pt = screen_of(c, 'VIRSUS', 6)
+        if pt: c.click_at(pt['x'], pt['y'], pause=1.2)
+        seen.append(st())
+    ok(seen == ['KRAŠTAS', 'PAGAL FASADA', '', 'KRAŠTAS'], 'edge view: a click on the curve cycles its banding (edge → as the fronts → none → edge): %r' % seen)
+    logs = [l for l in c.drain_logs() if 'favicon' not in l and ('[pageerror]' in l or '[error]' in l)]
+    ok(not logs, '3-D: no page errors %r' % logs[:3])
 print('round_edit_test: %d checks, %d failed' % (N[0], len(F)))
 sys.exit(1 if F else 0)

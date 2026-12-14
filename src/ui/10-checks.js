@@ -121,6 +121,16 @@ var NVC_H = {
   first: ['Nuolatinė pastaba: šios skylės dar nesutikrintos su SWOOD modeliu — patikrinkite pirmą pagamintą detalę.', 'Standing note: these holes are not yet compared with the SWOOD model — check the first part made.']
 };
 var NVC_ENG = [
+  /* --- a rounded end (round_patches.py): first, they are the most particular */
+  ['eng.roundBig', /apvalinimas R[\d.,]+ didesnis už plotį ar gylį/, 'warn', 'size', { f: 'c.box.round.r', hint: ['Spindulys negali būti didesnis už plotį ar gylį — įrašykite mažesnį arba palikite tuščią.', 'The radius cannot be larger than the width or the depth — type a smaller one or leave it empty.'] }],
+  ['eng.roundSmall', /apvalinimas R[\d.,]+ per mažas — neapvalinta/, 'warn', 'size', { f: 'c.box.round.r', hint: ['Mažiausias spindulys — 20 mm.', 'The smallest radius is 20 mm.'] }],
+  ['eng.roundOut', /: kyšo už apvalinimo/, 'warn', 'body'],
+  ['eng.roundAdj', /apvalinimas: reguliuojamos lentynos remtųsi/, 'warn', 'inside'],
+  ['eng.roundWhole', /: visa už apvalinimo/, 'warn', 'size', { f: 'c.box.round.r' }],
+  ['eng.roundThin', /per plona frezuoti lanką/, 'warn', 'size'],
+  ['eng.roundHole', /apvalinimo vietoje — patikrinkite/, 'warn', 'cnc'],
+  ['eng.roundShelf', /laikosi tik prie vienos plokštės — įjunkite nugarą/, 'warn', 'body'],
+  ['eng.roundCut', /apvalinimas R[\d.,]+: \d+ det\. frezuojamos kiaurai/, 'info', 'size'],
   /* --- dimensions and construction */
   ['eng.visSideT', /matomas šonas iš fasado medžiagos/, 'warn', 'mats', { f: 'c.cnc.facadeT', hint: ['Matomas šonas pjaunamas iš fasadų medžiagos, bet korpuso storio — įsitikinkite, kad tokia plokštė yra.', 'The visible side is cut from the front material at the carcass thickness — make sure such a board exists.'] }],
   ['eng.panelSize', /netinkami matmenys: plokštės storis/, 'error', 'size', { cover: 'size' }],

@@ -137,16 +137,14 @@ function nv3Shade(hex, k) { var c = new NV3.T.Color(hex); c.multiplyScalar(k); r
 function nv3Board(p, color, opt) {
   var T = NV3.T, q = p.place, g = null, fe = (cur().edge.facade || 'PAGAL FASADA'), mats;
   var dim = opt && opt.dim, edgeMode = NV3.edges && !dim && p.key, cuts = !edgeMode && p.key && nv3Cuts(p);
-  if (cuts && cuts.length) { try { var shp = nv3CutShapes(p.L, p.W, cuts); if (shp.length) { g = new T.ExtrudeGeometry(shp, { depth: p.T, bevelEnabled: false, curveSegments: 28 }); g.translate(-p.L / 2, -p.W / 2, -p.T / 2); } } catch (e) { g = null; } }
-  if (!g && p.outline && p.outline.length > 2) {   // a part routed to a shape (a rounded end, round_patches.py): its outline, not its blank
-    try { g = new T.ExtrudeGeometry(new T.Shape(p.outline.map(function (q) { return new T.Vector2(q[0], q[1]); })), { depth: p.T, bevelEnabled: false, curveSegments: 4 });
-      g.translate(-p.L / 2, -p.W / 2, -p.T / 2); } catch (e) { g = null; } }
+  var OLs = p.outline && p.outline.length > 2 ? p.outline : null;   // a part routed to a shape (a rounded end, round_patches.py): its outline, not its blank
+  if (OLs && edgeMode) { try { g = nv3ShapeEdgeGeo(p); } catch (e) { g = null; } }
+  else if (OLs) { try { g = new T.ExtrudeGeometry(nv3OutlineShape(p, cuts || []), { depth: p.T, bevelEnabled: false, curveSegments: 28 }); g.translate(-p.L / 2, -p.W / 2, -p.T / 2); } catch (e) { g = null; } }
+  else if (cuts && cuts.length) { try { var shp = nv3CutShapes(p.L, p.W, cuts); if (shp.length) { g = new T.ExtrudeGeometry(shp, { depth: p.T, bevelEnabled: false, curveSegments: 28 }); g.translate(-p.L / 2, -p.W / 2, -p.T / 2); } } catch (e) { g = null; } }
   if (!g) g = new T.BoxGeometry(p.L, p.W, p.T);
-  if (edgeMode && g.type === 'ExtrudeGeometry') {   // a shaped part: its faces, and its edge all round in the colour of its curved edge
-    var stO = ecState(p, (p.arc && p.arc.edges && p.arc.edges[0]) || 'y0', fe);
-    mats = [nv3Mat(color), new T.MeshStandardMaterial({ color: new T.Color(stO === 1 ? '#1f5fbf' : stO === 2 ? '#d9730d' : '#b9b4a8'), roughness: 0.6 })]; }
-  else if (edgeMode) { var em = function (e) { var st = ecState(p, e, fe); return new T.MeshStandardMaterial({ color: new T.Color(st === 1 ? '#1f5fbf' : st === 2 ? '#d9730d' : '#b9b4a8'), roughness: 0.6, emissive: new T.Color(st === 1 ? '#0b2a5c' : st === 2 ? '#6a3200' : '#000000'), emissiveIntensity: st ? 0.35 : 0 }); };
-    var face = nv3Mat(color); mats = [em('x1'), em('x0'), em('y1'), em('y0'), face, face]; }
+  else if (edgeMode) { var em = function (e, st0) { var st = e ? ecState(p, e, fe) : st0; return new T.MeshStandardMaterial({ color: new T.Color(st === 1 ? '#1f5fbf' : st === 2 ? '#d9730d' : '#b9b4a8'), roughness: 0.6, emissive: new T.Color(st === 1 ? '#0b2a5c' : st === 2 ? '#6a3200' : '#000000'), emissiveIntensity: st ? 0.35 : 0 }); };
+    var face = nv3Mat(color); mats = [em('x1'), em('x0'), em('y1'), em('y0'), face, face];
+    if (OLs && g && g.userData.shapeEdges) mats.push(em(null, p.arc && p.arc.eb ? (p.arc.ebFac ? 2 : 1) : 0)); }   // 6: the curve, banded as p.arc.eb says
   else mats = dim ? nv3Mat(color, { transparent: true, opacity: 0.1, depthWrite: false }) : nv3Mat(color);
   var m = new T.Mesh(g, mats), u = new T.Vector3().fromArray(q.u).normalize(), v = new T.Vector3().fromArray(q.v).normalize(), n = new T.Vector3().fromArray(q.n).normalize();
   var z = new T.Vector3().crossVectors(u, v);   // right-handed third axis: n or −n, the box is symmetric
@@ -155,12 +153,40 @@ function nv3Board(p, color, opt) {
   m.matrix.makeBasis(u, v, z).setPosition(cx[0], cx[1], cx[2]); void n;
   var ln = new T.LineSegments(new T.EdgesGeometry(g, 25), new T.LineBasicMaterial({ color: 0x1c211e, transparent: true, opacity: dim ? 0.42 : 0.28 })); m.add(ln);
   if (!dim && !edgeMode) nv3Routed(p, m);
-  m.userData = { part: { kind: 'panel', role: p.role, name: p.name }, key: p.key, cen: cx, edge: !!edgeMode };
+  m.userData = { part: { kind: 'panel', role: p.role, name: p.name }, key: p.key, cen: cx, edge: !!edgeMode, arcEdge: OLs && p.arc && p.arc.edges ? p.arc.edges[0] : null };
   if (!dim) NV3.pick.push(m);
   return m;
 }
 /* the outline of a board after its cutouts (49-sketch.js): rectangles may cross the board's edges (notches), so the
    kept area is found on the grid of all their edges and its border traced into loops; round holes are added inside. */
+/* a shaped part's outline as a three.js shape, the cuts that lie wholly inside it as its holes (a rect cut that crosses the curve is left
+   out: nothing on a rounded board makes one) */
+function nv3OutlineShape(p, cuts) {
+  var T = NV3.T, OL = p.outline, sh = new T.Shape(OL.map(function (q) { return new T.Vector2(q[0], q[1]); }));
+  var inside = function (pt) { var c = false; for (var a = 0, b = OL.length - 1; a < OL.length; b = a++) if ((OL[a][1] > pt[1]) !== (OL[b][1] > pt[1]) && pt[0] < (OL[b][0] - OL[a][0]) * (pt[1] - OL[a][1]) / (OL[b][1] - OL[a][1]) + OL[a][0]) c = !c; return c; };
+  var clear = function (pt, rr) { for (var a = 0; a < OL.length; a++) { var u = OL[a], w = OL[(a + 1) % OL.length], dx = w[0] - u[0], dy = w[1] - u[1], l2 = dx * dx + dy * dy, t = l2 ? Math.max(0, Math.min(1, ((pt[0] - u[0]) * dx + (pt[1] - u[1]) * dy) / l2)) : 0;
+    if (Math.hypot(pt[0] - u[0] - t * dx, pt[1] - u[1] - t * dy) < rr + 0.5) return false; } return inside(pt); };
+  cuts.forEach(function (q) {
+    if (q.k === 'circ' && q.d > 0 && clear([q.x, q.y], q.d / 2)) { var h = new T.Path(); h.absarc(q.x, q.y, q.d / 2, 0, Math.PI * 2, true); sh.holes.push(h); }
+    else if (q.k === 'rect' && q.w > 0 && q.h > 0 && [[q.x, q.y], [q.x + q.w, q.y], [q.x + q.w, q.y + q.h], [q.x, q.y + q.h]].every(function (c) { return clear(c, 0); }))
+      sh.holes.push(new T.Path([new T.Vector2(q.x, q.y), new T.Vector2(q.x, q.y + q.h), new T.Vector2(q.x + q.w, q.y + q.h), new T.Vector2(q.x + q.w, q.y)])); });
+  return sh;
+}
+/* a shaped part in the edge view: its two faces (material 4) and one side per outline piece, in the material of the blank edge the piece
+   lies on (0 x1, 1 x0, 2 y1, 3 y0, as a box's — so a click finds that edge) or of the curve (6) */
+function nv3ShapeEdgeGeo(p) {
+  var T = NV3.T, OL = p.outline, n = OL.length, L = p.L, W = p.W, h = p.T / 2, pos = [], groups = [];
+  var P = function (q, z) { return [q[0] - L / 2, q[1] - W / 2, z]; }, push = function (a, b, c) { pos.push.apply(pos, a.concat(b, c)); };
+  T.ShapeUtils.triangulateShape(OL.map(function (q) { return new T.Vector2(q[0], q[1]); }), []).forEach(function (t) {
+    push(P(OL[t[0]], h), P(OL[t[1]], h), P(OL[t[2]], h)); push(P(OL[t[0]], -h), P(OL[t[2]], -h), P(OL[t[1]], -h)); });
+  groups.push([0, pos.length / 3, 4]);
+  var on = function (q, k) { return k === 'y0' ? Math.abs(q[1]) < 0.005 : k === 'y1' ? Math.abs(q[1] - W) < 0.005 : k === 'x0' ? Math.abs(q[0]) < 0.005 : Math.abs(q[0] - L) < 0.005; }, MI = { x1: 0, x0: 1, y1: 2, y0: 3 };
+  for (var i = 0; i < n; i++) { var a = OL[i], b = OL[(i + 1) % n], k = ['x1', 'x0', 'y1', 'y0'].filter(function (e) { return on(a, e) && on(b, e); })[0], s0 = pos.length / 3;
+    push(P(a, -h), P(b, -h), P(b, h)); push(P(a, -h), P(b, h), P(a, h));   // the outline runs counter-clockwise: outward on the right
+    groups.push([s0, 6, k ? MI[k] : 6]); }
+  var g = new T.BufferGeometry(); g.setAttribute('position', new T.Float32BufferAttribute(pos, 3));
+  groups.forEach(function (q) { g.addGroup(q[0], q[1], q[2]); }); g.computeVertexNormals(); g.userData.shapeEdges = true; return g;
+}
 function nv3CutShapes(L, W, cuts) {
   var T = NV3.T, xs = [0, L], ys = [0, W], rects = cuts.filter(function (q) { return q.k === 'rect' && q.w > 0 && q.h > 0; });
   rects.forEach(function (q) { [q.x, q.x + q.w].forEach(function (v) { if (v > 0 && v < L) xs.push(v); }); [q.y, q.y + q.h].forEach(function (v) { if (v > 0 && v < W) ys.push(v); }); });
@@ -470,7 +496,8 @@ function nv3Hit(e) {
   NV3.ray.setFromCamera(new T.Vector2((e.clientX - rc.left) / rc.width * 2 - 1, -((e.clientY - rc.top) / rc.height * 2 - 1)), NV3.cam);
   var hits = NV3.ray.intersectObjects(NV3.pick, false); return hits.length ? hits[0] : null;
 }
-function nv3EdgeOf(h) { var mi = h && h.face ? h.face.materialIndex : -1; return h && h.object.userData.edge && mi >= 0 && mi < 4 ? ['x1', 'x0', 'y1', 'y0'][mi] : null; }
+function nv3EdgeOf(h) { var mi = h && h.face ? h.face.materialIndex : -1; if (!h || !h.object.userData.edge) return null;
+  return mi >= 0 && mi < 4 ? ['x1', 'x0', 'y1', 'y0'][mi] : mi === 6 ? h.object.userData.arcEdge || null : null; }   // 6: a shaped part's curve (round_patches.py)
 function nv3SetHover(mat) { if (NV3.hover === mat) return; if (NV3.hover) { NV3.hover.emissive.copy(NV3.hover.userData.em); NV3.hover.emissiveIntensity = NV3.hover.userData.ei; } NV3.hover = mat;
   if (mat) { if (!mat.userData.em) { mat.userData.em = mat.emissive.clone(); mat.userData.ei = mat.emissiveIntensity; } mat.emissive.set('#e8b90c'); mat.emissiveIntensity = 0.9; } }
 function nv3Hover(e) {
@@ -483,6 +510,11 @@ function nv3Click(e) {
   var part = h.object.userData.part, key = h.object.userData.key;
   if (NV3.edges) {
     var ed = nv3EdgeOf(h);
+    if (ed && key && h.face && h.face.materialIndex === 6) {   // a shaped part's curve (round_patches.py): its banding cycles as an edge's does —
+      // not banded → carcass edge → as the fronts → not banded — read from the curve (the edge that holds it may be cut away, so never banded itself)
+      var ck = cur(), ik = S._info && S._info[S.sel], pk = ik && ik.r && ik.r.panels.filter(function (q) { return q.key === key; })[0];
+      if (ck && pk && pk.arc) { var EE = ck.ebEdit = ck.ebEdit || {}, o2 = EE[key] = EE[key] || {}; delete o2.fac;
+        o2[ed] = !pk.arc.eb ? true : !pk.arc.ebFac ? 'fac' : false; save(); render(); return; } }
     if (ed && key) { var b = document.createElement('button'); b.hidden = true; b.setAttribute('data-act', 'ebk'); b.setAttribute('data-v', key); b.setAttribute('data-i', ed); app.appendChild(b); b.click(); return; }   // the live edge command does the work
     if (key && !NV3.focus) { NV3.focus = key; render(); }
     return;

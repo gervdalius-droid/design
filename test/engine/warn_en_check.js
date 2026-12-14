@@ -21,6 +21,10 @@ function check(w) {
 const N = +process.argv[3] || 3000;
 for (let run = 0; run < N; run++) {
   const c = rnd() < 0.7 ? gen.cab() : gen.boxc(); let r;
+  if (c.kind === 'box' && rnd() < 0.5) {   // a rounded end (round_patches.py): its own warnings, now and then its open side switched off
+    c.box = c.box || {}; c.box.round = { side:pick(['L', 'R']), r:pick(['', 10, 60, 150, 5000]) };
+    if (c.box.boards && rnd() < 0.6) ['front', c.box.round.side === 'L' ? 'left' : 'right'].forEach(id => { if (c.box.boards[id]) c.box.boards[id].on = false; });
+  }
   try { r = E.buildCabinet(c, 0, 'P'); } catch (e) { continue; }
   (r.warnings || []).forEach(check);
   r.panels.forEach(p => { try { E.programs(p).warnings.forEach(check); } catch (e) {} });

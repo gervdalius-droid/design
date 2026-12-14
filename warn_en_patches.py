@@ -12,6 +12,23 @@ test/engine/warn_en_check.js runs the engine many times and finds no Lithuanian 
 import json
 
 FIRST = [
+    # a rounded end (round_patches.py), longest first
+    ["apvalinimas: reguliuojamos lentynos remtųsi kaiščiais tik vienoje pusėje — padarykite jas fiksuotas (jos tvirtinamos prie šono ir nugaros)", "rounded end: adjustable shelves would rest on pins on one side only — make them fixed (they are joined to the side and the back)"],
+    [" mm — išlaužkite rankomis, nušlifuokite ir laminuokite lenktą kraštą (", " mm — break them out by hand, sand and band the curved edge ("],
+    [": laikosi tik prie vienos plokštės — įjunkite nugarą (bent 12 mm) arba pridėkite pertvarą", ": held by one board only — switch the back on (at least 12 mm) or add a partition"],
+    [": kyšo už apvalinimo — sumažinkite spindulį arba nugaros atitraukimą", ": sticks out past the curve — make the radius or the back's inset smaller"],
+    [": kyšo už apvalinimo — išjunkite šią plokštę (apvali pusė atvira)", ": sticks out past the curve — switch this board off (the round end is open)"],
+    [": kyšo už apvalinimo — perkelkite ją arčiau sienos", ": sticks out past the curve — move it nearer the wall"],
+    [" didesnis už plotį ar gylį — sumažintas iki R", " is larger than the width or the depth — cut down to R"],
+    [": visa už apvalinimo — patikrinkite matmenis", ": wholly outside the curve — check the sizes"],
+    [" apvalinimo vietoje — patikrinkite jungtis", " where the curve is cut away — check the joints"],
+    [" mm per plona frezuoti lanką paliekant ", " mm is too thin to route the curve leaving "],
+    [" apvalinimo vietoje — patikrinkite", " where the curve is cut away — check"],
+    [" det. frezuojamos kiaurai paliekant ", " parts routed through leaving "],
+    [" mm — apvalinkite rankomis", " mm — round it by hand"],
+    [" per mažas — neapvalinta", " is too small — not rounded"],
+    [": krašto skylė ", ": edge hole "],
+    ["apvalinimas R", "rounding R"],
     ["matomas dešinys šonas: dugnas prie jo tvirtinamas ekscentrikais (konfirmatų galvutės matytųsi šono išorėje)", "visible right side: the bottom is fixed to it with cam locks (confirmat heads would show on its outside)"],
     ["matomas kairys šonas: dugnas prie jo tvirtinamas ekscentrikais (konfirmatų galvutės matytųsi šono išorėje)", "visible left side: the bottom is fixed to it with cam locks (confirmat heads would show on its outside)"],
     ["nugara dengia viršų tik kai viršus tarp šonų arba gulsčia galinė juosta (be pertvarų) — nugara po viršumi", "the back covers the top only when the top sits between the sides or with a horizontal back rail (no partitions) — the back goes under the top"],

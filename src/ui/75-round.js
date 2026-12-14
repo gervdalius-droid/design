@@ -81,7 +81,7 @@ NVA.nrSide = function (el, v) {
   var nm = function (ids) { return ids.map(function (id) { return L(NR_BOARD[id][0], NR_BOARD[id][1]); }).join(L(' ir ', ' and ')); };
   var came = back.filter(function (id) { return off.indexOf(id) < 0; });
   if (v) toast(L('Apvalinta ' + (v === 'L' ? 'kairėje' : 'dešinėje'), 'Rounded on the ' + (v === 'L' ? 'left' : 'right')) +
-    (off.length ? L(' — ' + nm(off) + ' išjungta: apvali pusė atvira', ' — ' + nm(off) + ' switched off: the round end is open') : '') +
+    (off.length ? L(' — išjungta: ' + nm(off) + ' (apvali pusė atvira)', ' — switched off: ' + nm(off) + ' (the round end is open)') : '') +   // as „grąžinta: …“: agrees with any board, and with a list
     (came.length ? L('; grąžinta: ' + nm(came), '; back on: ' + nm(came)) : ''));
   else toast(L('Vėl stačiakampė', 'Square again') + (came.length ? L(' — grąžinta: ' + nm(came), ' — back on: ' + nm(came)) : ''));
 };
