@@ -417,12 +417,16 @@ function nv3Build() {
         if (NV3.hw) { root.add(nv3Box([bx - 2, 12, bz - 12], [15, dep, 10], '#9aa4aa', Object.assign({ noLine: true }, metal))); root.add(nv3Box([bx + bw - 13, 12, bz - 12], [15, dep, 10], '#9aa4aa', Object.assign({ noLine: true }, metal))); }
       } else if (m.cargo) { [0.18, 0.55].forEach(function (k) { inner.add(nv3Box([x + 30, 20, z + h * k], [w - 60, D - 120, 12], '#b5bdc2', metal)); }); }
     }
-    if (NV3.handles && showF && sec.hinge !== 'BE FURNITŪROS') {
+    var gOwn = ((r.visual && r.visual.grips) || []).filter(function (q) { var P0 = q.kind === 'bar' ? [(q.a[0] + q.b[0]) / 2, 0, (q.a[2] + q.b[2]) / 2] : q.kind === 'hexa' ? q.mid : null;
+      return P0 && P0[0] >= x - 1 && P0[0] <= x + w + 1 && P0[2] >= z - 1 && P0[2] <= z + h + 1; });   // the handle chosen for this cabinet (c.grip, 32-grip.js) on this front
+    if (showF && gOwn.length) gOwn.forEach(function (q) { nv3Grip(q, inner, t); });
+    else if (NV3.handles && showF && sec.hinge !== 'BE FURNITŪROS' && !(c.grip && c.grip.type)) {
       var a, b; if (door) { var hx2 = m.hingeLeft ? x + w - 38 : x + 38, md = z + Math.min(h - 70, Math.max(90, h * 0.6)); a = [hx2, -t - 26, md - 64]; b = [hx2, -t - 26, md + 64]; } else { var mx = x + w / 2, zz = z + h - Math.min(38, h / 2); a = [mx - 80, -t - 26, zz]; b = [mx + 80, -t - 26, zz]; }
       inner.add(nv3Rod(a, b, 5, '#3c4447', { metalness: 0.7, roughness: 0.35 })); [a, b].forEach(function (q) { inner.add(nv3Rod(q, [q[0], -t, q[2]], 4, '#565f62', { metalness: 0.7, roughness: 0.35 })); });
     }
     root.add(g);
   });
+  if (!jm && !ex && !focus && showF) ((r.visual && r.visual.grips) || []).forEach(function (q) { if ((q.kind === 'L' || q.kind === 'C') && q.mat !== 'board') nv3Grip(q, root); });   // VELLO profiles: in the carcass
   nv3Pose();
   if (NV3.markKey || NV3.markPart) nv3Remark();
   /* outer sizes */

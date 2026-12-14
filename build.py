@@ -349,6 +349,8 @@ from joint_patches import PATCHES as JOINT_PATCHES   # joints nobody chose: one 
 PATCHES = PATCHES + JOINT_PATCHES
 from round_patches import PATCHES as ROUND_PATCHES   # a rounded end: lying boards with a quarter-round corner (c.box.round)
 PATCHES = PATCHES + ROUND_PATCHES
+from grip_patches import PATCHES as GRIP_PATCHES   # handles: screwed, push to open, HEXA on the edge, VELLO profiles (c.grip, docs/GRIPS.md)
+PATCHES = PATCHES + GRIP_PATCHES
 
 def patched(n, t):
     for (m, old, new) in PATCHES:
