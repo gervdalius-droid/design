@@ -4,7 +4,7 @@
    push — push to open: TIP-ON in the hardware, hinges without a spring
    edge — GTV HEXA on the front's edge, 4 mm between fronts, its screws marked `off` mm from the edge on the back
    gola — VELLO L / C profiles: 30 mm between fronts over each other, 35 mm under the top (L); the sides milled for the profiles;
-          mat 'board' — the channel's back from the front board instead of aluminium
+          mat 'board' — the channel's back from the front board instead of aluminium; v — one vertical channel from the front board at the side vSide ('L' / 'R')
    "Visoms projekto spintelėms" copies the choice to every cabinet with fronts and keeps it for new ones (S.proj.gripDef). */
 var NVG_TYPES = function () { return [['', L('Nepasirinkta', 'Not chosen')], ['bar', L('Prisukama', 'Screwed on')], ['push', 'Push to open'], ['edge', L('Ant krašto (HEXA)', 'On the edge (HEXA)')], ['gola', L('VELLO profilis', 'VELLO profile')]]; };
 function nvgHas(c) { return !!c && !c.kind && !c.dishwasher && typeof nvtHasFront === 'function' && nvtHasFront(c); }
@@ -14,17 +14,23 @@ function nvgNote(ty) {
     : ty === 'push' ? L('Be rankenų: furnitūroje — TIP-ON (durims, stalčiams), duris kabinkite ant lankstų be spyruoklės.', 'No handles: TIP-ON in the hardware (doors, drawers); hang the doors on hinges without a spring.')
     : ty === 'edge' ? L('GTV HEXA ant fasado krašto: tarpai tarp fasadų 4 mm. Stalčiuose — viršutiniame krašte per vidurį, duryse — viršuje prie atidarymo krašto (pakabinamose apačioje, aukštose — atidarymo krašte). Varžtų vietos pažymimos galinėje pusėje.',
       'GTV HEXA on the front\'s edge: 4 mm between fronts. Drawers — on the top edge in the middle, doors — at the top by the opening edge (wall units at the bottom, tall ones on the opening edge). The screw places are marked on the back.')
+    : ty === 'golaV' ? L('VELLO be rankenų: vienas vertikalus kanalas spintelės šone, iš fasado plokštės — kaip aukštoje UKINE_SALD_GOLA_MED.', 'VELLO handleless: one vertical channel at the cabinet\'s side, from the front board — as the tall UKINE_SALD_GOLA_MED.')
     : ty === 'gola' ? L('VELLO (GTV): tarp fasadų viena virš kitos — 30 mm ir C profilis, po viršumi — 35 mm ir L profilis. Šonai ir pertvaros frezuojami profilio vietoje (išpjova nuo priekinio krašto), priekinė surišimo juosta atitraukiama už profilio.',
       'VELLO (GTV): 30 mm and a C profile between fronts over each other, 35 mm and an L profile under the top. The sides and partitions are milled where a profile passes (a notch from the front edge); the front tie rail stands behind the profile.')
     : L('Rankena tik nupiešiama 3D vaizde (varnelė „Rankenos“) — fasadai negręžiami, tarpai pagal taisyklę.', 'The handle is only drawn in the 3-D view (tick "Handles") — nothing is marked on the fronts, the gaps follow the rule.');
 }
 function nvgBody(c, inf) {
   var g = c.grip || {}, ty = /^(bar|push|edge|gola)$/.test(g.type) ? g.type : '', b = 'c.grip.', h = '<div class="nvt nvt-grip">', GR = E.R.grip || {}, r = inf && inf.r;
-  h += nvtGrp(L('Rankenos', 'Handles'), L('kaip atidaromi fasadai', 'how the fronts open'), nvtSegF('', b + 'type', ty, NVG_TYPES()) + nvtNote(nvgNote(ty)));
+  h += nvtGrp(L('Rankenos', 'Handles'), L('kaip atidaromi fasadai', 'how the fronts open'), nvtSegF('', b + 'type', ty, NVG_TYPES()) + nvtNote(nvgNote(ty === 'gola' && g.v ? 'golaV' : ty)));
   if (ty === 'bar') h += nvtGrp(L('Rankena', 'Handle'), '', nvtSegF(L('Skylių atstumas C, mm', 'Hole spacing C, mm'), b + 'C', String(g.C || ''), [['', L('Pagal fasadą', 'By the front')]].concat((GR.bar ? GR.bar.C : [96, 128, 160, 192, 256, 320]).map(function (v) { return [String(v), String(v)]; }))));
   if (ty === 'edge') h += nvtGrp('GTV HEXA', '', nvtSegF(L('Dydis', 'Size'), b + 'C', String(g.C || ''), [['', L('Pagal fasadą', 'By the front')]].concat((GR.hexa ? GR.hexa.C : []).map(function (v) { return [String(v), 'C ' + v + ' · L ' + ((GR.hexa.L || {})[v] || '')]; }))) +
     '<div class="nv-fields">' + fN(L('Varžtai nuo krašto, mm', 'Screws from the edge, mm'), b + 'off', g.off || (GR.hexa ? GR.hexa.off : 15), 's') + '</div>');
-  if (ty === 'gola') h += nvtGrp('VELLO', '',
+  var gV = ty === 'gola' && !!g.v, GBv = (GR.gola && GR.gola.board) || { d:37, grip:19, vW:51, vOv:19 }, fTv = +((c.cnc || {}).facadeT) || 18;
+  if (ty === 'gola') h += nvtGrp(L('Kanalas', 'Channel'), '', nvtSegF('', b + 'v', gV ? 'v' : '', [['', L('Tarp fasadų (C / L)', 'Between fronts (C / L)')], ['v', L('Vertikalus šone', 'Vertical at the side')]]) +
+    (gV ? nvtSegF(L('Kurioje pusėje', 'Which side'), b + 'vSide', g.vSide === 'R' ? 'R' : '', [['', L('Kairėje', 'Left')], ['R', L('Dešinėje', 'Right')]]) +
+      nvtNote(L('Iš fasado plokštės, kaip UKINE_SALD_GOLA_MED: tos pusės šonas priekyje sutrumpinamas ' + GBv.d + ' mm, jo vietoje — ' + GBv.d + ' mm fasado lentelė; už jos ' + GBv.vW + ' mm kanalo galas (' + GBv.grip + ' mm nuo priekio) ir išorinis matomas šonas, 1 mm prieš fasadus. Fasadai užeina ' + GBv.vOv + ' mm ant kanalo (rankenai lieka ' + (GBv.vW - GBv.vOv) + ' mm), durų lankstai — kitoje pusėje, tarp fasadų įprasti tarpai. Spintelė užima ' + (GBv.vW + fTv) + ' mm daugiau; dugnas po šonais ir viršus ant jų pailginami iki išorinio šono.',
+        'From the front board, as UKINE_SALD_GOLA_MED: that side is cut ' + GBv.d + ' mm shorter at the front and a ' + GBv.d + ' mm front-board strip takes its place; outside it a ' + GBv.vW + ' mm channel back (' + GBv.grip + ' mm behind the front) and the outer visible side, 1 mm before the fronts. The fronts reach ' + GBv.vOv + ' mm over the channel (' + (GBv.vW - GBv.vOv) + ' mm left to grip), the door hinges go on the other side, the usual gaps between fronts. The cabinet takes ' + (GBv.vW + fTv) + ' mm more; a bottom under the sides and a top on them run on to the outer side.')) : ''));
+  if (ty === 'gola' && !gV) h += nvtGrp('VELLO', '',
     (c.hang === true || c.type === 'PAKABINAMOS' ? nvtNote(L('Pakabinamai spintelei L profilis viršuje nededamas — tik C tarp fasadų.', 'A wall unit gets no L profile on top — only C between fronts.'))
       : nvtSegF(L('Viršuje', 'At the top'), b + 'top', g.top === 'none' ? 'none' : '', [['', L('L profilis (35 mm)', 'L profile (35 mm)')], ['none', L('Be L — tik C tarp fasadų', 'No L — only C between fronts')]])) +
     nvtSegF(L('Profilis', 'Profile'), b + 'mat', g.mat === 'board' ? 'board' : '', [['', L('Aliuminis', 'Aluminium')], ['board', L('Iš fasado plokštės', 'From the front board')]]) +

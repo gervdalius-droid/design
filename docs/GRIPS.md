@@ -1,6 +1,6 @@
 # Handles (Rankenos)
 
-`c.grip = { type, C, off, top, mat }` on a cabinet — chosen in the **Rankenos** topic (`src/ui/32-grip.js`), worked out in
+`c.grip = { type, C, off, top, mat, v, vSide }` on a cabinet — chosen in the **Rankenos** topic (`src/ui/32-grip.js`), worked out in
 the engine (`grip_patches.py`). No `c.grip` (or `type` empty): exactly as before — a handle is only drawn in 3-D when
 "Rankenos" is ticked, nothing on the fronts, the gaps by the rule.
 
@@ -32,8 +32,25 @@ CARGO_GOLA, PAS_JUOSTOS_2xT / 3xT_BOX_GOLA: the engine gives the same fronts to 
   deeper than 37, so the square block fits the routed corners. No front tie rail: the L block ties the sides. The strips' fixing
   is not drilled (a warning says so). The models' fronts come out to the millimetre (2xT: 0–367.5, 397.5–765; 3xT: 0–235,
   265–500, 530–765) and so do the strips.
-- Not yet: the vertical channel of a tall unit (UKINE_SALD_GOLA_MED: an outer side in the front board, a 51 mm channel, the
-  inner side 37 mm shorter).
+- `v: true` (with `vSide: 'L' | 'R'`, left by default) — the vertical channel from the front board at one side (the customer's
+  UKINE_SALD_GOLA_MED; the topic: Kanalas → Vertikalus šone). Instead of the C / L channels, outside the carcass on that side:
+  - that carcass side cut `board.d` (37) shorter at the front; a 37 mm strip of the front board (`VELLO_V_APACIA`, the side's
+    thickness, its front edge banded) takes its place, the same length as the side;
+  - the channel's back `VELLO_V_NUGARA`: `board.vW` (51) wide, 19–37 mm behind the front, from the side's outer face out;
+  - the outer visible side `VELLO_V_SONAS` in the front board: from the carcass bottom to its top, from 1 mm before the fronts'
+    face to the back; its front and top edges banded (a wall unit's bottom too);
+  - a bottom under the sides and a full top on them run on 51 mm to the outer side (that end not banded); a bottom or top
+    between the sides stays;
+  - the fronts reach `board.vOv` (19) over the channel's back (32 mm left to grip), the usual gaps between them (no 30 mm);
+    doors hang on the other side (one door per row: a pair side by side is warned about); the front tie rail stands behind
+    the strip (37 + 2 mm);
+  - the side's holes keep their places in the cabinet: its front shelf pins (37 from the front, on the cut) go 37 further back,
+    marks in the cut-off front (runner, hinge) go onto the strip, a hole close to the new edge is warned about;
+  - the cabinet takes 51 + the front thickness (69) more on that side: `sideWidths` (the room) counts it (`gripChan`), side
+    panels stand outside it.
+  UKINE_SALD (carcass 584 × 2846 × 600, channel on the left): inner side 0–18 × 37–600 × 18–2828, strip 0–18 × 0–37, back
+  −51–0 × 19–37, outer side −69 to −51 × −19–600 × 0–2846, bottom and top −51–584 — as the model (its outer side is 3 mm
+  deeper: its fronts stand 3 mm off the carcass). The fixing of the strips and the outer side is not drilled (a warning).
 
 ## Every cabinet: the front tie rail 2 mm back
 `R.grip.railSb` = 2: the front rail (lying or standing) stands 2 mm behind the sides' front edges (the customer: "pull it in so
@@ -41,4 +58,4 @@ there is no problem"), behind an L profile its depth + 2 (26 mm). Only the rail'
 
 ## SolidWorks → Builder
 `db/drawings/db_drawings/to_builder.py` sets `grip` from the model's parts: GOLA / VELLO profiles → `gola` (no L profile →
-`top: 'none'`), HEXA → `edge`, TIP-ON → `push`; the measured 30 mm gap is left to the rule.
+`top: 'none'`; a board channel standing up at a side → `v: true, vSide`), HEXA → `edge`, TIP-ON → `push`; the measured 30 mm gap is left to the rule.
