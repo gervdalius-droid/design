@@ -48,6 +48,19 @@ Delete removes the board; Ctrl+Z undoes.
 - **Copies:** a copy, or ×3. Each copy sits so far from the one before along the thickness and follows it.
 - **Hide, Delete:** a deleted board's links are frozen to the numbers they had.
 
+**Durys (5) / Stalčiai (6).** Move over a gap between boards: the opening (between the nearest boards left and right,
+below and above, at the front) turns orange, and a click puts the doors or drawers in. The opening's edges are the boards'
+faces (`P1.x1`, `P6.x0`, `P3.z1`, `P4.z0`), so the fronts follow when the boards move or W changes. The fronts are made by
+the constructions' own front rules (`buildBox`, *doors and drawers on the openings*):
+- **Overlay:** full on a board whose role is *Šonas*, *Dugnas* or *Viršus*, half on a partition or shelf; or inset.
+- **Hinges:** Blum hinges with plate marks on the board at the hinge side (automatic, left or right; two doors by width).
+- **Drawers:** the runners' marks on both boards, and the board boxes for TANDEMBOX, LEGRABOX, MERIVOBOX, GTV / DTC ball and
+  undermount.
+- **Runner length:** the longest that fits before the nearest board behind the opening, unless one is typed.
+
+A click on a door or a drawer selects its opening. The panel has doors or drawers, how many, hinge side, runners and
+length, inset, and the opening's edges as formulas.
+
 **The step list** (nothing selected) holds every board in the order made, with its size, shape steps and problems, and
 an eye to hide it. The construction's variables are below; they work in every formula, and a renamed variable is renamed
 in every formula.
@@ -59,6 +72,8 @@ c.box.model.items = [{ id:'P3', name, role:'side'|'bottom'|'top'|'shelf'|'part'|
   ax:0|1|2 (thickness axis: x, y from the front, z up), T:'' (formula), at:'lo'|'hi',
   a:{ x0, x1, y0, y1, z0, z1 } (formulas; the thickness axis has one, by `at`), mat:'carc'|'fac'|'back', adj, hide,
   ops:[{ id, k:'notch'|'slant'|'radius'|'cut', c:'00'|'10'|'11'|'01', a, b, x, y, w, h }] }]
+c.box.model.fronts = [{ id:'F1', kind:'doors'|'drawers', a:{ x0, x1, z0, z1, y } (formulas: the opening and its front plane),
+  nf (doors: '' by width, 1, 2; drawers: how many), hw, rail ('' = the longest that fits), inset, hinge, hingeSide:'auto'|'left'|'right', hide }]
 c.box.vars = [[name, formula]]          // shared with the spaces editor
 ```
 
@@ -78,7 +93,13 @@ In `buildBox`, a model:
 - gives `p.mat` from the board's material;
 - bands front-material boards with the front edge.
 
-`r.box.model` gives the editor each item's faces, thickness and problems.
+`r.box.model` gives the editor each item's faces, thickness and problems, and each opening (`fronts`: its rectangle,
+front plane, depth behind it, runner length).
+
+Openings: `modelCompile` turns `M.fronts` into the constructions' rectangle fronts (`rect`), with the opening's own front plane
+(`y`) and the face of the nearest board behind it (`yBack`, the runners' room). In `buildBox` the front plane is set for each
+model opening. A model board whose role is side / bottom / top counts as an outer board for the overlay (`fOuter`); the
+others are half overlaid as partitions.
 
 Shapes (`modelShape`) are the outline in the board's two axes, every corner as cut.
 - **The outline:** the part gets `p.outline` and a through outside contour as a sketch operation (op `out`).
@@ -89,6 +110,5 @@ Shapes (`modelShape`) are the outline in the board's two axes, every corner as c
 
 ## Not yet
 
-- Doors and drawers on a free model (the front fittings of the constructions need openings between boards).
 - Sloped boards: every board is square to the axes (a slanted side is a shape, a sloped top is not).
 - Fixing of a front-material board other than by the construction's joints.

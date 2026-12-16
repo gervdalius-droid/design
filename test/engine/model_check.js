@@ -57,9 +57,27 @@ if (!r.warnings.some(w => /P4: forma #2 \(išpjova kampe\)/.test(w))) B('a notch
 const inRect = (p, q) => q[0] > -0.01 && q[1] > -0.01 && q[0] < p.L + 0.01 && q[1] < p.W + 0.01;
 [s1, s4].forEach(p => { if (!p.outline.every(q => inRect(p, q))) B(p.name + ': outline off the board'); });
 
+/* 3b. doors and drawers on openings: overlay full on a side / bottom / top, half on a partition; hinges on the side, runners on both */
+{
+  const its = frame().concat([{ id: 'P6', role: 'part', ax: 0, a: { x0: 'W/2 - t/2', z0: 'P3.z1', z1: 'P4.z0', y1: 'P5.y0' } }]);
+  const fr = [{ id: 'F1', kind: 'doors', a: { x0: 'P1.x1', x1: 'P6.x0', z0: 'P3.z1', z1: 'P4.z0' } }, { id: 'F2', kind: 'drawers', nf: 3, hw: 'BLUM TANDEMBOX', a: { x0: 'P6.x1', x1: 'P2.x0', z0: 'P3.z1', z1: 'P4.z0' } }];
+  const c = cab(its, { W: 1000, H: 800, D: 560, cnc: { joinery: 'confirmat', hinges: true, runnerMarks: true } }); c.box.model.fronts = fr;
+  let q = build(c), d = q.visual.doors[0];
+  eq(q.visual.doors.map(x => [x.x, x.w, x.z, x.h, x.hingeLeft]), [[3, 495.5, 0, 797, true]], 'the door: full on the side, half on the partition, hinged on the side');
+  eq(q.visual.drawers.length, 3, 'three drawers');
+  const mk = id => byMid(q, id).holes.filter(h => h.mark).length;
+  if (!(mk('P1') >= 4)) B('hinge plate marks on the side: ' + mk('P1'));
+  if (!(mk('P6') >= 6 && mk('P2') >= 6)) B('runner marks on the partition and the side: ' + mk('P6') + ', ' + mk('P2'));
+  if (!q.panels.some(p => /STALC1_/.test(p.name))) B('the drawer boxes');
+  eq(q.box.model.fronts.map(f => [f.id, f.rail]), [['F1', 550], ['F2', 550]], 'runner length: the longest that fits before the back');
+  c.W = 1300; q = build(c); eq(Math.round(q.visual.drawers[0].w), 646, 'the drawers follow W');
+  c.box.model.fronts = [{ id: 'F1', kind: 'doors', a: { x0: 'P1.x1', x1: 'P1.x1 + 40', z0: 'P3.z1', z1: 'P4.z0' } }]; q = build(c);
+  if (!q.warnings.some(w => /modelio anga per maža/.test(w)) || q.visual.doors.length) B('a too small opening');
+}
+
 /* 4. random models */
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
-let nB = 0, nJ = 0, nH = 0, nShape = 0;
+let nB = 0, nJ = 0, nH = 0, nShape = 0, nF = 0;
 for (let n = 0; n < 2000; n++) {
   const W = 400 + Math.round(rnd() * 2000), H = 400 + Math.round(rnd() * 2000), D = 300 + Math.round(rnd() * 400), its = frame(), sides = ['P1'];
   if (rnd() < 0.3) { its[2].a.x0 = '0'; its[2].a.x1 = 'W'; its[0].a.z0 = 'P3.z1'; its[1].a.z0 = 'P3.z1'; }   // the bottom under the sides
@@ -70,15 +88,22 @@ for (let n = 0; n < 2000; n++) {
     let under = 'P3', room = H - 36, nS = Math.floor(rnd() * Math.min(4, room / 250));
     for (let j = 0; j < nS; j++) { const id = 'P' + k++, adj = rnd() < 0.4; its.push({ id, role: 'shelf', ax: 2, adj, a: { x0: sides[s] + '.x1', x1: sides[s + 1] + '.x0', z0: under + '.z1 + ' + Math.round(room / (nS + 1) - 18), y1: adj ? 'P5.y0 - 10' : 'P5.y0' } }); under = id; }
   }
+  const fronts = [];
+  for (let s = 0; s + 1 < sides.length; s++) if (rnd() < 0.6) {   // a front on the lowest opening of this compartment
+    const shs = its.filter(q => q.role === 'shelf' && q.a.x0 === sides[s] + '.x1'), sh = shs.filter(q => !q.adj)[0], kind = rnd() < 0.5 || (shs[0] && shs[0].adj) ? 'doors' : 'drawers';   // drawers only up to the first shelf: not over an adjustable one
+    fronts.push({ id: 'F' + (s + 1), kind, nf: kind === 'drawers' ? 1 + Math.floor(rnd() * 3) : '', hw: pick(['BLUM TANDEMBOX', 'BLUM TANDEM', 'BLUM LEGRABOX', 'GTV KULKINIAI H45']), inset: rnd() < 0.2,
+      a: { x0: sides[s] + '.x1', x1: sides[s + 1] + '.x0', z0: 'P3.z1', z1: sh ? sh.id + '.z0' : 'P4.z0' } });
+  }
   if (rnd() < 0.5) { const q = its[pick([0, 1])]; q.ops = [{ id: 'z', k: pick(['notch', 'slant', 'radius']), c: pick(['00', '10']), a: '40', b: '60' }]; nShape++; }
-  const c = cab(its, { W, H, D, cnc: { joinery: pick(['confirmat', 'cam', 'dowel']) } }); let res;
+  const c = cab(its, { W, H, D, cnc: { joinery: pick(['confirmat', 'cam', 'dowel']), hinges: true, runnerMarks: true } }); c.box.model.fronts = fronts; nF += fronts.length; let res;
   try { res = build(c); } catch (e) { B('crash ' + W + '×' + H + ': ' + e.message); continue; }
-  res.warnings.filter(w => /kertasi|ratas|neaiški/.test(w)).forEach(w => B(W + '×' + H + '×' + D + ': ' + w));
+  res.warnings.filter(w => /modelio plokštės kertasi|ratas|neaiški|netinka/.test(w)).forEach(w => B(W + '×' + H + '×' + D + ': ' + w));
   res.panels.forEach(p => {
     nB++;
     p.holes.forEach(h => { nH++; if (h.x < -0.01 || h.y < -0.01 || h.x > p.L + 0.01 || h.y > p.W + 0.01 || !isFinite(h.x + h.y)) B('hole off ' + p.name + ' ' + h.x + ',' + h.y + ' (' + p.L + '×' + p.W + ')'); });
     p.edges.forEach(e => { const len = e.edge[0] === 'x' ? p.W : p.L; if (e.pos < -0.01 || e.pos > len + 0.01) B('edge bore off ' + p.name); });
   });
+  res.panels.filter(p => p.frontOf != null).forEach(f => { const fb = box(f); res.panels.filter(p => p.mid).forEach(p => { const pb = box(p); if ([0, 1, 2].every(i => Math.min(fb[i][1], pb[i][1]) - Math.max(fb[i][0], pb[i][0]) > 0.5)) B('front ' + f.name + ' through ' + p.mid + ' (' + W + '×' + H + ')'); }); });
   /* every seam point drilled on both boards: an edge bore on one, a face hole on the other, at the same place */
   nJ += res.joints.length;
   const pts = []; res.panels.forEach(p => { p.holes.forEach(h => pts.push({ p, f: 1, w: P(p, h.x, h.y, 0), d: h.d })); p.edges.forEach(e => { const q = e.edge === 'x0' ? [0, e.pos] : e.edge === 'x1' ? [p.L, e.pos] : e.edge === 'y0' ? [e.pos, 0] : [e.pos, p.W]; pts.push({ p, f: 0, w: P(p, q[0], q[1], p.T / 2) }); }); });
@@ -100,5 +125,5 @@ let nEn = 0;
   const ws = build(Object.assign(cab(its), { box: { vars: [['v', '1+'], ['k', '20']], model: { items: its } } })).warnings.concat(build(cab([])).warnings);
   ws.forEach(w => { nEn++; const en = wTxt(w), m = LT.exec(en.replace(KEEP, '').replace(/“[^”]*”/g, '""')); if (m) B('Lithuanian left [' + m[0] + ']: ' + w + ' → ' + en); });
 })();
-console.log('model: the carcass, formulas, shapes as said; ' + '2000 random models, ' + nB + ' boards, ' + nJ + ' joints, ' + nH + ' holes, ' + nShape + ' with a shape, ' + nEn + ' warnings in English, ' + probs + ' problems');
+console.log('model: the carcass, formulas, shapes as said; ' + '2000 random models, ' + nB + ' boards, ' + nJ + ' joints, ' + nH + ' holes, ' + nShape + ' with a shape, ' + nF + ' openings with fronts, ' + nEn + ' warnings in English, ' + probs + ' problems');
 process.exit(probs ? 1 : 0);

@@ -85,7 +85,7 @@ function modelCompile(c, t) {
     if (adj) { var cl = R.shelf.clearW / 2; ext[0] = [ext[0][0] + cl, ext[0][1] - cl]; ext[1] = [ext[1][0] + shSb, ext[1][1]]; }   // on pins: the clearance at the ends, set back as the cabinets' shelves
     nr++;
     boards.push({ id:'m' + it.id, mid:it.id, ax:ax, T:T, ext:ext, role:MODEL_ROLE[it.role] || MODEL_ROLE.other, kind:ax === 2 ? 'shelf' : ax === 0 ? 'part' : 'mback', adj:adj, col:-1,
-      lt:lt, nr:nr, mnm:it.id + (it.name ? '_' + safeName(it.name).toUpperCase() : ''), mmat:it.mat === 'fac' || it.mat === 'back' ? it.mat : 'carc', mback:it.role === 'back', thin:T < 12, item:it });
+      lt:lt, nr:nr, mnm:it.id + (it.name ? '_' + safeName(it.name).toUpperCase() : ''), mmat:it.mat === 'fac' || it.mat === 'back' ? it.mat : 'carc', mback:it.role === 'back', fOuter:it.role === 'side' || it.role === 'bottom' || it.role === 'top', thin:T < 12, item:it });
   });
   /* boards that go through each other */
   for (var i = 0; i < boards.length; i++) for (var j = i + 1; j < boards.length; j++) {
@@ -94,7 +94,27 @@ function modelCompile(c, t) {
   }
   var outE = boards.filter(function (bd) { return [0, 1, 2].some(function (a) { return bd.ext[a][0] < -0.5 || bd.ext[a][1] > S3[a] + 0.5; }); });
   if (outE.length) warn.push(outE.map(function (bd) { return bd.mid; }).join(', ') + ': modelio plokštės išeina už gabarito ' + num(V.W) + ' × ' + num(V.H) + ' × ' + num(V.D) + ' — padidinkite matmenis (kambaryje spintelė užima gabaritą)');
-  return { boards:boards, warn:warn, info:{ items:info, vars:V, n:boards.length }, val:val };
+  /* doors and drawers on openings (M.fronts): the opening's edges are formulas too (P1.x1 … P4.z0); what is behind it (the
+     nearest board) is how deep the runners may go; the runner length, when not given, is the longest that fits */
+  var fronts = [], finfo = [];
+  (Array.isArray(M.fronts) ? M.fronts : []).forEach(function (f) {
+    if (!f || typeof f.id !== 'string') return;
+    var fb = {}, evF = function (k, d) { var s2 = f.a && f.a[k]; if (s2 == null || String(s2).trim() === '') return d;
+      var r = modelExpr(s2, V, function (id, fc) { try { return face(id, fc); } catch (e) { throw { msg:e.msg }; } }); if (r.err) { fb[k] = r.err; return d; } return r.v; };
+    var rect = { x0:evF('x0', 0), x1:evF('x1', S3[0]), z0:evF('z0', 0), z1:evF('z1', S3[2]) }, y = evF('y', 0), lt = f.id;
+    Object.keys(rect).forEach(function (k) { rect[k] = Math.round(rect[k] * 1000) / 1000; });
+    Object.keys(fb).forEach(function (k) { warn.push(lt + ': formulė ' + k + ' netinka — ' + fb[k]); });
+    var fi = { id:f.id, rect:rect, y:y, bad:fb, kind:f.kind }; finfo.push(fi);
+    if (f.hide) return;
+    if (rect.x1 - rect.x0 < 60 || rect.z1 - rect.z0 < 60) { warn.push(lt + ': modelio anga per maža (' + num(Math.round(rect.x1 - rect.x0)) + ' × ' + num(Math.round(rect.z1 - rect.z0)) + ' mm) — fasadas praleistas'); fi.skip = true; return; }
+    var yB = S3[1]; boards.forEach(function (bd) { if (bd.ext[1][0] > y + 1 && bd.ext[0][0] < rect.x1 - 1 && bd.ext[0][1] > rect.x0 + 1 && bd.ext[2][0] < rect.z1 - 1 && bd.ext[2][1] > rect.z0 + 1) yB = Math.min(yB, bd.ext[1][0]); });
+    var kind = f.kind === 'drawers' ? 'drawers' : 'doors', hwN = f.hw || 'BLUM TANDEMBOX', rt = R.runner[hwN], ls = (rt && rt.lengths) || [270, 300, 350, 400, 450, 500, 550, 600, 650];
+    var room = yB - y - (f.inset ? (+(c.cnc && c.cnc.facadeT) || 18) : 0), fit = ls.filter(function (L) { return L <= room - 5; });
+    fronts.push({ rect:rect, kind:kind, lbl:lt, inset:!!f.inset, nDoors:Math.max(1, Math.min(2, Math.round(+f.nf || ((rect.x1 - rect.x0) > 600 ? 2 : 1)))), nDrawers:Math.max(1, Math.min(8, Math.round(+f.nf || 3))),
+      hw:hwN, rail:+f.rail > 0 ? +f.rail : fit.length ? fit[fit.length - 1] : ls[0], hinge:f.hinge, hingeSide:f.hingeSide, y:y, yBack:yB, mid:f.id });
+    fi.room = Math.round(room); fi.rail = fronts[fronts.length - 1].rail; fi.n = kind === 'drawers' ? fronts[fronts.length - 1].nDrawers : fronts[fronts.length - 1].nDoors;
+  });
+  return { boards:boards, fronts:fronts, warn:warn, info:{ items:info, fronts:finfo, vars:V, n:boards.length }, val:val };
 }
 /* a board's shape steps → its outline (the router cuts round it) and its cutouts, in the board's own axes (the two axes but
    its thickness, in order: the first one u, the second v; 0 at the board's low corner) */
@@ -156,7 +176,14 @@ PATCHES = [
     ('engine', "  var cav = [0, 1, 2].map(function (a) { var lo = 0, hi = S3[a];", "  var cav = MDL ? [[0, W], [0, D], [0, H]] : [0, 1, 2].map(function (a) { var lo = 0, hi = S3[a];"),
     ('engine', "  var spc = bx.space && typeof bx.space === 'object' ? spaceCompile(c, bx, cav, t) : null, innerL = spc ? spc.inner : bx.inner;",
                "  var spc = !MDL && bx.space && typeof bx.space === 'object' ? spaceCompile(c, bx, cav, t) : null, innerL = spc ? spc.inner : MDL ? [] : bx.inner;"),
-    ('engine', "  (spc ? spc.fronts : bx.fronts || []).forEach(function (fr0, fi) {", "  (spc ? spc.fronts : MDL ? [] : bx.fronts || []).forEach(function (fr0, fi) {"),
+    ('engine', "  (spc ? spc.fronts : bx.fronts || []).forEach(function (fr0, fi) {",
+               "  (spc ? spc.fronts : MDL ? MDL.fronts : bx.fronts || []).forEach(function (fr0, fi) {\n    if (MDL) yF = fr0.y != null ? fr0.y : cav[1][0];   // a model's opening: its own front plane"),
+    ('engine', "      var roomD = (B.back ? innerFace(B.back) : cav[1][1]) - yF - back;", "      var roomD = (MDL && fr0.yBack != null ? fr0.yBack : B.back ? innerFace(B.back) : cav[1][1]) - yF - back;"),
+    ('engine', "      x0 = Lb ? (Lb.outer ? Lb.ext[0][0] + sideGapF", "      x0 = Lb ? (Lb.outer || Lb.fOuter ? Lb.ext[0][0] + sideGapF"),
+    ('engine', "      x1 = Rb ? (Rb.outer ? Rb.ext[0][1] - sideGapF", "      x1 = Rb ? (Rb.outer || Rb.fOuter ? Rb.ext[0][1] - sideGapF"),
+    ('engine', "      z0 = lo.bd ? (lo.bd.outer ? lo.bd.ext[2][0]", "      z0 = lo.bd ? (lo.bd.outer || lo.bd.fOuter ? lo.bd.ext[2][0]"),
+    ('engine', "      z1 = hiL.bd ? (hiL.bd.outer ? hiL.bd.ext[2][1] - gapF", "      z1 = hiL.bd ? (hiL.bd.outer || hiL.bd.fOuter ? hiL.bd.ext[2][1] - gapF"),
+    ('engine', "!(Lb && !Lb.outer && Rb && Rb.outer) ;", "!(Lb && !(Lb.outer || Lb.fOuter) && Rb && (Rb.outer || Rb.fOuter)) ;"),
     ('engine', "    var name = bd.kind ? bd.role + bd.nr : bd.role;", "    var name = bd.mnm || (bd.kind ? bd.role + bd.nr : bd.role);"),
     ('engine', "    place(p, oo, fr.U, fr.V, fr.n); p.mat = bd.thin ? boxThinMat(mat, bd.T, bd.id === 'back') : bd.id === 'back' ? mBack : mCarc;",
                "    place(p, oo, fr.U, fr.V, fr.n); p.mat = bd.thin ? boxThinMat(mat, bd.T, bd.id === 'back') : bd.id === 'back' ? mBack : mCarc;\n"
@@ -205,7 +232,7 @@ MODEL_EN = [
     [": forma #", ": shape #"], [" (išpjova kampe) — ", " (corner notch) — "], [" (nuožulnus kampas) — ", " (slanted corner) — "], [" (apvalus kampas) — ", " (round corner) — "], [" (išpjova viduje) — ", " (cutout) — "],
     ["formulė netinka", "the formula does not work"], ["per maža, mažiausiai 20 × 20 mm", "too small, at least 20 × 20 mm"], ["per arti krašto ar už plokštės, palikite bent 20 mm", "too near an edge or off the board, keep 20 mm"],
     ["dydis turi būti nuo 1 iki ", "the size must be 1 to "], [" mm, netaikoma", " mm, not applied"], ["spindulys per mažas frezai, bent 8 mm", "the radius is too small for the router, at least 8 mm"],
-    [": skylių, kurias forma nupjauna — ", ": holes the shape cuts away — "], ["; pakeiskite formą arba jungtis", "; change the shape or the joints"],
+    [": skylių, kurias forma nupjauna — ", ": holes the shape cuts away — "], [": modelio anga per maža (", ": the model's opening is too small ("], [" mm) — fasadas praleistas", " mm) — no front put in"], ["; pakeiskite formą arba jungtis", "; change the shape or the joints"],
 ]
 MODEL_EN = [[k.replace('“', '”').replace('„', '“'), v] for k, v in MODEL_EN]   # wTxt turns „ “ into “ ” before the pairs
 PATCHES.append(('app', 'var WARN_EN = [' + _json.dumps(_GEN[0], ensure_ascii=False), 'var WARN_EN = [' + ', '.join(_json.dumps(p, ensure_ascii=False) for p in MODEL_EN) + ', ' + _json.dumps(_GEN[0], ensure_ascii=False)))

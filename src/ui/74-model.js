@@ -25,6 +25,11 @@ function mdOn(c) { return !!(c && c.kind === 'box' && c.box && c.box.model && Ar
 function mdInf() { var i = S._info && S._info[S.sel]; return i && i.r && i.r.box && i.r.box.model ? i.r.box.model : null; }
 function mdItems(c) { return (c && c.box && c.box.model && c.box.model.items) || []; }
 function mdItem(c, id) { return mdItems(c).filter(function (it) { return it.id === id; })[0] || null; }
+function mdFronts(c) { return (c && c.box && c.box.model && c.box.model.fronts) || []; }
+function mdFront(c, id) { return mdFronts(c).filter(function (f) { return f.id === id; })[0] || null; }
+function mdFrontInf(id) { var inf = mdInf(); return inf && inf.fronts ? inf.fronts.filter(function (f) { return f.id === id; })[0] || null : null; }
+function mdNewFid(c) { var n = 0; mdFronts(c).forEach(function (f) { var m = /^F(\d+)$/.exec(f.id); if (m) n = Math.max(n, +m[1]); }); return 'F' + (n + 1); }
+var MD_FTOOLS = { dr: 'doors', dw: 'drawers' };
 function mdNewId(c) { var n = 0; mdItems(c).forEach(function (it) { var m = /^P(\d+)$/.exec(it.id); if (m) n = Math.max(n, +m[1]); }); return 'P' + (n + 1); }
 function mdS3(c) { return [num(c.W) || 0, num(c.D) || 0, num(c.H) || 0]; }
 function mdT(c) { return num(c.thick) || 18; }
@@ -77,25 +82,29 @@ function mdBoxRay(ry, S3) {
 /* the part under the pointer: { id (the model's board), P (cabinet mm), n (the face's normal axis and sign) } */
 function mdHitBoard(e) {
   var h = nv3Hit(e); if (!h || !h.object.userData.key) return null;
-  var inf = S._info[S.sel], p = inf && inf.r.panels.filter(function (q) { return q.key === h.object.userData.key; })[0]; if (!p || !p.mid) return null;
-  var P = NV3.root.worldToLocal(h.point.clone()), n = h.face ? h.face.normal.clone().transformDirection(h.object.matrixWorld) : null;
-  if (n) { var inv = new NV3.T.Matrix4().copy(NV3.root.matrixWorld).invert(); n.transformDirection(inv); }
-  var na = -1, ns = 0; if (n) { var a = [Math.abs(n.x), Math.abs(n.y), Math.abs(n.z)]; na = a.indexOf(Math.max.apply(null, a)); ns = [n.x, n.y, n.z][na] > 0 ? 1 : -1; }
-  return { id: p.mid, P: [P.x, P.y, P.z], na: na, ns: ns };
+  var inf = S._info[S.sel], p = inf && inf.r.panels.filter(function (q) { return q.key === h.object.userData.key; })[0]; if (!p) return null;
+  if (!p.mid) {   // a door, a drawer front or a part of a drawer box: its front
+    var fp = p.frontOf != null ? p : p.drawerOf ? inf.r.panels.filter(function (q) { return q.name === p.drawerOf; })[0] : null, mi = mdInf();
+    var fr = fp && fp.frontOf != null && mi && mi.fronts ? mi.fronts.filter(function (f) { return !f.skip && !(mdFront(cur(), f.id) || {}).hide; })[fp.frontOf] : null;
+    return fr ? { fid: fr.id, P: [0, 0, 0], na: -1, ns: 0 } : null;
+  }
+  var P = NV3.root.worldToLocal(h.point.clone()), Pa = [P.x, P.y, P.z], e = mdExtOf(p.mid), na = -1, ns = 0, best = 1e9;
+  if (e) [0, 1, 2].forEach(function (a) { [0, 1].forEach(function (k) { var d = Math.abs(Pa[a] - e[a][k]); if (d < best) { best = d; na = a; ns = k ? 1 : -1; } }); });   // the face the point is on (a mirrored part's normals cannot be trusted)
+  return { id: p.mid, P: Pa, na: na, ns: ns };
 }
 /* a new board of tool `tool` at the pointer: it fills the place up to the nearest boards, tied to them */
-function mdPlan(c, e, tool) {
+function mdPlan(c, e, tool, force) {
   var ax = MD_TOOLS[tool], S3 = mdS3(c), T = mdT(c), bx = mdBoxes(c), tol = mdTol(9), hb = mdHitBoard(e), P;
   if (hb) P = hb.P;
   else { var ry = mdLocalRay(e), br = mdBoxRay(ry, S3); if (!br) return null; P = ax === 1 && br.outN === 1 ? br.outP : br.inP; }
   /* along the thickness: on the face the pointer is on, or round the pointer; then onto a face near it */
   var lo, given = null;
-  if (hb && hb.na === ax) {
+  if (force) lo = force.lo;
+  else if (hb && hb.na === ax) {
     var e0 = mdExtOf(hb.id); if (hb.ns > 0) { lo = e0[ax][1]; given = { at: 'lo', expr: hb.id + '.' + MD_AX[ax] + '1' }; }
     else { lo = e0[ax][0] - T; given = { at: 'hi', expr: hb.id + '.' + MD_AX[ax] + '0' }; }
   } else {
     lo = P[ax] - T / 2;
-    if (hb) { var eh = mdExtOf(hb.id); if (lo < eh[ax][1] && lo + T > eh[ax][0]) { lo = P[ax] > (eh[ax][0] + eh[ax][1]) / 2 ? eh[ax][1] : eh[ax][0] - T; } }
     var best = null, cand = [{ v: 0, at: 'lo', expr: '0' }, { v: S3[ax] - T, at: 'hi', expr: ['W', 'D', 'H'][ax] }];
     bx.forEach(function (b) { [0, 1].forEach(function (k) { var f = b.id + '.' + MD_AX[ax] + k, v = b.ext[ax][k]; cand.push({ v: v, at: 'lo', expr: f }, { v: v - T, at: 'hi', expr: f }); }); });
     cand.forEach(function (q) { var d = Math.abs(q.v - lo); if (d <= tol * 1.4 && (!best || d < best.d)) best = { d: d, q: q }; });
@@ -117,6 +126,11 @@ function mdPlan(c, e, tool) {
     });
     ext[b] = [loB.v, hiB.v]; a[MD_AX[b] + '0'] = loB.expr; a[MD_AX[b] + '1'] = hiB.expr; mids.push(b);
   });
+  if (hb && !force) {   // it would go through the board under the pointer (an edge pointed at): beside it instead
+    var eh = mdExtOf(hb.id);
+    if (eh && [0, 1, 2].every(function (q) { return Math.min(ext[q][1], eh[q][1]) - Math.max(ext[q][0], eh[q][0]) > 0.5; }))
+      return mdPlan(c, e, tool, { lo: P[ax] > (eh[ax][0] + eh[ax][1]) / 2 ? eh[ax][1] : eh[ax][0] - T });
+  }
   if (ext[ip[0]][1] - ext[ip[0]][0] < 20 || ext[ip[1]][1] - ext[ip[1]][0] < 20) return null;
   /* the thickness face as a formula: tied, at the construction's end, or so far from the board under it */
   if (!given) {
@@ -132,6 +146,30 @@ function mdPlan(c, e, tool) {
   return { ax: ax, at: given.at, a: a, ext: ext, role: role, P: P };
 }
 
+/* the opening under the pointer: between the nearest boards left and right, below and above, at the front */
+function mdOpening(c, e) {
+  var S3 = mdS3(c), bx = mdBoxes(c), hb = mdHitBoard(e), P;
+  if (hb && !hb.fid) P = hb.P; else { var br = mdBoxRay(mdLocalRay(e), S3); if (!br) return null; P = br.inP; }
+  var yF = null; bx.forEach(function (q) { if (q.ext[0][0] <= P[0] + 0.5 && q.ext[0][1] >= P[0] - 0.5 || q.ext[2][0] <= P[2] + 0.5 && q.ext[2][1] >= P[2] - 0.5) { if (yF == null || q.ext[1][0] < yF) yF = q.ext[1][0]; } });
+  if (yF == null) yF = 0;
+  var yP = yF + 2, side = function (b, cAx) {   // the nearest board faces along axis b round P, of the boards at the front that reach P on axis cAx
+    var lo = { v: 0, expr: '', id: null }, hi = { v: S3[b], expr: '', id: null };
+    bx.forEach(function (q) {
+      if (!(q.ext[1][0] <= yP && q.ext[1][1] >= yP)) return;
+      if (!(q.ext[cAx][0] <= P[cAx] + 0.5 && q.ext[cAx][1] >= P[cAx] - 0.5)) return;
+      if (q.ext[b][1] <= P[b] + 0.5 && q.ext[b][1] >= lo.v - 1e-6) lo = { v: q.ext[b][1], expr: q.id + '.' + MD_AX[b] + '1', id: q.id };
+      if (q.ext[b][0] >= P[b] - 0.5 && q.ext[b][0] <= hi.v + 1e-6) hi = { v: q.ext[b][0], expr: q.id + '.' + MD_AX[b] + '0', id: q.id };
+    });
+    return [lo, hi];
+  };
+  var X2 = side(0, 2), Z2 = side(2, 0);
+  if (X2[1].v - X2[0].v < 60 || Z2[1].v - Z2[0].v < 60) return null;
+  var yExpr = X2[0].id ? X2[0].id + '.y0' : X2[1].id ? X2[1].id + '.y0' : '';
+  return { rect: { x0: X2[0].v, x1: X2[1].v, z0: Z2[0].v, z1: Z2[1].v }, y: yF, a: { x0: X2[0].expr, x1: X2[1].expr, z0: Z2[0].expr, z1: Z2[1].expr, y: yExpr },
+    taken: mdFronts(c).filter(function (f) { var fi = mdFrontInf(f.id); return fi && !f.hide && Math.abs(fi.rect.x0 - X2[0].v) < 1 && Math.abs(fi.rect.x1 - X2[1].v) < 1 && Math.abs(fi.rect.z0 - Z2[0].v) < 1 && Math.abs(fi.rect.z1 - Z2[1].v) < 1; })[0] || null };
+}
+function mdOpExt(op) { return [[op.rect.x0, op.rect.x1], [op.y - 18, op.y], [op.rect.z0, op.rect.z1]]; }
+
 /* ----------------------------------------------------------------- the 3-D view: what is drawn for the model */
 function mdDecor(r, root) {
   var c = cur(); NV3.mdh = []; NV3.mdg = null; NV3.mdPrev = null;
@@ -144,6 +182,8 @@ function mdDecor(r, root) {
   if (!mdItems(c).length && st) { if (!em) { em = document.createElement('div'); em.id = 'md-empty'; em.className = 'md-empty'; st.appendChild(em); }
     em.innerHTML = '<b>' + L('Tuščias modelis', 'An empty model') + '</b>' + L('Įrankis „Šonas“ jau rankoje: veskite pelę per punktyrinę dėžę ir spustelėkite. Tada „Gulsčia“ — dugnas, lentynos, viršus.', 'The Side tool is in hand: move over the dashed box and click. Then Lying — the bottom, shelves, the top.'); }
   else if (em) em.remove();
+  var fsel = NV.md.sel && mdFront(c, NV.md.sel), fi = fsel && mdFrontInf(fsel.id);
+  if (fi && !fsel.hide) { mdPreview(mdOpExt(fi), 0x1f6feb); NV3.mdPrev = null; return; }   // the selected opening stays drawn
   var sel = NV.md.sel && mdItem(c, NV.md.sel), ext = sel && mdExtOf(sel.id);
   if (!sel || !ext || sel.hide) return;
   var size = [0, 1, 2].map(function (a) { return Math.max(0.5, ext[a][1] - ext[a][0]); }), cen = [0, 1, 2].map(function (a) { return (ext[a][0] + ext[a][1]) / 2; });
@@ -196,6 +236,11 @@ function mdPtr(type, e) {
   if (type === 'move') {
     if (md.drag) { mdDragMove(c, e); return true; }
     if (e.buttons) return false;
+    if (MD_FTOOLS[md.tool]) {
+      var op = mdOpening(c, e); md.plan = op; mdPreview(op && !op.taken ? mdOpExt(op) : null, 0xd9730d);
+      mdTip(e, !op ? L('Čia angos nėra', 'No opening here') : op.taken ? L('Anga jau užimta: ', 'The opening is taken: ') + op.taken.id : (md.tool === 'dr' ? L('Durys', 'Doors') : L('Stalčiai', 'Drawers')) + ' · ' + fmt(mdR1(op.rect.x1 - op.rect.x0)) + ' × ' + fmt(mdR1(op.rect.z1 - op.rect.z0)));
+      cv.style.cursor = op && !op.taken ? 'crosshair' : 'not-allowed'; return true;
+    }
     if (md.tool !== 'sel') {
       var pl = mdPlan(c, e, md.tool); md.plan = pl; mdPreview(pl ? pl.ext : null);
       mdTip(e, pl ? mdRoleLt(pl.role) + ' · ' + mdSizeTxt(pl.ext, pl.ax) : L('Čia plokštė netelpa', 'No board fits here'));
@@ -203,14 +248,15 @@ function mdPtr(type, e) {
     }
     mdLocalRay(e);
     if (NV3.mdh.length && NV3.ray.intersectObjects(NV3.mdh, false).length) { cv.style.cursor = 'grab'; mdTip(e, null); return true; }
-    var hb = mdHitBoard(e); cv.style.cursor = hb ? 'pointer' : 'grab'; mdTip(e, hb ? hb.id + ' · ' + mdRoleLt((mdItem(c, hb.id) || {}).role) : null); return true;
+    var hb = mdHitBoard(e); cv.style.cursor = hb ? 'pointer' : 'grab'; mdTip(e, hb ? (hb.fid ? hb.fid + ' · ' + ((mdFront(c, hb.fid) || {}).kind === 'drawers' ? L('stalčiai', 'drawers') : L('durys', 'doors')) : hb.id + ' · ' + mdRoleLt((mdItem(c, hb.id) || {}).role)) : null); return true;
   }
   if (type === 'up') {
     if (md.drag) { var dg = md.drag; md.drag = null; NV3.ctl.enabled = true; mdTip(e, null); if (dg.moved && dg.ext) mdDragDrop(c, dg); else mdPreview(null); return true; }
     var d = NV3.down; if (!d || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 4) return false;
     NV3.down = null;
+    if (MD_FTOOLS[md.tool]) { var o2 = mdOpening(c, e); if (o2 && !o2.taken) mdAddFront(c, o2, MD_FTOOLS[md.tool]); else toast(o2 ? L('Šioje angoje jau yra ', 'This opening has ') + o2.taken.id : L('Čia angos nėra — veskite per tarpą tarp plokščių', 'No opening here — move over a gap between boards'), true); return true; }
     if (md.tool !== 'sel') { var p2 = mdPlan(c, e, md.tool); if (p2) mdAdd(c, p2); else toast(L('Čia plokštė netelpa — rinkitės kitą vietą', 'No board fits here — pick another place'), true); return true; }
-    var hb2 = mdHitBoard(e); md.sel = hb2 ? hb2.id : null; NV.topic = 'bx-model'; mdTip(e, null); render(); return true;
+    var hb2 = mdHitBoard(e); md.sel = hb2 ? hb2.fid || hb2.id : null; NV.topic = 'bx-model'; mdTip(e, null); render(); return true;
   }
   if (type === 'leave') { mdPreview(null); mdTip(e, null); return false; }
   return false;
@@ -272,6 +318,12 @@ function mdAdd(c, pl) {
   c.box.model.items.push(it); NV.md.sel = it.id; NV.topic = 'bx-model'; save(); render();
   toast(it.id + ' · ' + mdRoleLt(it.role) + ' — ' + L('pridėta (Esc — baigti)', 'added (Esc — done)'));
 }
+function mdAddFront(c, op, kind) {
+  c.box.model.fronts = mdFronts(c).slice();
+  var f = { id: mdNewFid(c), kind: kind, a: op.a, nf: kind === 'drawers' ? 3 : '', hw: 'BLUM TANDEMBOX', inset: false, hingeSide: 'auto' };
+  c.box.model.fronts.push(f); NV.md.sel = f.id; NV.topic = 'bx-model'; save(); render();
+  toast(f.id + ' · ' + (kind === 'drawers' ? L('stalčiai', 'drawers') : L('durys', 'doors')) + ' — ' + L('pridėta (Esc — baigti)', 'added (Esc — done)'));
+}
 /* a board removed: what was tied to it keeps the number it had */
 function mdFreeze(c, id) {
   var e = mdExtOf(id), inf = mdInf(), q = inf && inf.items[id]; if (!e) return;
@@ -282,6 +334,7 @@ function mdFreeze(c, id) {
     (it.ops || []).forEach(function (o) { ['a', 'b', 'x', 'y', 'w', 'h'].forEach(function (k) { if (o[k] != null) o[k] = fix(o[k]); }); });
   });
   (c.box.vars || []).forEach(function (v) { v[1] = fix(v[1]); });
+  mdFronts(c).forEach(function (f) { Object.keys(f.a || {}).forEach(function (k) { f.a[k] = fix(f.a[k]); }); });
 }
 /* the usual carcass in one go: two sides, a bottom and a top between them, a nailed 3 mm back over everything */
 function mdFrame(c) {
@@ -297,7 +350,7 @@ function mdFrame(c) {
 }
 
 /* ----------------------------------------------------------------- commands */
-NVA.mdTool = function (el, v) { NV.md.tool = MD_TOOLS[v] != null ? v : 'sel'; NV.md.plan = null; if (NV3.mdg) mdPreview(null); };
+NVA.mdTool = function (el, v) { NV.md.tool = MD_TOOLS[v] != null || MD_FTOOLS[v] ? v : 'sel'; NV.md.plan = null; if (NV3.mdg) mdPreview(null); };
 NVA.mdSel = function (el, v) { NV.md.sel = v || null; NV.md.tool = 'sel'; NV.topic = 'bx-model'; };
 NVA.mdStart = function () {
   var c = cur(); if (!c || c.kind !== 'box') return false;
@@ -309,12 +362,18 @@ NVA.mdStart = function () {
 NVA.mdOff = function () { var c = cur(); if (!mdOn(c)) return false; c.box.modelOff = c.box.model; delete c.box.model; if (c.box.spaceOff) { c.box.space = c.box.spaceOff; delete c.box.spaceOff; } NV.md.sel = null; NV.md.tool = 'sel'; NV.topic = 'bx-dims'; save(); };
 NVA.mdFrame = function () { var c = cur(); if (!mdOn(c)) return false; if (mdItems(c).length) { toast(L('Modelyje jau yra plokščių', 'The model has boards already'), true); return false; } mdFrame(c); NV.md.tool = 'sel'; NV.md.sel = null; save(); };
 NVA.mdDel = function (el, v) {
-  var c = cur(), id = v || NV.md.sel, it = mdItem(c, id); if (!it) return false;
+  var c = cur(), id = v || NV.md.sel, fr = mdFront(c, id);
+  if (fr) { c.box.model.fronts = mdFronts(c).filter(function (q) { return q !== fr; }); if (NV.md.sel === id) NV.md.sel = null; save(); toast(id + L(' ištrinta (Ctrl+Z grąžina)', ' deleted (Ctrl+Z brings it back)')); return; }
+  var it = mdItem(c, id); if (!it) return false;
   mdFreeze(c, id); c.box.model.items = mdItems(c).filter(function (q) { return q !== it; });
   if (c.sketch) delete c.sketch[id];
   if (NV.md.sel === id) NV.md.sel = null; save(); toast(id + L(' ištrinta — kas buvo pririšta prie jos, liko savo vietoje (Ctrl+Z grąžina)', ' deleted — what was tied to it stays where it was (Ctrl+Z brings it back)'));
 };
-NVA.mdHide = function (el, v) { var c = cur(), it = mdItem(c, v || NV.md.sel); if (!it) return false; it.hide = !it.hide; save(); };
+NVA.mdHide = function (el, v) { var c = cur(), it = mdItem(c, v || NV.md.sel) || mdFront(c, v || NV.md.sel); if (!it) return false; it.hide = !it.hide; save(); };
+NVA.mdFKind = function (el, v) { var f = mdFront(cur(), NV.md.sel); if (!f) return false; f.kind = v === 'drawers' ? 'drawers' : 'doors'; f.nf = f.kind === 'drawers' ? 3 : ''; delete f.rail; save(); };
+NVA.mdFN = function (el, v) { var f = mdFront(cur(), NV.md.sel); if (!f) return false; f.nf = v ? +v : ''; save(); };
+NVA.mdFSide = function (el, v) { var f = mdFront(cur(), NV.md.sel); if (!f) return false; f.hingeSide = v || 'auto'; save(); };
+NVA.mdFInset = function () { var f = mdFront(cur(), NV.md.sel); if (!f) return false; f.inset = !f.inset; save(); };
 NVA.mdCopy = function (el, v) {   // copies along the thickness, each so far from the one before (they follow it)
   var c = cur(), it = mdItem(c, NV.md.sel), e = it && mdExtOf(it.id); if (!it || !e) return false;
   var n = Math.max(1, Math.min(20, +v || 1)), gap = num((document.getElementById('md-gap') || {}).value) || 300, A = MD_AX[+it.ax], prev = it;
@@ -353,6 +412,15 @@ function mdCheck(c, s, self) {
   var r = E.modelExpr(s, Object.assign({ L: 0, B: 0 }, V), function (id, f) { if (!ids[id]) throw { msg: L('nėra plokštės „', 'no board „') + id + '“' }; if (id === self && f !== 't') throw { msg: L('plokštė negali remtis savimi', 'a board cannot refer to itself') }; return 0; });
   return r.err ? { ok: false, why: r.err } : { ok: true, v: s };
 }
+NVC.mdFF = function (el) {
+  var c = cur(), f = mdFront(c, NV.md.sel); if (!f) return false;
+  var k = el.getAttribute('data-k'), v = String(el.value || '').trim();
+  if (k === 'hw') { f.hw = v; delete f.rail; save(); return; }
+  if (k === 'rail') { var n = num(v); if (n > 0) f.rail = n; else delete f.rail; save(); return; }
+  if (k === 'nf') { var m2 = Math.round(num(v)); f.nf = m2 > 0 ? Math.min(8, m2) : ''; save(); return; }
+  var ck = mdCheck(c, v); if (!ck.ok) { toast(L('Neaiški formulė: ', 'Formula not understood: ') + v + ' — ' + ck.why, true); return true; }
+  f.a = f.a || {}; if (v === '') delete f.a[k]; else f.a[k] = v; save();
+};
 NVC.mdF = function (el) {
   var c = cur(), it = mdItem(c, NV.md.sel); if (!it) return false;
   var k = el.getAttribute('data-k'), v = String(el.value || '').trim(), m;
@@ -381,7 +449,7 @@ document.addEventListener('keydown', function (e) {
   if (e.key === 'Escape' && (NV.md.tool !== 'sel' || NV.md.sel)) { if (NV.md.tool !== 'sel') NV.md.tool = 'sel'; else NV.md.sel = null; NV.md.drag = null; render(); e.preventDefault(); }
   else if ((e.key === 'Delete' || e.key === 'Backspace') && NV.md.sel && NV.topic === 'bx-model') { NVA.mdDel(null, NV.md.sel); render(); e.preventDefault(); }
   else if (!e.ctrlKey && !e.metaKey && !e.altKey && NV.topic === 'bx-model') {
-    var k = { '1': 'sel', '2': 'h', '3': 'vx', '4': 'vy' }[e.key]; if (k) { NVA.mdTool(null, k); render(); e.preventDefault(); }
+    var k = { '1': 'sel', '2': 'h', '3': 'vx', '4': 'vy', '5': 'dr', '6': 'dw' }[e.key]; if (k) { NVA.mdTool(null, k); render(); e.preventDefault(); }
   }
 });
 
@@ -389,10 +457,11 @@ document.addEventListener('keydown', function (e) {
 function mdBar(c) {
   if (!mdOn(c) || NV3.joints || NV3.edges) return '';
   var b = function (v, ic, lt, en, key) { return '<button type="button" class="nv3-b md-tb' + (NV.md.tool === v ? ' on' : '') + '" data-nv="mdTool" data-v="' + v + '" aria-pressed="' + (NV.md.tool === v) + '" title="' + esc(L(lt, en)) + ' (' + key + ')">' + ic + ' ' + L(lt, en) + '</button>'; };
-  var hint = NV.md.tool === 'sel' ? (NV.md.sel ? L('Tempkite mėlynus taškus — kraštus, oranžines rodykles — visą plokštę. Prilipus prie kitos plokštės, ji pririšama.', 'Drag the blue balls — the edges, the orange arrows — the whole board. Landing on another board ties it there.') : L('Spustelėkite plokštę — keiskite ją. Įrankiu pridėkite naują.', 'Click a board to change it. Pick a tool to add one.'))
+  var hint = MD_FTOOLS[NV.md.tool] ? L('Veskite per angą tarp plokščių — oranžinė anga bus uždaryta. Spustelėkite — įdėti. Esc — baigti.', 'Move over an opening between boards — the orange one gets the front. Click to put it in. Esc — done.') : NV.md.tool === 'sel' ? (NV.md.sel ? L('Tempkite mėlynus taškus — kraštus, oranžines rodykles — visą plokštę. Prilipus prie kitos plokštės, ji pririšama.', 'Drag the blue balls — the edges, the orange arrows — the whole board. Landing on another board ties it there.') : L('Spustelėkite plokštę — keiskite ją. Įrankiu pridėkite naują.', 'Click a board to change it. Pick a tool to add one.'))
     : L('Veskite per modelį — plokštė užpildo vietą iki artimiausių plokščių. Spustelėkite — įdėti. Esc — baigti.', 'Move over the model — the board fills the place up to the nearest boards. Click to put it there. Esc — done.');
   return '<div class="md-bar" role="toolbar" aria-label="' + esc(L('Modeliavimas', 'Modelling')) + '">' + b('sel', '↖', 'Rinktis', 'Select', '1') + '<span class="md-sep"></span>' +
-    b('h', '▭', 'Gulsčia', 'Lying', '2') + b('vx', '▯', 'Šonas', 'Side', '3') + b('vy', '◫', 'Skersai', 'Across', '4') +
+    b('h', '▭', 'Gulsčia', 'Lying', '2') + b('vx', '▯', 'Šonas', 'Side', '3') + b('vy', '◫', 'Skersai', 'Across', '4') + '<span class="md-sep"></span>' +
+    b('dr', '🚪', 'Durys', 'Doors', '5') + b('dw', '☰', 'Stalčiai', 'Drawers', '6') +
     '<span class="md-hint">' + hint + '</span></div>';
 }
 
@@ -443,6 +512,31 @@ function mdItemHtml(c, it) {
     '<button type="button" class="nv-btn sm ghost" data-nv="mdHide">' + (it.hide ? L('Rodyti', 'Show') : L('Slėpti', 'Hide')) + '</button><button type="button" class="nv-btn sm danger" data-nv="mdDel">' + L('Ištrinti', 'Delete') + '</button></div>');
   return h;
 }
+function mdFrontHtml(c, f) {
+  var fi = mdFrontInf(f.id), bad = (fi && fi.bad) || {}, dr = f.kind === 'drawers', h = '', rc = fi && fi.rect;
+  h += '<div class="md-head"><button type="button" class="nv-btn sm ghost" data-nv="mdSel" data-v="">← ' + L('Visos plokštės', 'All boards') + '</button><b>' + esc(f.id) + '</b> <span>' + (dr ? L('Stalčiai', 'Drawers') : L('Durys', 'Doors')) + '</span>' +
+    (rc ? '<i>' + L('anga ', 'opening ') + fmt(mdR1(rc.x1 - rc.x0)) + ' × ' + fmt(mdR1(rc.z1 - rc.z0)) + ' mm</i>' : '') + '</div>';
+  var sg = function (act, opts, val) { return '<div class="seg">' + opts.map(function (q) { return '<button type="button" data-nv="' + act + '" data-v="' + q[0] + '" class="' + (String(val) === String(q[0]) ? 'on' : '') + '">' + q[1] + '</button>'; }).join('') + '</div>'; };
+  h += '<div class="f nvt-segf"><span>' + L('Kas', 'What') + '</span>' + sg('mdFKind', [['doors', L('Durys', 'Doors')], ['drawers', L('Stalčiai', 'Drawers')]], f.kind || 'doors') + '</div>';
+  if (!dr) {
+    h += '<div class="f nvt-segf"><span>' + L('Kiek durų', 'How many doors') + '</span>' + sg('mdFN', [['', L('Pagal plotį', 'By width') + (fi && fi.n ? ' (' + fi.n + ')' : '')], ['1', '1'], ['2', '2']], f.nf || '') + '</div>';
+    h += '<div class="f nvt-segf"><span>' + L('Lankstai', 'Hinges') + '</span>' + sg('mdFSide', [['auto', L('Automatiškai', 'Automatic')], ['left', L('Kairėje', 'Left')], ['right', L('Dešinėje', 'Right')]], f.hingeSide || 'auto') + '</div>';
+  } else {
+    var hws = Object.keys((E.R && E.R.runner) || {}), hv = f.hw || 'BLUM TANDEMBOX';
+    h += '<div class="md-row"><label class="f"><span>' + L('Kiek stalčių', 'How many drawers') + '</span><input type="text" inputmode="numeric" id="md-' + f.id + '-nf" data-nv-change="mdFF" data-k="nf" value="' + esc(f.nf || 3) + '" autocomplete="off"></label>' +
+      '<label class="f"><span>' + L('Bėgeliai', 'Runners') + '</span><select id="md-' + f.id + '-hw" data-nv-change="mdFF" data-k="hw">' + hws.map(function (k) { return '<option' + (k === hv ? ' selected' : '') + '>' + esc(k) + '</option>'; }).join('') + '</select></label>' +
+      '<label class="f"><span>' + L('Bėgelio ilgis', 'Runner length') + '</span><input type="text" inputmode="numeric" id="md-' + f.id + '-rail" data-nv-change="mdFF" data-k="rail" value="' + esc(f.rail || '') + '" placeholder="' + esc(fi && fi.rail ? fi.rail + ' ' + L('(telpa)', '(fits)') : 'auto') + '" autocomplete="off"></label>' +
+      '<p class="nv-hint">' + L('Gylis už angos: ', 'Depth behind the opening: ') + (fi ? fmt(fi.room) : '—') + ' mm</p></div>';
+  }
+  h += '<label class="chk md-chk"><input type="checkbox" data-nv="mdFInset"' + (f.inset ? ' checked' : '') + '> ' + L('Įleista į angą (kitaip — užleista ant kraštų: ant šono ir dugno / viršaus visa, ant pertvaros ir lentynos — pusė)', 'Inset into the opening (else overlay: full on a side, bottom, top, half on a partition or shelf)') + '</label>';
+  var fld = function (k, label, ph, val) { var id = 'md-' + f.id + '-' + k; return '<label class="f md-f' + (bad[k] ? ' nv-f-error' : '') + '" for="' + id + '"><span>' + label + '</span><input id="' + id + '" type="text" autocomplete="off" spellcheck="false" data-nv-change="mdFF" data-k="' + k + '" value="' + esc((f.a || {})[k] || '') + '" placeholder="' + esc(ph) + '">' +
+    (bad[k] ? '<small class="nv-fmsg error">' + esc(bad[k]) + '</small>' : val != null ? '<small class="md-val">= ' + fmt(mdR1(val)) + '</small>' : '') + '</label>'; };
+  h += nvtGrp(L('Anga', 'Opening'), L('formulės', 'formulas'), nvtNote(L('Angos kraštai — plokščių kraštai (pvz. <code>P1.x1</code>): pakeitus plokštes, fasadai keičiasi kartu. Lankstai ir bėgeliai žymimi ant šoninių plokščių.', 'The opening\'s edges are boards\' faces (e.g. <code>P1.x1</code>): change the boards and the fronts follow. Hinges and runners are marked on the boards at the sides.')) +
+    '<div class="md-row">' + fld('x0', L('Kairė (x0)', 'Left (x0)'), '0', rc && rc.x0) + fld('x1', L('Dešinė (x1)', 'Right (x1)'), 'W', rc && rc.x1) + fld('z0', L('Apačia (z0)', 'Bottom (z0)'), '0', rc && rc.z0) + fld('z1', L('Viršus (z1)', 'Top (z1)'), 'H', rc && rc.z1) +
+    fld('y', L('Priekio plokštuma (y)', 'Front plane (y)'), '0', fi && fi.y) + '</div>');
+  h += nvtGrp(L('Veiksmai', 'Actions'), '', '<div class="nvt-acts md-acts"><button type="button" class="nv-btn sm ghost" data-nv="mdHide">' + (f.hide ? L('Rodyti', 'Show') : L('Slėpti', 'Hide')) + '</button><button type="button" class="nv-btn sm danger" data-nv="mdDel">' + L('Ištrinti', 'Delete') + '</button></div>');
+  return h;
+}
 function mdVarsHtml(c) {
   var V = E.spaceVars ? E.spaceVars(c, mdT(c)).V : {};
   var chips = ['W', 'H', 'D', 't'].map(function (k) { return '<span class="nsp-chip md-chip"><b>' + k + '</b> ' + fmt(mdR1(V[k] || 0)) + '</span>'; }).join('');
@@ -461,12 +555,16 @@ function mdListHtml(c) {
     return '<li class="' + (it.hide ? 'off' : '') + (NV.md.sel === it.id ? ' on' : '') + '"><button type="button" class="md-li" data-nv="mdSel" data-v="' + esc(it.id) + '"><b>' + esc(it.id) + '</b><span>' + esc(it.name || mdRoleLt(it.role)) + '</span><i>' + (ext ? mdSizeTxt(ext, +it.ax).split(' · ')[0] : '') + '</i>' +
       ((it.ops || []).length ? '<em>' + L('forma ', 'shape ') + it.ops.length + '</em>' : '') + (nb ? '<em class="md-err">!</em>' : '') + '</button>' +
       '<button type="button" class="md-eye" data-nv="mdHide" data-v="' + esc(it.id) + '" title="' + esc(it.hide ? L('Rodyti', 'Show') : L('Slėpti', 'Hide')) + '" aria-label="' + esc(it.hide ? L('Rodyti', 'Show') : L('Slėpti', 'Hide')) + '">' + (it.hide ? '◌' : '●') + '</button></li>';
-  }).join('') + '</ol>');
+  }).join('') + '</ol>') + (mdFronts(c).length ? nvtGrp(L('Fasadai', 'Fronts'), String(mdFronts(c).length), '<ol class="md-list">' + mdFronts(c).map(function (f) {
+    var fi = mdFrontInf(f.id), rc = fi && fi.rect, nb = fi ? Object.keys(fi.bad || {}).length + (fi.skip ? 1 : 0) : 0;
+    return '<li class="' + (f.hide ? 'off' : '') + (NV.md.sel === f.id ? ' on' : '') + '"><button type="button" class="md-li" data-nv="mdSel" data-v="' + esc(f.id) + '"><b>' + esc(f.id) + '</b><span>' + (f.kind === 'drawers' ? L('Stalčiai', 'Drawers') + ' × ' + (fi && fi.n || f.nf || 3) : L('Durys', 'Doors') + (fi && fi.n === 2 ? ' × 2' : '')) + '</span><i>' + (rc ? fmt(mdR1(rc.x1 - rc.x0)) + ' × ' + fmt(mdR1(rc.z1 - rc.z0)) : '') + '</i>' + (nb ? '<em class="md-err">!</em>' : '') + '</button>' +
+      '<button type="button" class="md-eye" data-nv="mdHide" data-v="' + esc(f.id) + '" aria-label="' + esc(f.hide ? L('Rodyti', 'Show') : L('Slėpti', 'Hide')) + '">' + (f.hide ? '◌' : '●') + '</button></li>'; }).join('') + '</ol>') : '');
 }
 function mdBody(c) {
   if (!mdOn(c)) return '';
-  var sel = NV.md.sel && mdItem(c, NV.md.sel), h = '';
-  if (sel) h += mdItemHtml(c, sel);
+  var sel = NV.md.sel && mdItem(c, NV.md.sel), fsel = NV.md.sel && mdFront(c, NV.md.sel), h = '';
+  if (fsel) h += mdFrontHtml(c, fsel);
+  else if (sel) h += mdItemHtml(c, sel);
   else {
     h += nvtNote(L('Įrankiu virš modelio dėkite plokštes: jos užpildo vietą iki artimiausių plokščių ir pririšamos prie jų. Spustelėkite plokštę — tempkite jos kraštus, rašykite formules. Pakeitus W, H, D ar kintamąjį, viskas persiskaičiuoja.',
       'Put boards in with a tool over the model: they fill the place up to the nearest boards and are tied to them. Click a board — drag its edges, write formulas. Change W, H, D or a variable and everything follows.'), 'nvt-lead');
@@ -503,7 +601,7 @@ NVA.topic = function (el, v) { if (v !== 'bx-model') { NV.md.tool = 'sel'; } ret
 NVAFTER.push(function () {   // another cabinet: nothing of the last one stays selected
   var c = cur(); if (!c || S.tab !== 'cab') return;
   if (NV.md.cab !== c.id) { NV.md.cab = c.id; NV.md.sel = null; NV.md.tool = mdOn(c) && !mdItems(c).length ? 'vx' : 'sel'; NV.md.drag = null; }   // an empty model: the side tool is in hand
-  if (NV.md.sel && !mdItem(c, NV.md.sel)) NV.md.sel = null;
+  if (NV.md.sel && !mdItem(c, NV.md.sel) && !mdFront(c, NV.md.sel)) NV.md.sel = null;
 });
 
 /* ----------------------------------------------------------------- a new free model */
