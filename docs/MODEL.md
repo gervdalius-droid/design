@@ -48,6 +48,22 @@ Delete removes the board; Ctrl+Z undoes.
 - **Copies:** a copy, or ×3. Each copy sits so far from the one before along the thickness and follows it.
 - **Hide, Delete:** a deleted board's links are frozen to the numbers they had.
 
+**Nuolydis (a sloped board).** A lying board's panel has *Nuolydis*: *Gulsčia* (level), *Priekis–galas* (front–back) or
+*Kairė–dešinė* (left–right). A tilted board's top runs from *Viršus ties y0/x0* (`za`) to *Viršus ties y1/x1* (`zb`), both
+formulas (`H`, `H - 400`); the head shows its length along the slope and its angle.
+- **Tilting cuts the boards under it** (each gets a *Pagal nuožulnią* shape step, which can be changed or removed):
+  - boards at its ends, across its axis (the sides of a front–back slope) reach up to its top and hold it — drilled;
+  - boards under it (a partition, the low side of a left–right slope) stop under it — it rests on them;
+  - boards at its low or high end (the back behind a front–back slope) are cut level with its top.
+- **Joints:** its two edges along the slope are drilled into the boards that hold it (cam, dowel, confirmat as set), at
+  their usual spacing along the slope. Where it only rests on an edge or butts with its square end, nothing can be drilled
+  (the bores would be at an angle): a warning says to fix it with brackets.
+- **Its ends are cut square:** it is shortened so that no corner leaves its span (the top face stays on the za → zb line).
+- **A board it goes through** without a *Pagal nuožulnią* step is warned about.
+- **Level again:** *Gulsčia* removes the tilt and the cuts it made.
+- A sloped board has handles along its span and across it only; its heights are the two formulas. New boards are not
+  planned against it (its box is not its shape).
+
 **Durys (5) / Stalčiai (6).** Move over a gap between boards: the opening (between the nearest boards left and right,
 below and above, at the front) turns orange, and a click puts the doors or drawers in. The opening's edges are the boards'
 faces (`P1.x1`, `P6.x0`, `P3.z1`, `P4.z0`), so the fronts follow when the boards move or W changes. The fronts are made by
@@ -71,7 +87,9 @@ in every formula.
 c.box.model.items = [{ id:'P3', name, role:'side'|'bottom'|'top'|'shelf'|'part'|'back'|'front'|'other',
   ax:0|1|2 (thickness axis: x, y from the front, z up), T:'' (formula), at:'lo'|'hi',
   a:{ x0, x1, y0, y1, z0, z1 } (formulas; the thickness axis has one, by `at`), mat:'carc'|'fac'|'back', adj, hide,
-  ops:[{ id, k:'notch'|'slant'|'radius'|'cut', c:'00'|'10'|'11'|'01', a, b, x, y, w, h }] }]
+  sl:{ k:0|1 (0 front–back: rises along y; 1 left–right: along x), za, zb (formulas: its top at the start / end of its span) },
+  ops:[{ id, k:'notch'|'slant'|'radius'|'cut'|'clip', c:'00'|'10'|'11'|'01', a, b, x, y, w, h, ref (clip: the sloped board),
+         f (clip: 'top' up to its top face | 'bottom' under it) }] }]
 c.box.model.fronts = [{ id:'F1', kind:'doors'|'drawers', a:{ x0, x1, z0, z1, y } (formulas: the opening and its front plane),
   nf (doors: '' by width, 1, 2; drawers: how many), hw, rail ('' = the longest that fits), inset, hinge, hingeSide:'auto'|'left'|'right', hide }]
 c.box.vars = [[name, formula]]          // shared with the spaces editor
@@ -101,6 +119,14 @@ Openings: `modelCompile` turns `M.fronts` into the constructions' rectangle fron
 model opening. A model board whose role is side / bottom / top counts as an outer board for the overlay (`fOuter`); the
 others are half overlaid as partitions.
 
+Sloped boards: `modelCompile` works out each tilted item's section in (s, z) (`slopeGeo`: the top line A → B, its unit
+direction `d`, the upward normal `nU`, its length and angle, shortened so the square-cut ends stay in the span) and gives a
+board `{ ax:-1, sl, ext:its bounding box }`; its z faces (`P4.z0`, `P4.z1`) are that box. In `buildBox` its part is placed
+along the slope (X along the slope, face A on top); the general contacts skip it, and its own joints run along the slope at
+its two ends (edge bores in its end edges, face holes in the boards across its axis). It is banded on its front edge. A
+`clip` shape step cuts a standing board along the slope's top or bottom face: in the slope's own plane along the line, across
+it level at the lower of the two heights over the board's thickness (Sutherland–Hodgman on the outline).
+
 Shapes (`modelShape`) are the outline in the board's two axes, every corner as cut.
 - **The outline:** the part gets `p.outline` and a through outside contour as a sketch operation (op `out`).
 - **Cutouts:** each is a through inside contour (op `in`).
@@ -110,5 +136,6 @@ Shapes (`modelShape`) are the outline in the board's two axes, every corner as c
 
 ## Not yet
 
-- Sloped boards: every board is square to the axes (a slanted side is a shape, a sloped top is not).
+- Sloped boards tilted about the z axis, or bevel-cut (mitred) ends: a sloped board is square-cut and tilts front–back or
+  left–right only.
 - Fixing of a front-material board other than by the construction's joints.

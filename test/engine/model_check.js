@@ -13,6 +13,10 @@ const P = (p, a, b, c) => { const q = p.place; return [0, 1, 2].map(i => q.o[i] 
 const box = p => { const pts = []; for (const a of [0, p.L]) for (const b of [0, p.W]) for (const c of [0, p.T]) pts.push(P(p, a, b, c)); return [0, 1, 2].map(i => [Math.min(...pts.map(q => q[i])), Math.max(...pts.map(q => q[i]))].map(v => Math.round(v * 10) / 10)); };
 const cab = (items, o) => Object.assign({ kind: 'box', W: 800, H: 900, D: 500, thick: 18, type: 'PASTATOMOS', cnc: { joinery: 'confirmat' }, mat: { carc: 'Balta', facade: 'Ąžuolas' }, edge: { carc: 'ABS' }, box: { vars: [], model: { items } } }, o || {});
 const build = c => { E.boxDefaults(c); return E.buildCabinet(JSON.parse(JSON.stringify(c)), 0, 'P'); };
+/* two parts' real solids overlap (more than 0.5 mm): no axis of either part separates their corners */
+const corners = p => { const o = []; for (const a of [0, p.L]) for (const b of [0, p.W]) for (const c of [0, p.T]) o.push(P(p, a, b, c)); return o; };
+const cross = (p, q) => { const A = corners(p), B = corners(q), ax = [[1, 0, 0], [0, 1, 0], [0, 0, 1], q.place.u, q.place.v, q.place.n, p.place.u, p.place.v, p.place.n];
+  return ax.every(n => { const pa = A.map(x => x[0] * n[0] + x[1] * n[1] + x[2] * n[2]), pb = B.map(x => x[0] * n[0] + x[1] * n[1] + x[2] * n[2]); return Math.min(Math.max(...pa), Math.max(...pb)) - Math.max(Math.min(...pa), Math.min(...pb)) > 0.5; }); };
 const byMid = (r, id) => r.panels.filter(p => p.mid === id)[0];
 const frame = () => [
   { id: 'P1', role: 'side', ax: 0, at: 'lo', a: { x0: '0', y1: 'P5.y0' } },
@@ -75,12 +79,53 @@ const inRect = (p, q) => q[0] > -0.01 && q[1] > -0.01 && q[0] < p.L + 0.01 && q[
   if (!q.warnings.some(w => /modelio anga per maža/.test(w)) || q.visual.doors.length) B('a too small opening');
 }
 
+/* 3c. a sloped top (an attic wardrobe): front–back between the sides, the sides cut along its top, drilled at its ends;
+   left–right resting on the low side, cut square at its ends to stay inside, joined to a thick back */
+const moreW = [];
+{
+  const its = frame(); its[3].sl = { k: 0, za: 'H', zb: 'H - 400' }; delete its[3].a.z1;
+  its[0].ops = [{ id: 'a', k: 'clip', ref: 'P4', f: 'top' }]; its[1].ops = [{ id: 'a', k: 'clip', ref: 'P4', f: 'top' }];
+  let q = build(cab(its)), s4 = byMid(q, 'P4'), s1 = byMid(q, 'P1'), G = q.box.model.items.P4.slope;
+  if (!s4 || !s4.slope || Math.abs(s4.slope.ang - 38.8) > 0.1) B('the sloped top: ' + JSON.stringify(s4 && s4.slope));
+  const bb = box(s4); if (bb[1][0] < -0.01 || bb[1][1] > 497.01 || bb[2][1] > 900.01) B('the sloped top leaves its span: ' + JSON.stringify(bb));
+  const top = P(s4, 0, 0, 0), dir = [0, 1, 2].map(i => s4.place.v[i]);   // its top face's front edge is on the line z = 900 - 400·y/497
+  if (Math.abs(top[2] - (900 - 400 * top[1] / 497)) > 0.05) B('the sloped top is off its line: ' + top);
+  if (!s1.outline || s1.outline.length !== 4 || !s1.outline.some(o => Math.abs(o[0] - 500) < 0.1) || !s1.outline.some(o => Math.abs(o[0] - 900) < 0.1)) B('the side cut along the slope: ' + JSON.stringify(s1.outline));
+  eq(q.joints.filter(j => /P4/.test(j.label)).length, 2, 'the sloped top joined to both sides');
+  if (s4.edges.length !== 6 || s1.holes.filter(h => h.d === 8).length !== 5) B('the sloped top\'s confirmats: ' + s4.edges.length + ' edge bores, ' + s1.holes.length + ' holes in the side');
+  if (q.warnings.some(w => /kertasi|remiasi|galas/.test(w))) B('attic warnings: ' + q.warnings.join(' | '));
+  if (!/nuožulni 38.8°/.test(s4.note || '') || !Object.values(s4.eb || {}).some(Boolean)) B('the sloped top: its note and its front edge');
+  q = build(cab(its, { H: 1200, W: 1000 })); if (Math.abs(byMid(q, 'P4').slope.ang - 38.8) > 0.1 || box(byMid(q, 'P4'))[0][1] !== 982) B('the sloped top follows W, H');
+  /* left–right on a thick back */
+  const it2 = [
+    { id: 'P1', role: 'side', ax: 0, at: 'lo', a: { x0: '0', y1: 'P5.y0' }, ops: [{ id: 'a', k: 'clip', ref: 'P4', f: 'bottom' }] },
+    { id: 'P2', role: 'side', ax: 0, at: 'hi', a: { x1: 'W', y1: 'P5.y0' } },
+    { id: 'P3', role: 'bottom', ax: 2, at: 'lo', a: { x0: 'P1.x1', x1: 'P2.x0', z0: '0', y1: 'P5.y0' } },
+    { id: 'P4', role: 'top', ax: 2, sl: { k: 1, za: 'H - 400', zb: 'H' }, a: { x0: '0', x1: 'P2.x0', y1: 'P5.y0' } },
+    { id: 'P5', role: 'back', ax: 1, at: 'hi', a: { y1: 'D', x0: '0', x1: 'W' }, ops: [{ id: 'a', k: 'clip', ref: 'P4', f: 'top' }] },
+    { id: 'P6', role: 'part', ax: 0, a: { x0: '600', y1: 'P5.y0', z0: 'P3.z1' } }];
+  q = build(cab(it2, { W: 1200, cnc: { joinery: 'cam' } }));
+  const ws = q.warnings.join(' | ');
+  if (!/P4 – P1: nuožulni plokštė remiasi į kraštą/.test(ws) || !/P4 – P2: nuožulnios plokštės galas/.test(ws) || !/P4 – P6: kertasi su nuožulnia/.test(ws)) B('left–right warnings: ' + ws);
+  if (!q.joints.some(j => j.label === 'P4 – P5' && j.type === 'cam')) B('the sloped top cammed to the back');
+  const b4 = box(byMid(q, 'P4')); if (b4[0][0] < -0.01 || b4[0][1] > 1182.01) B('left–right: inside its span ' + JSON.stringify(b4));
+  const o1 = byMid(q, 'P1').outline || [], zTop = Math.max(...o1.map(o => o[0]));   // its outline: u along its height
+  /* the slope's bottom face over x = 0: 500 − t / cos θ */
+  if (Math.abs(zTop - (500 - 18 / Math.cos(Math.atan(400 / 1182)))) > 0.1) B('the low side stops under the slope: ' + JSON.stringify(o1));
+  it2[5].ops = [{ id: 'b', k: 'clip', ref: 'P4', f: 'bottom' }]; q = build(cab(it2, { W: 1200 }));
+  if (q.warnings.some(w => /P6: kertasi/.test(w)) || !byMid(q, 'P6').outline) B('the partition cut under the slope: ' + q.warnings.join(' | '));
+  it2[0].ops = [{ id: 'a', k: 'clip', ref: 'P9', f: 'top' }]; it2[2].ops = [{ id: 'c', k: 'clip', ref: 'P4', f: 'top' }]; q = build(cab(it2, { W: 1200 })); const w3 = q.warnings.join(' | ');
+  moreW.push(...q.warnings); it2[3].sl.za = 'q +'; it2.push({ id: 'P7', ax: 2, sl: { k: 0, za: '10', zb: '12' }, a: { x0: '0', x1: '10' } }); moreW.push(...build(cab(it2)).warnings);
+  if (!/nuožulnios plokštės „P9“ nėra/.test(w3) || !/gulsčios plokštės pagal nuožulnią nenukerpamos/.test(w3)) B('clip errors: ' + w3);
+}
+
 /* 4. random models */
 let seed = 7; const rnd = () => (seed = (seed * 16807) % 2147483647) / 2147483647, pick = a => a[Math.floor(rnd() * a.length)];
-let nB = 0, nJ = 0, nH = 0, nShape = 0, nF = 0;
+let nB = 0, nJ = 0, nH = 0, nShape = 0, nF = 0, nSl = 0;
 for (let n = 0; n < 2000; n++) {
   const W = 400 + Math.round(rnd() * 2000), H = 400 + Math.round(rnd() * 2000), D = 300 + Math.round(rnd() * 400), its = frame(), sides = ['P1'];
   if (rnd() < 0.3) { its[2].a.x0 = '0'; its[2].a.x1 = 'W'; its[0].a.z0 = 'P3.z1'; its[1].a.z0 = 'P3.z1'; }   // the bottom under the sides
+  if (rnd() < 0.25) { its[3].sl = { k: 0, za: 'H', zb: 'H - ' + Math.round(50 + rnd() * H / 3) }; delete its[3].a.z1; [0, 1].forEach(i => { its[i].ops = [{ id: 's', k: 'clip', ref: 'P4', f: 'top' }]; }); nSl++; }
   const nP = Math.floor(rnd() * Math.min(4, W / 250)); let k = 6, prev = 'P1';
   for (let i = 0; i < nP; i++) { const id = 'P' + k++, gap = Math.round((W - 36 - nP * 18) / (nP + 1)); its.push({ id, role: 'part', ax: 0, a: { x0: prev + '.x1 + ' + gap, z0: 'P3.z1', z1: 'P4.z0', y1: 'P5.y0' } }); sides.push(id); prev = id; }
   sides.push('P2');
@@ -94,7 +139,7 @@ for (let n = 0; n < 2000; n++) {
     fronts.push({ id: 'F' + (s + 1), kind, nf: kind === 'drawers' ? 1 + Math.floor(rnd() * 3) : '', hw: pick(['BLUM TANDEMBOX', 'BLUM TANDEM', 'BLUM LEGRABOX', 'GTV KULKINIAI H45']), inset: rnd() < 0.2,
       a: { x0: sides[s] + '.x1', x1: sides[s + 1] + '.x0', z0: 'P3.z1', z1: sh ? sh.id + '.z0' : 'P4.z0' } });
   }
-  if (rnd() < 0.5) { const q = its[pick([0, 1])]; q.ops = [{ id: 'z', k: pick(['notch', 'slant', 'radius']), c: pick(['00', '10']), a: '40', b: '60' }]; nShape++; }
+  if (rnd() < 0.5) { const q = its[pick([0, 1])]; q.ops = (q.ops || []).concat([{ id: 'z', k: pick(['notch', 'slant', 'radius']), c: pick(['00', '10']), a: '40', b: '60' }]); nShape++; }
   const c = cab(its, { W, H, D, cnc: { joinery: pick(['confirmat', 'cam', 'dowel']), hinges: true, runnerMarks: true } }); c.box.model.fronts = fronts; nF += fronts.length; let res;
   try { res = build(c); } catch (e) { B('crash ' + W + '×' + H + ': ' + e.message); continue; }
   res.warnings.filter(w => /modelio plokštės kertasi|ratas|neaiški|netinka/.test(w)).forEach(w => B(W + '×' + H + '×' + D + ': ' + w));
@@ -103,7 +148,7 @@ for (let n = 0; n < 2000; n++) {
     p.holes.forEach(h => { nH++; if (h.x < -0.01 || h.y < -0.01 || h.x > p.L + 0.01 || h.y > p.W + 0.01 || !isFinite(h.x + h.y)) B('hole off ' + p.name + ' ' + h.x + ',' + h.y + ' (' + p.L + '×' + p.W + ')'); });
     p.edges.forEach(e => { const len = e.edge[0] === 'x' ? p.W : p.L; if (e.pos < -0.01 || e.pos > len + 0.01) B('edge bore off ' + p.name); });
   });
-  res.panels.filter(p => p.frontOf != null).forEach(f => { const fb = box(f); res.panels.filter(p => p.mid).forEach(p => { const pb = box(p); if ([0, 1, 2].every(i => Math.min(fb[i][1], pb[i][1]) - Math.max(fb[i][0], pb[i][0]) > 0.5)) B('front ' + f.name + ' through ' + p.mid + ' (' + W + '×' + H + ')'); }); });
+  res.panels.filter(p => p.frontOf != null).forEach(f => { const fb = box(f); res.panels.filter(p => p.mid).forEach(p => { const pb = box(p); if (p.slope ? cross(f, p) : [0, 1, 2].every(i => Math.min(fb[i][1], pb[i][1]) - Math.max(fb[i][0], pb[i][0]) > 0.5)) B("front " + f.name + " through " + p.mid + " (" + W + "×" + H + ") " + JSON.stringify([fb, pb])); }); });
   /* every seam point drilled on both boards: an edge bore on one, a face hole on the other, at the same place */
   nJ += res.joints.length;
   const pts = []; res.panels.forEach(p => { p.holes.forEach(h => pts.push({ p, f: 1, w: P(p, h.x, h.y, 0), d: h.d })); p.edges.forEach(e => { const q = e.edge === 'x0' ? [0, e.pos] : e.edge === 'x1' ? [p.L, e.pos] : e.edge === 'y0' ? [e.pos, 0] : [e.pos, p.W]; pts.push({ p, f: 0, w: P(p, q[0], q[1], p.T / 2) }); }); });
@@ -122,8 +167,8 @@ let nEn = 0;
   const LT = eval(/const LT = (.*?);?\n/.exec(wen)[1]), KEEP = eval(/const KEEP = (.*?);?\n/.exec(wen)[1]);
   const its = frame().concat([{ id: 'P6', ax: 2, a: { z0: 'P3.z1 + (', x0: 'P9.x1', x1: 'q + 1', y1: '1/0' }, ops: [{ id: 'a', k: 'notch', c: '00', a: '9000', b: '1' }, { id: 'b', k: 'radius', c: '11', a: '3' }, { id: 'c', k: 'cut', x: '1', y: '1', w: '5', h: '5' }, { id: 'd', k: 'slant', c: '10', a: 'x', b: '2' }] },
     { id: 'P7', ax: 0, a: { x0: 'P7.x1' } }, { id: 'P8', ax: 0, a: { x0: '300', x1: '200', z1: '10' } }, { id: 'P1', ax: 0 }, { id: 'P10', ax: 2, a: { z0: '500', x1: '2000' } }]);
-  const ws = build(Object.assign(cab(its), { box: { vars: [['v', '1+'], ['k', '20']], model: { items: its } } })).warnings.concat(build(cab([])).warnings);
+  const ws = build(Object.assign(cab(its), { box: { vars: [['v', '1+'], ['k', '20']], model: { items: its } } })).warnings.concat(build(cab([])).warnings, moreW);
   ws.forEach(w => { nEn++; const en = wTxt(w), m = LT.exec(en.replace(KEEP, '').replace(/“[^”]*”/g, '""')); if (m) B('Lithuanian left [' + m[0] + ']: ' + w + ' → ' + en); });
 })();
-console.log('model: the carcass, formulas, shapes as said; ' + '2000 random models, ' + nB + ' boards, ' + nJ + ' joints, ' + nH + ' holes, ' + nShape + ' with a shape, ' + nF + ' openings with fronts, ' + nEn + ' warnings in English, ' + probs + ' problems');
+console.log('model: the carcass, formulas, shapes as said; ' + '2000 random models, ' + nB + ' boards, ' + nJ + ' joints, ' + nH + ' holes, ' + nShape + ' with a shape, ' + nF + ' openings with fronts, ' + nSl + ' sloped tops, ' + nEn + ' warnings in English, ' + probs + ' problems');
 process.exit(probs ? 1 : 0);

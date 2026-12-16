@@ -4,7 +4,9 @@
 
      c.box.model.items   the boards, in the order they were made (the step list). A board: { id:'P3', name, role, ax (its
                          thickness axis: 0 x, 1 y from the front, 2 z up), T, at:'lo'|'hi', a:{x0, x1, y0, y1, z0, z1}, mat,
-                         adj, hide, ops:[shape steps] }. Every face is a formula: 450, W/2, H-t, P2.x1, P3.z1+300.
+                         adj, hide, ops:[shape steps], sl:{ k, za, zb } when tilted }. Every face is a formula: 450, W/2,
+                         H-t, P2.x1, P3.z1+300. A tilted (lying) board: its top from za to zb along y (k 0) or x (k 1);
+                         the boards under it carry a shape step { k:'clip', ref, f:'top'|'bottom' } cut along it.
      c.box.vars          the construction's own variables (W, H, D, t are always there)
 
    In the 3-D view (48-view3.js calls mdBar, mdPtr, mdDecor):
@@ -39,7 +41,7 @@ function mdRoleLt(r) { var x = MD_ROLES.filter(function (q) { return q[0] === r;
 function mdBoxes(c) {
   var inf = mdInf(), o = [];
   if (!inf) return o;
-  mdItems(c).forEach(function (it) { var q = inf.items[it.id]; if (!q || it.hide || q.skip) return; o.push({ id: it.id, ext: q.ext, T: q.T, ax: +it.ax }); });
+  mdItems(c).forEach(function (it) { var q = inf.items[it.id]; if (!q || it.hide || q.skip || it.sl) return; o.push({ id: it.id, ext: q.ext, T: q.T, ax: +it.ax }); });
   return o;
 }
 function mdExtOf(id) { var inf = mdInf(), q = inf && inf.items[id]; return q ? q.ext : null; }
@@ -95,6 +97,7 @@ function mdHitBoard(e) {
 /* a new board of tool `tool` at the pointer: it fills the place up to the nearest boards, tied to them */
 function mdPlan(c, e, tool, force) {
   var ax = MD_TOOLS[tool], S3 = mdS3(c), T = mdT(c), bx = mdBoxes(c), tol = mdTol(9), hb = mdHitBoard(e), P;
+  if (hb && hb.id && (mdItem(c, hb.id) || {}).sl) hb = null;   // a sloped board: its box is not a face to stand on
   if (hb) P = hb.P;
   else { var ry = mdLocalRay(e), br = mdBoxRay(ry, S3); if (!br) return null; P = ax === 1 && br.outN === 1 ? br.outP : br.inP; }
   /* along the thickness: on the face the pointer is on, or round the pointer; then onto a face near it */
@@ -149,6 +152,7 @@ function mdPlan(c, e, tool, force) {
 /* the opening under the pointer: between the nearest boards left and right, below and above, at the front */
 function mdOpening(c, e) {
   var S3 = mdS3(c), bx = mdBoxes(c), hb = mdHitBoard(e), P;
+  if (hb && hb.id && (mdItem(c, hb.id) || {}).sl) hb = null;
   if (hb && !hb.fid) P = hb.P; else { var br = mdBoxRay(mdLocalRay(e), S3); if (!br) return null; P = br.inP; }
   var yF = null; bx.forEach(function (q) { if (q.ext[0][0] <= P[0] + 0.5 && q.ext[0][1] >= P[0] - 0.5 || q.ext[2][0] <= P[2] + 0.5 && q.ext[2][1] >= P[2] - 0.5) { if (yF == null || q.ext[1][0] < yF) yF = q.ext[1][0]; } });
   if (yF == null) yF = 0;
@@ -194,6 +198,7 @@ function mdDecor(r, root) {
   /* handles: a ball on each edge face, an arrow each way along the thickness */
   var rad = Math.max(9, Math.max(S3[0], S3[1], S3[2]) * 0.011), ax = +sel.ax;
   [0, 1, 2].forEach(function (a) { [0, 1].forEach(function (k) {
+    if (sel.sl && a === 2) return;   // a sloped board: its heights are its two formulas, no handle for them
     var pos = cen.slice(), m; pos[a] = ext[a][k] + (k ? 1 : -1) * (a === ax ? rad * 2.6 : rad * 0.2);
     if (a === ax) {
       m = new T.Mesh(new T.ConeGeometry(rad * 0.9, rad * 2.6, 18), new T.MeshBasicMaterial({ color: 0xe0861a, depthTest: false }));
@@ -332,6 +337,8 @@ function mdFreeze(c, id) {
   mdItems(c).forEach(function (it) {
     if (it.id === id) return; Object.keys(it.a || {}).forEach(function (k) { it.a[k] = fix(it.a[k]); }); it.T = fix(it.T);
     (it.ops || []).forEach(function (o) { ['a', 'b', 'x', 'y', 'w', 'h'].forEach(function (k) { if (o[k] != null) o[k] = fix(o[k]); }); });
+    if (it.sl) { it.sl.za = fix(it.sl.za); it.sl.zb = fix(it.sl.zb); }
+    if (it.ops) it.ops = it.ops.filter(function (o) { return !(o.k === 'clip' && o.ref === id); });   // cut along a board that is gone: no more
   });
   (c.box.vars || []).forEach(function (v) { v[1] = fix(v[1]); });
   mdFronts(c).forEach(function (f) { Object.keys(f.a || {}).forEach(function (k) { f.a[k] = fix(f.a[k]); }); });
@@ -393,9 +400,33 @@ NVA.mdAdj = function () { var it = mdItem(cur(), NV.md.sel); if (!it || +it.ax !
 NVA.mdOpAdd = function (el, v) {
   var c = cur(), it = mdItem(c, NV.md.sel); if (!it) return false; it.ops = it.ops || [];
   var op = { id: 'o' + Date.now().toString(36).slice(-5), k: v };
-  if (v === 'cut') { op.x = '100'; op.y = '100'; op.w = '200'; op.h = '100'; } else if (v === 'radius') { op.c = '11'; op.a = '50'; } else { op.c = '11'; op.a = '100'; op.b = '100'; }
+  if (v === 'clip') { var sl = mdItems(c).filter(function (q) { return q.sl && q.id !== it.id; })[0]; if (!sl || +it.ax === 2) return false; op.ref = sl.id; op.f = 'top'; }
+  else if (v === 'cut') { op.x = '100'; op.y = '100'; op.w = '200'; op.h = '100'; } else if (v === 'radius') { op.c = '11'; op.a = '50'; } else { op.c = '11'; op.a = '100'; op.b = '100'; }
   it.ops.push(op); save();
 };
+/* tilt a lying board: its top face from za (at the start of its span) to zb (at the end); the boards standing under it are cut
+   along it — those at its ends reach up to its top and hold it between them, those under it stop at its bottom */
+NVA.mdSlope = function (el, v) {
+  var c = cur(), it = mdItem(c, NV.md.sel); if (!it || +it.ax !== 2) return false;
+  if (v === '') { delete it.sl; mdItems(c).forEach(function (q) { if (q.ops) q.ops = q.ops.filter(function (o) { return !(o.k === 'clip' && o.ref === it.id); }); }); save(); return; }
+  var k = v === '1' ? 1 : 0, s = 1 - k, e = mdExtOf(it.id), was = it.sl;
+  if (was) { it.sl.k = k; save(); return; }
+  var top = (it.a || {}).z1 || (e ? fmt(mdR1(e[2][1])) : 'H'); delete it.adj;
+  it.sl = { k: k, za: top, zb: mdRefOf(top) ? mdExpr(mdRefOf(top).ref, mdRefOf(top).off - 300) : top + ' - 300' };
+  var n = 0;
+  if (e) mdBoxes(c).forEach(function (b) {
+    if (b.id === it.id || b.ax === 2 || b.ext[2][1] < e[2][0] - 1) return;
+    var q = mdItem(c, b.id), kOv = Math.min(e[k][1], b.ext[k][1]) - Math.max(e[k][0], b.ext[k][0]), sOv = Math.min(e[s][1], b.ext[s][1]) - Math.max(e[s][0], b.ext[s][0]), f = null;
+    if (b.ax === k && sOv > 0.5 && (Math.abs(b.ext[k][1] - e[k][0]) < 0.6 || Math.abs(b.ext[k][0] - e[k][1]) < 0.6)) f = 'top';   // at its ends: they hold it
+    else if (kOv > 0.5 && sOv > 0.5) f = 'bottom';   // under it: it rests on them
+    else if (b.ax === s && kOv > 0.5 && (Math.abs(b.ext[s][0] - e[s][1]) < 0.6 || Math.abs(b.ext[s][1] - e[s][0]) < 0.6)) f = 'top';   // at its low or high end: level with its top
+    if (!f || (q.ops || []).some(function (o) { return o.k === 'clip' && o.ref === it.id; })) return;
+    q.ops = q.ops || []; q.ops.push({ id: 'o' + Date.now().toString(36).slice(-4) + (n++), k: 'clip', ref: it.id, f: f });
+  });
+  save(); if (n) toast(L('Nuožulni: ' + n + ' plokštės nukirptos pagal ją (Forma)', 'Sloped: ' + n + ' boards cut along it (Shape)'));
+};
+NVA.mdOpRef = function (el, v, i) { var it = mdItem(cur(), NV.md.sel); if (!it || !it.ops || !it.ops[i]) return false; it.ops[i].ref = v; save(); };
+NVA.mdOpF = function (el, v, i) { var it = mdItem(cur(), NV.md.sel); if (!it || !it.ops || !it.ops[i]) return false; it.ops[i].f = v === 'bottom' ? 'bottom' : 'top'; save(); };
 NVA.mdOpDel = function (el, v, i) { var it = mdItem(cur(), NV.md.sel); if (!it || !it.ops || !it.ops[i]) return false; it.ops.splice(i, 1); save(); };
 NVA.mdOpCorner = function (el, v, i) { var it = mdItem(cur(), NV.md.sel); if (!it || !it.ops || !it.ops[i]) return false; it.ops[i].c = v; save(); };
 NVA.mdVarAdd = function () {
@@ -428,6 +459,7 @@ NVC.mdF = function (el) {
   var ck = mdCheck(c, v, it.id); if (!ck.ok) { toast(L('Neaiški formulė: ', 'Formula not understood: ') + v + ' — ' + ck.why, true); return true; }
   if (k === 'T') it.T = v;
   else if ((m = /^a\.([xyz][01])$/.exec(k))) { it.a = it.a || {}; if (v === '') delete it.a[m[1]]; else it.a[m[1]] = v; }
+  else if ((m = /^sl\.(za|zb)$/.exec(k))) { if (!it.sl) return false; it.sl[m[1]] = v; }
   else if ((m = /^op\.(\d+)\.(\w+)$/.exec(k))) { var o = it.ops && it.ops[+m[1]]; if (!o) return false; o[m[2]] = v; }
   save();
 };
@@ -475,16 +507,23 @@ function mdItemHtml(c, it) {
   var inf = mdInf(), q = inf && inf.items[it.id], ext = q ? q.ext : null, bad = (q && q.bad) || {}, ax = +it.ax, S3 = mdS3(c), h = '';
   var axLt = [L('Plotis (X)', 'Width (X)'), L('Gylis (Y, nuo priekio)', 'Depth (Y, from the front)'), L('Aukštis (Z)', 'Height (Z)')];
   h += '<div class="md-head"><button type="button" class="nv-btn sm ghost" data-nv="mdSel" data-v="">← ' + L('Visos plokštės', 'All boards') + '</button><b>' + esc(it.id) + '</b> <span>' + esc(mdRoleLt(it.role)) + '</span>' +
-    (ext ? '<i>' + mdSizeTxt(ext, ax).split(' · ')[0] + ' × ' + fmt(mdR1(q.T)) + ' mm</i>' : '') + '</div>';
+    (q && q.slope ? '<i>' + fmt(q.slope.len) + ' × ' + fmt(mdR1(ext[q.slope.k][1] - ext[q.slope.k][0])) + ' × ' + fmt(mdR1(q.T)) + ' mm · ' + fmt(q.slope.ang) + '°</i>' : ext ? '<i>' + mdSizeTxt(ext, ax).split(' · ')[0] + ' × ' + fmt(mdR1(q.T)) + ' mm</i>' : '') + '</div>';
   h += '<label class="f"><span>' + L('Pavadinimas', 'Name') + '</span><input type="text" id="md-' + it.id + '-name" data-nv-change="mdF" data-k="name" value="' + esc(it.name || '') + '" placeholder="' + esc(mdRoleLt(it.role)) + '" autocomplete="off"></label>';
   h += '<div class="f nvt-segf"><span>' + L('Kas tai', 'What it is') + '</span><div class="seg md-seg">' + MD_ROLES.map(function (r) { return '<button type="button" data-nv="mdRole" data-v="' + r[0] + '" class="' + (it.role === r[0] ? 'on' : '') + '">' + L(r[1], r[2]) + '</button>'; }).join('') + '</div></div>';
   h += '<div class="f nvt-segf"><span>' + L('Medžiaga', 'Material') + '</span><div class="seg">' + [['carc', 'Korpuso', 'Carcass'], ['fac', 'Fasado', 'Front'], ['back', 'Nugaros (plona)', 'Back (thin)']].map(function (r) { return '<button type="button" data-nv="mdMat" data-v="' + r[0] + '" class="' + ((it.mat || 'carc') === r[0] ? 'on' : '') + '">' + L(r[1], r[2]) + '</button>'; }).join('') + '</div></div>';
-  if (ax === 2) h += '<label class="chk md-chk"><input type="checkbox" data-nv="mdAdj"' + (it.adj ? ' checked' : '') + '> ' + L('Reguliuojama — ant kaiščių (be jungčių, 1 mm siauresnė iš kiekvieno šono, atitraukta nuo priekio)', 'Adjustable — on pins (no joints, 1 mm narrower each side, set back from the front)') + '</label>';
+  if (ax === 2) h += '<div class="f nvt-segf"><span>' + L('Nuolydis', 'Slope') + '</span><div class="seg md-slope">' + [['', 'Gulsčia', 'Level'], ['0', 'Priekis–galas', 'Front–back'], ['1', 'Kairė–dešinė', 'Left–right']].map(function (r) { return '<button type="button" data-nv="mdSlope" data-v="' + r[0] + '" class="' + ((it.sl ? String(it.sl.k === 1 ? 1 : 0) : '') === r[0] ? 'on' : '') + '">' + L(r[1], r[2]) + '</button>'; }).join('') + '</div></div>';
+  if (ax === 2 && !it.sl) h += '<label class="chk md-chk"><input type="checkbox" data-nv="mdAdj"' + (it.adj ? ' checked' : '') + '> ' + L('Reguliuojama — ant kaiščių (be jungčių, 1 mm siauresnė iš kiekvieno šono, atitraukta nuo priekio)', 'Adjustable — on pins (no joints, 1 mm narrower each side, set back from the front)') + '</label>';
   /* the faces */
   var rows = '';
   [0, 1, 2].forEach(function (a) {
     var A = MD_AX[a], v0 = ext ? ext[a][0] : null, v1 = ext ? ext[a][1] : null;
-    if (a === ax) {
+    if (a === ax && it.sl) {   // sloped: the height of its top at both ends of its span
+      var sk = it.sl.k === 1 ? 1 : 0, sA = MD_AX[1 - sk], sl = (q && q.slope) || null;
+      rows += '<div class="md-row md-thk"><b>' + L('Nuožulnus viršus', 'The sloped top') + (sl ? ' — ' + fmt(sl.ang) + '°, ' + L('ilgis', 'length') + ' ' + fmt(sl.len) + ' mm' : '') + '</b>' +
+        mdFieldHtml(c, it, 'sl.za', L('Viršus ties', 'Top at') + ' ' + sA + '0 (' + L(MD_FACE_LT[sA + '0'][0], MD_FACE_LT[sA + '0'][1]) + ')', it.sl.za, sl ? sl.A[1] : null, bad.za, 'H') +
+        mdFieldHtml(c, it, 'sl.zb', L('Viršus ties', 'Top at') + ' ' + sA + '1 (' + L(MD_FACE_LT[sA + '1'][0], MD_FACE_LT[sA + '1'][1]) + ')', it.sl.zb, sl ? sl.B[1] : null, bad.zb, 'H') +
+        mdFieldHtml(c, it, 'T', L('Storis', 'Thickness'), it.T, q ? q.T : null, bad.T, 't = ' + fmt(mdT(c))) + '</div>';
+    } else if (a === ax) {
       var hi = it.at === 'hi', f = A + (hi ? '1' : '0');
       rows += '<div class="md-row md-thk"><b>' + axLt[a] + ' — ' + L('storis', 'thickness') + '</b>' +
         '<div class="seg md-at"><button type="button" data-nv="mdAt" data-v="lo" class="' + (hi ? '' : 'on') + '">' + L(MD_FACE_LT[A + '0'][0], MD_FACE_LT[A + '0'][1]) + '</button><button type="button" data-nv="mdAt" data-v="hi" class="' + (hi ? 'on' : '') + '">' + L(MD_FACE_LT[A + '1'][0], MD_FACE_LT[A + '1'][1]) + '</button></div>' +
@@ -497,15 +536,18 @@ function mdItemHtml(c, it) {
   h += nvtGrp(L('Padėtis ir dydis', 'Place and size'), L('formulės', 'formulas'), nvtNote(L('Skaičius, formulė (W/2, H-t) arba kitos plokštės kraštas: <code>P2.x1</code>, <code>P3.z1 + 300</code>. x0 kairė, x1 dešinė, y0 priekis, y1 galas, z0 apačia, z1 viršus; <code>P3.h</code> — aukštis, <code>.w</code> plotis, <code>.d</code> gylis. Tuščia — gabarito kraštas.', 'A number, a formula (W/2, H-t) or another board\'s face: <code>P2.x1</code>, <code>P3.z1 + 300</code>. x0 left, x1 right, y0 front, y1 back, z0 bottom, z1 top; <code>P3.h</code> its height, <code>.w</code> width, <code>.d</code> depth. Empty — the construction\'s face.')) + rows);
   /* shapes */
   var ip = [0, 1, 2].filter(function (a) { return a !== ax; }), cn = function (k) { return L(MD_FACE_LT[MD_AX[ip[0]] + k[0]][0], MD_FACE_LT[MD_AX[ip[0]] + k[0]][1]) + '–' + L(MD_FACE_LT[MD_AX[ip[1]] + k[1]][0], MD_FACE_LT[MD_AX[ip[1]] + k[1]][1]); };
+  var slopes = mdItems(c).filter(function (q2) { return q2.sl && q2.id !== it.id; });
   var okOps = (q && q.ops) || {}, opsH = (it.ops || []).map(function (o, i) {
-    var t = { notch: L('Išpjova kampe', 'Corner notch'), slant: L('Nuožulnus kampas', 'Slanted corner'), radius: L('Apvalus kampas', 'Round corner'), cut: L('Išpjova viduje', 'Cutout') }[o.k] || o.k, f = '';
-    if (o.k === 'cut') f = mdFieldHtml(c, it, 'op.' + i + '.x', MD_AX[ip[0]] + ' ' + L('nuo krašto', 'from the edge'), o.x, null, null) + mdFieldHtml(c, it, 'op.' + i + '.y', MD_AX[ip[1]] + ' ' + L('nuo krašto', 'from the edge'), o.y, null, null) +
+    var t = { notch: L('Išpjova kampe', 'Corner notch'), slant: L('Nuožulnus kampas', 'Slanted corner'), radius: L('Apvalus kampas', 'Round corner'), cut: L('Išpjova viduje', 'Cutout'), clip: L('Pagal nuožulnią', 'Along a sloped board') }[o.k] || o.k, f = '';
+    if (o.k === 'clip') f = '<div class="seg md-ref">' + slopes.map(function (q2) { return '<button type="button" data-nv="mdOpRef" data-v="' + esc(q2.id) + '" data-i="' + i + '" class="' + (o.ref === q2.id ? 'on' : '') + '">' + esc(q2.id) + '</button>'; }).join('') + '</div>' +
+      '<div class="seg md-clipf">' + [['top', 'Iki jos viršaus — laiko ją', 'Up to its top — holds it'], ['bottom', 'Po ja — ji remiasi', 'Under it — it rests here']].map(function (r) { return '<button type="button" data-nv="mdOpF" data-v="' + r[0] + '" data-i="' + i + '" class="' + ((o.f === 'bottom' ? 'bottom' : 'top') === r[0] ? 'on' : '') + '">' + L(r[1], r[2]) + '</button>'; }).join('') + '</div>';
+    else if (o.k === 'cut') f = mdFieldHtml(c, it, 'op.' + i + '.x', MD_AX[ip[0]] + ' ' + L('nuo krašto', 'from the edge'), o.x, null, null) + mdFieldHtml(c, it, 'op.' + i + '.y', MD_AX[ip[1]] + ' ' + L('nuo krašto', 'from the edge'), o.y, null, null) +
       mdFieldHtml(c, it, 'op.' + i + '.w', L('Ilgis', 'Length') + ' (' + MD_AX[ip[0]] + ')', o.w, null, null) + mdFieldHtml(c, it, 'op.' + i + '.h', L('Plotis', 'Width') + ' (' + MD_AX[ip[1]] + ')', o.h, null, null);
     else f = '<div class="seg md-corner">' + ['00', '10', '01', '11'].map(function (k) { return '<button type="button" data-nv="mdOpCorner" data-v="' + k + '" data-i="' + i + '" class="' + ((o.c || '00') === k ? 'on' : '') + '">' + cn(k) + '</button>'; }).join('') + '</div>' +
       mdFieldHtml(c, it, 'op.' + i + '.a', o.k === 'radius' ? L('Spindulys', 'Radius') : L('Išilgai', 'Along') + ' ' + MD_AX[ip[0]], o.a, null, null) + (o.k === 'radius' ? '' : mdFieldHtml(c, it, 'op.' + i + '.b', L('Išilgai', 'Along') + ' ' + MD_AX[ip[1]], o.b, null, null));
     return '<div class="md-op' + (okOps[o.id] ? '' : ' bad') + '"><div class="md-oph"><b>' + t + '</b>' + (okOps[o.id] ? '' : ' <span class="md-err">' + L('netaikoma — žr. įspėjimus', 'not applied — see the warnings') + '</span>') + '<button type="button" class="nv-btn sm ghost" data-nv="mdOpDel" data-i="' + i + '" aria-label="' + esc(L('Pašalinti', 'Remove')) + '">✕</button></div>' + f + '</div>';
   }).join('');
-  h += nvtGrp(L('Forma', 'Shape'), L('frezuojama CNC', 'cut by the router'), opsH + '<div class="nvt-acts md-adds">' + [['notch', '⌐ ' + L('Išpjova kampe', 'Corner notch')], ['slant', '◸ ' + L('Nuožulnus kampas', 'Slanted corner')], ['radius', '◜ ' + L('Apvalus kampas', 'Round corner')], ['cut', '▢ ' + L('Išpjova viduje', 'Cutout')]].map(function (b) { return '<button type="button" class="nv-btn sm" data-nv="mdOpAdd" data-v="' + b[0] + '">' + b[1] + '</button>'; }).join('') + '</div>' +
+  h += nvtGrp(L('Forma', 'Shape'), L('frezuojama CNC', 'cut by the router'), opsH + '<div class="nvt-acts md-adds">' + [['notch', '⌐ ' + L('Išpjova kampe', 'Corner notch')], ['slant', '◸ ' + L('Nuožulnus kampas', 'Slanted corner')], ['radius', '◜ ' + L('Apvalus kampas', 'Round corner')], ['cut', '▢ ' + L('Išpjova viduje', 'Cutout')]].concat(slopes.length && ax !== 2 ? [['clip', '⟋ ' + L('Pagal nuožulnią', 'Along a sloped board')]] : []).map(function (b) { return '<button type="button" class="nv-btn sm" data-nv="mdOpAdd" data-v="' + b[0] + '">' + b[1] + '</button>'; }).join('') + '</div>' +
     nvtNote(L('Dydžiai — formulės; L — plokštės ilgis, B — plotis (pvz. <code>L/2</code>). Nupjautą kraštą laminuokite rankomis.', 'Sizes are formulas; L is the board\'s length, B its width (e.g. <code>L/2</code>). Band a cut edge by hand.')));
   h += nvtGrp(L('Veiksmai', 'Actions'), '', '<div class="nvt-acts md-acts"><label class="md-gap">' + L('Kopijos kas', 'Copies every') + ' <input id="md-gap" type="text" inputmode="decimal" value="300" autocomplete="off"> mm</label>' +
     '<button type="button" class="nv-btn sm" data-nv="mdCopy" data-v="1">⧉ ' + L('Kopija', 'Copy') + '</button><button type="button" class="nv-btn sm" data-nv="mdCopy" data-v="3">⧉ ×3</button>' +
@@ -552,7 +594,7 @@ function mdListHtml(c) {
     '<div class="nvt-acts"><button type="button" class="nv-btn" data-nv="mdFrame">▣ ' + L('Karkasas: 2 šonai, dugnas, viršus, nugara', 'Carcass: 2 sides, bottom, top, back') + '</button></div>');
   return nvtGrp(L('Žingsniai', 'Steps'), nvtPl(its.length, 'plokštė', 'plokštės', 'plokščių', 'board', 'boards'), '<ol class="md-list">' + its.map(function (it) {
     var q = inf && inf.items[it.id], ext = q && q.ext, nb = q ? Object.keys(q.bad || {}).length : 0;
-    return '<li class="' + (it.hide ? 'off' : '') + (NV.md.sel === it.id ? ' on' : '') + '"><button type="button" class="md-li" data-nv="mdSel" data-v="' + esc(it.id) + '"><b>' + esc(it.id) + '</b><span>' + esc(it.name || mdRoleLt(it.role)) + '</span><i>' + (ext ? mdSizeTxt(ext, +it.ax).split(' · ')[0] : '') + '</i>' +
+    return '<li class="' + (it.hide ? 'off' : '') + (NV.md.sel === it.id ? ' on' : '') + '"><button type="button" class="md-li" data-nv="mdSel" data-v="' + esc(it.id) + '"><b>' + esc(it.id) + '</b><span>' + esc(it.name || mdRoleLt(it.role)) + '</span><i>' + (q && q.slope ? fmt(q.slope.len) + ' × ' + fmt(mdR1(ext[q.slope.k][1] - ext[q.slope.k][0])) + ' · ' + fmt(q.slope.ang) + '°' : ext ? mdSizeTxt(ext, +it.ax).split(' · ')[0] : '') + '</i>' +
       ((it.ops || []).length ? '<em>' + L('forma ', 'shape ') + it.ops.length + '</em>' : '') + (nb ? '<em class="md-err">!</em>' : '') + '</button>' +
       '<button type="button" class="md-eye" data-nv="mdHide" data-v="' + esc(it.id) + '" title="' + esc(it.hide ? L('Rodyti', 'Show') : L('Slėpti', 'Hide')) + '" aria-label="' + esc(it.hide ? L('Rodyti', 'Show') : L('Slėpti', 'Hide')) + '">' + (it.hide ? '◌' : '●') + '</button></li>';
   }).join('') + '</ol>') + (mdFronts(c).length ? nvtGrp(L('Fasadai', 'Fronts'), String(mdFronts(c).length), '<ol class="md-list">' + mdFronts(c).map(function (f) {

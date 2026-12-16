@@ -61,13 +61,30 @@ function modelCompile(c, t) {
     state[k] = 1; var v;
     try {
       var ax = AX.indexOf(f[0]), hi = f[1] === '1';
-      if (ax === +it.ax) { var T = thick(it), gHi = it.at === 'hi', g = ev(it, f[0] + (gHi ? '1' : '0')); v = hi === gHi ? g : g + (hi ? T : -T); }
+      if (it.sl && ax === 2) { var G0 = slopeGeo(it); v = hi ? G0.zr[1] : G0.zr[0]; }
+      else if (ax === +it.ax) { var T = thick(it), gHi = it.at === 'hi', g = ev(it, f[0] + (gHi ? '1' : '0')); v = hi === gHi ? g : g + (hi ? T : -T); }
       else v = ev(it, f);
     } catch (e) { state[k] = 0; throw e; }
     state[k] = 2; val[k] = v; return v;
   }
+  /* a sloped board (it.sl = { k: the axis it is not tilted about … 0: front–back slope, 1: left–right; za, zb: the height of
+     its top face at the start and the end of its span along the other axis }): its section in (s, z) */
+  function slopeGeo(it) {
+    if (it._g) return it._g;
+    var k = it.sl.k === 1 ? 1 : 0, sA = k === 0 ? 1 : 0, T = thick(it), s0 = ev(it, AX[sA] + '0'), s1 = ev(it, AX[sA] + '1');
+    var evz = function (q) { var x = it.sl[q]; if (x == null || String(x).trim() === '') return S3[2]; var r = modelExpr(x, V, face); if (r.err) { bad[it.id + '.' + q] = r.err; if (r.cyc) throw { msg:r.err, cyc:true }; return S3[2]; } return r.v; };
+    var za = evz('za'), zb = evz('zb'), len = Math.hypot(s1 - s0, zb - za) || 1, d = [(s1 - s0) / len, (zb - za) / len], nU = [-d[1], d[0]];
+    if (nU[1] < 0) nU = [-nU[0], -nU[1]];
+    /* its ends are cut square: shorten it so that no corner leaves its span [s0, s1] (the top face stays on the line za → zb) */
+    var cut = nU[0] * T / (d[0] || 1), ta = Math.max(0, cut), tb = Math.min(len, len + cut); if (tb - ta < 1) tb = ta + 1;
+    var A = [s0 + d[0] * ta, za + d[1] * ta], B = [s0 + d[0] * tb, za + d[1] * tb]; len = tb - ta;
+    var C = [B[0] - T * nU[0], B[1] - T * nU[1]], D2 = [A[0] - T * nU[0], A[1] - T * nU[1]], zs = [A[1], B[1], C[1], D2[1]], ss = [A[0], B[0], C[0], D2[0]];
+    return (it._g = { k:k, s:sA, A:A, B:B, d:d, nU:nU, len:len, T:T, zr:[Math.min.apply(null, zs), Math.max.apply(null, zs)], sr:[Math.min.apply(null, ss), Math.max.apply(null, ss)],
+      ang:Math.round(Math.atan2(Math.abs(zb - za), Math.abs(s1 - s0)) * 1800 / Math.PI) / 10 });
+  }
   var safe = function (id, f) { try { return face(id, f); } catch (e) { bad[id + '.' + f] = bad[id + '.' + f] || e.msg; val[id + '.' + f] = dflt(f); state[id + '.' + f] = 2; return val[id + '.' + f]; } };
   var boards = [], nr = 0, shSet = shelfSetSb(c), shSb = shSet == null ? R.shelf.setback : shSet;
+  items.forEach(function (it) { delete it._g; });
   items.forEach(function (it) {
     if (byId[it.id] !== it) { warn.push(it.id + ': modelio plokštės vardas kartojasi — antroji praleista'); return; }
     var T = thick(it), e = [0, 1, 2].map(function (a) { return [safe(it.id, AX[a] + '0'), safe(it.id, AX[a] + '1')]; });
@@ -81,6 +98,18 @@ function modelCompile(c, t) {
     if (it.hide) return;
     var small = [0, 1, 2].filter(function (a) { return a !== +it.ax && e[a][1] - e[a][0] < 20; });
     if (small.length) { warn.push(lt + ': ' + small.map(function (a) { return AX[a] + ' ' + num(Math.round((e[a][1] - e[a][0]) * 10) / 10); }).join(', ') + ' mm — modelio plokštė per maža, praleista'); inf.skip = true; return; }
+    if (it.sl) {   // tilted: its own section, no axis of its own
+      var G;
+      try { G = slopeGeo(it); } catch (er) { warn.push(lt + ': nuožulni plokštė — ' + er.msg); inf.skip = true; return; }
+      ['za', 'zb'].forEach(function (q) { if (bad[it.id + '.' + q]) { inf.bad[q] = bad[it.id + '.' + q]; warn.push(lt + ': formulė ' + q + ' netinka — ' + inf.bad[q] + '; imama ' + num(S3[2]) + ' mm'); } });
+      var kE = e[G.k]; inf.slope = { k:G.k, len:Math.round(G.len * 10) / 10, ang:G.ang, A:G.A, B:G.B, nU:G.nU, T:G.T };
+      if (G.len < 20 || kE[1] - kE[0] < 20) { warn.push(lt + ': nuožulni plokštė per maža — praleista'); inf.skip = true; return; }
+      var extS = [0, 0, 0]; extS[G.k] = kE.slice(); extS[G.s] = G.sr.slice(); extS[2] = G.zr.slice(); inf.ext = extS;
+      nr++;
+      boards.push({ id:'m' + it.id, mid:it.id, ax:-1, sl:Object.assign({ k0:kE[0], k1:kE[1] }, G), T:G.T, ext:extS, role:MODEL_ROLE[it.role] || MODEL_ROLE.other, kind:'slope', col:-1,
+        lt:lt, nr:nr, mnm:it.id + (it.name ? '_' + safeName(it.name).toUpperCase() : ''), mmat:it.mat === 'fac' || it.mat === 'back' ? it.mat : 'carc', thin:G.T < 12, item:it });
+      return;
+    }
     var ax = +it.ax, ext = e.map(function (r) { return r.slice(); }), adj = ax === 2 && !!it.adj;
     if (adj) { var cl = R.shelf.clearW / 2; ext[0] = [ext[0][0] + cl, ext[0][1] - cl]; ext[1] = [ext[1][0] + shSb, ext[1][1]]; }   // on pins: the clearance at the ends, set back as the cabinets' shelves
     nr++;
@@ -89,6 +118,7 @@ function modelCompile(c, t) {
   });
   /* boards that go through each other */
   for (var i = 0; i < boards.length; i++) for (var j = i + 1; j < boards.length; j++) {
+    if (boards[i].sl || boards[j].sl) continue;   // a tilted board's box is not its shape
     var A = boards[i], B2 = boards[j], ov = [0, 1, 2].map(function (a) { return Math.min(A.ext[a][1], B2.ext[a][1]) - Math.max(A.ext[a][0], B2.ext[a][0]); });
     if (ov.every(function (d) { return d > 0.3; })) warn.push(A.mid + '/' + B2.mid + ': modelio plokštės kertasi (' + ov.map(function (d) { return num(Math.round(d * 10) / 10); }).join(' × ') + ' mm) — pataisykite ribas');
   }
@@ -114,20 +144,32 @@ function modelCompile(c, t) {
       hw:hwN, rail:+f.rail > 0 ? +f.rail : fit.length ? fit[fit.length - 1] : ls[0], hinge:f.hinge, hingeSide:f.hingeSide, y:y, yBack:yB, mid:f.id });
     fi.room = Math.round(room); fi.rail = fronts[fronts.length - 1].rail; fi.n = kind === 'drawers' ? fronts[fronts.length - 1].nDrawers : fronts[fronts.length - 1].nDoors;
   });
-  return { boards:boards, fronts:fronts, warn:warn, info:{ items:info, fronts:finfo, vars:V, n:boards.length }, val:val };
+  var slopes = {}; boards.forEach(function (bd) { if (bd.sl) slopes[bd.mid] = bd.sl; });
+  return { boards:boards, fronts:fronts, warn:warn, info:{ items:info, fronts:finfo, vars:V, n:boards.length }, val:val, slopes:slopes };
 }
 /* a board's shape steps → its outline (the router cuts round it) and its cutouts, in the board's own axes (the two axes but
    its thickness, in order: the first one u, the second v; 0 at the board's low corner) */
-function modelShape(bd, V, warn, val) {
-  var it = bd.item, ops = Array.isArray(it.ops) ? it.ops : []; if (!ops.length) return null;
+function modelShape(bd, V, warn, val, slopes) {
+  var it = bd.item, ops = Array.isArray(it.ops) ? it.ops : []; if (!ops.length || bd.sl) return null;
   var ip = [0, 1, 2].filter(function (a) { return a !== bd.ax; }), L1 = bd.ext[ip[0]][1] - bd.ext[ip[0]][0], L2 = bd.ext[ip[1]][1] - bd.ext[ip[1]][0];
   var ref = function (id, f) { var k = id + '.' + f; if (f === 'w' || f === 'd' || f === 'h') { var a = { w:'x', d:'y', h:'z' }[f]; return (val[id + '.' + a + '1'] || 0) - (val[id + '.' + a + '0'] || 0); }
     if (!Object.prototype.hasOwnProperty.call(val, k)) throw { msg:'nėra „' + k + '“' }; return val[k]; };
   var V2 = Object.assign({}, V, { L:L1, B:L2 });
   var ev = function (s) { var r = modelExpr(s, V2, ref); return r.err ? null : r.v; };
-  var corner = {}, cuts = [], lt = bd.lt, okOps = {};
+  var corner = {}, cuts = [], clips = [], lt = bd.lt, okOps = {};
   ops.forEach(function (op, n) {
-    if (!op || op.off) return; var tag = lt + ': forma #' + (n + 1) + ' (' + ({ notch:'išpjova kampe', slant:'nuožulnus kampas', radius:'apvalus kampas', cut:'išpjova viduje' }[op.k] || op.k) + ') — ';
+    if (!op || op.off) return; var tag = lt + ': forma #' + (n + 1) + ' (' + ({ notch:'išpjova kampe', slant:'nuožulnus kampas', radius:'apvalus kampas', cut:'išpjova viduje', clip:'pagal nuožulnią' }[op.k] || op.k) + ') — ';
+    if (op.k === 'clip') {   // cut along a sloped board (its top face: this board reaches up to its top, it sits between; its bottom face: it rests on this board)
+      var G = slopes && slopes[op.ref]; if (!G) { warn.push(tag + 'nuožulnios plokštės „' + (op.ref || '') + '“ nėra'); return; }
+      var off = op.f === 'bottom' ? G.T : 0, P0 = [G.A[0] - off * G.nU[0], G.A[1] - off * G.nU[1]], e0 = bd.ext[ip[0]][0], e1 = bd.ext[ip[1]][0];
+      if (ip[1] !== 2) { warn.push(tag + 'gulsčios plokštės pagal nuožulnią nenukerpamos'); return; }
+      if (ip[0] === G.s) clips.push({ a:G.nU[0], b:G.nU[1], c:G.nU[0] * (P0[0] - e0) + G.nU[1] * (P0[1] - e1) });   // in the slope's own plane: along the line
+      else if (bd.ax === G.s && Math.abs(G.d[0]) > 1e-9) {   // across it: level, at the lower of its two faces
+        var zl = function (x) { return P0[1] + (x - P0[0]) * G.d[1] / G.d[0]; }, zc = Math.min(zl(bd.ext[G.s][0]), zl(bd.ext[G.s][1]));
+        clips.push({ a:0, b:1, c:zc - e1 });
+      } else { warn.push(tag + 'ši plokštė nekerta nuožulnios'); return; }
+      okOps[op.id] = 1; return;
+    }
     if (op.k === 'cut') {
       var x = ev(op.x), y = ev(op.y), w = ev(op.w), h = ev(op.h);
       if ([x, y, w, h].some(function (v) { return v == null; })) { warn.push(tag + 'formulė netinka'); return; }
@@ -155,7 +197,17 @@ function modelShape(bd, V, warn, val) {
     var nS = Math.max(6, Math.ceil(o.a * Math.abs(da) / 4));
     for (var s = 0; s <= nS; s++) { var an = a0 + da * s / nS; pts.push([C[0] + o.a * Math.cos(an), C[1] + o.a * Math.sin(an)]); }
   });
-  return { outline:Object.keys(corner).length ? pts : null, cuts:cuts, ip:ip, ok:okOps };
+  /* cut along sloped boards: keep a·u + b·v ≤ c (Sutherland–Hodgman) */
+  clips.forEach(function (h) {
+    var inn = function (q) { return h.a * q[0] + h.b * q[1] <= h.c + 1e-9; }, cut = function (p1, p2) { var f1 = h.a * p1[0] + h.b * p1[1] - h.c, f2 = h.a * p2[0] + h.b * p2[1] - h.c, t = f1 / (f1 - f2); return [p1[0] + (p2[0] - p1[0]) * t, p1[1] + (p2[1] - p1[1]) * t]; }, o2 = [];
+    for (var i = 0; i < pts.length; i++) { var cP = pts[i], pP = pts[(i + pts.length - 1) % pts.length], ci = inn(cP), pi = inn(pP);
+      if (ci) { if (!pi) o2.push(cut(pP, cP)); o2.push(cP); } else if (pi) o2.push(cut(pP, cP)); }
+    pts = o2.filter(function (q, k) { var r = o2[(k + 1) % o2.length]; return Math.hypot(r[0] - q[0], r[1] - q[1]) > 0.01; });
+  });
+  if (clips.length && pts.length < 3) { warn.push(lt + ': nukirpus pagal nuožulnią nieko neliko — patikrinkite'); return { outline:null, cuts:cuts, ip:ip, ok:{} }; }
+  var area = 0; for (var q = 0; q < pts.length; q++) { var r2 = pts[(q + 1) % pts.length]; area += pts[q][0] * r2[1] - r2[0] * pts[q][1]; }
+  var changed = Object.keys(corner).length || Math.abs(area / 2 - L1 * L2) > 1;
+  return { outline:changed ? pts : null, cuts:cuts, ip:ip, ok:okOps };
 }
 '''
 
@@ -193,7 +245,7 @@ PATCHES = [
     # shapes: the outline and the cutouts as the sketch tool's operations, before the user's own; holes where the router cuts
     ('engine', "  var skx = c.sketch || {}; out.forEach(function (p) { applySketch(p, skx[p.key], warn); });\n  /* ---- a rounded end (c.box.round",
                "  var skx = c.sketch || {}, mShape = {};\n"
-               "  if (MDL) boards.forEach(function (bd) { if (!bd.mid) return; var sh = modelShape(bd, MDL.info.vars, warn, MDL.val); if (!sh) return; var p = bd.p, q = p.place, ax = bd.ax;\n"
+               "  if (MDL) boards.forEach(function (bd) { if (!bd.mid) return; var sh = modelShape(bd, MDL.info.vars, warn, MDL.val, MDL.slopes); if (!sh) return; var p = bd.p, q = p.place, ax = bd.ax;\n"
                "    MDL.info.items[bd.mid].ops = sh.ok;\n"
                "    var toP = function (uv) { var pt = [0, 0, 0]; pt[sh.ip[0]] = bd.ext[sh.ip[0]][0] + uv[0]; pt[sh.ip[1]] = bd.ext[sh.ip[1]][0] + uv[1]; pt[ax] = q.o[ax];\n"
                "      var d = [pt[0] - q.o[0], pt[1] - q.o[1], pt[2] - q.o[2]]; return [Math.round((d[0] * q.u[0] + d[1] * q.u[1] + d[2] * q.u[2]) * 1000) / 1000, Math.round((d[0] * q.v[0] + d[1] * q.v[1] + d[2] * q.v[2]) * 1000) / 1000]; };\n"
@@ -232,7 +284,71 @@ MODEL_EN = [
     [": forma #", ": shape #"], [" (išpjova kampe) — ", " (corner notch) — "], [" (nuožulnus kampas) — ", " (slanted corner) — "], [" (apvalus kampas) — ", " (round corner) — "], [" (išpjova viduje) — ", " (cutout) — "],
     ["formulė netinka", "the formula does not work"], ["per maža, mažiausiai 20 × 20 mm", "too small, at least 20 × 20 mm"], ["per arti krašto ar už plokštės, palikite bent 20 mm", "too near an edge or off the board, keep 20 mm"],
     ["dydis turi būti nuo 1 iki ", "the size must be 1 to "], [" mm, netaikoma", " mm, not applied"], ["spindulys per mažas frezai, bent 8 mm", "the radius is too small for the router, at least 8 mm"],
-    [": skylių, kurias forma nupjauna — ", ": holes the shape cuts away — "], [": modelio anga per maža (", ": the model's opening is too small ("], [" mm) — fasadas praleistas", " mm) — no front put in"], ["; pakeiskite formą arba jungtis", "; change the shape or the joints"],
+    [": skylių, kurias forma nupjauna — ", ": holes the shape cuts away — "], [": nuožulni plokštė — ", ": sloped board — "], [": nuožulni plokštė per maža — praleista", ": the sloped board is too small — left out"],
+    [" (pagal nuožulnią) — ", " (along a sloped board) — "], ["nuožulnios plokštės „", "sloped board “"], ["“ nėra", "” not found"], ["gulsčios plokštės pagal nuožulnią nenukerpamos", "a lying board is not cut along a sloped one"], ["ši plokštė nekerta nuožulnios", "this board does not meet the sloped one"],
+    [": nukirpus pagal nuožulnią nieko neliko — patikrinkite", ": nothing is left after the cut along the sloped board — check"], [": nuožulni plokštė remiasi į kraštą — jungtis negręžiama, tvirtinkite kampuočiais", ": the sloped board rests on an edge — no joint drilled, fix it with brackets"], [": nuožulnios plokštės galas — jungtis negręžiama, tvirtinkite kampuočiais", ": the end of the sloped board — no joint drilled, fix it with brackets"], [": kertasi su nuožulnia plokšte — pridėkite formą „pagal nuožulnią“", ": goes through the sloped board — add the shape “along a sloped board”"], [": modelio anga per maža (", ": the model's opening is too small ("], [" mm) — fasadas praleistas", " mm) — no front put in"], ["; pakeiskite formą arba jungtis", "; change the shape or the joints"],
 ]
 MODEL_EN = [[k.replace('“', '”').replace('„', '“'), v] for k, v in MODEL_EN]   # wTxt turns „ “ into “ ” before the pairs
 PATCHES.append(('app', 'var WARN_EN = [' + _json.dumps(_GEN[0], ensure_ascii=False), 'var WARN_EN = [' + ', '.join(_json.dumps(p, ensure_ascii=False) for p in MODEL_EN) + ', ' + _json.dumps(_GEN[0], ensure_ascii=False)))
+
+# a sloped board in buildBox: its panel, no generic contacts (its box is not its shape), its joints along the slope, its edge, its note
+SLOPE_PANEL = r"""    if (bd.sl) {   // a sloped board (model_patches.py): its length along the slope, its width along its axis, face A its top
+      var G = bd.sl, U3 = [0, 0, 0], N3 = [0, 0, 0], K3 = [0, 0, 0], O3 = [0, 0, 0];
+      U3[G.s] = G.d[0]; U3[2] = G.d[1]; N3[G.s] = G.nU[0]; N3[2] = G.nU[1]; K3[G.k] = 1; O3[G.s] = G.A[0]; O3[2] = G.A[1]; O3[G.k] = G.k0;
+      var pS = panel(nm(bd.mnm), bd.role, Math.round(G.len * 10) / 10, G.k1 - G.k0, bd.T, ''); place(pS, O3, U3, K3, N3);
+      pS.mat = bd.mmat === 'fac' ? (mat.facade || mCarc) : bd.mmat === 'back' || bd.thin ? (bd.thin ? boxThinMat(mat, bd.T, true) : mBack) : mCarc; pS.mid = bd.mid; pS.slope = { ang:G.ang, k:G.k };
+      bd.p = pS; bd.fr = null; bd.o = O3; bd.camFace = 'A'; bd.occ = [];
+      return;
+    }
+"""
+SLOPE_JOINTS = r"""  /* a sloped board (model_patches.py): its ends along its axis meet the faces of the boards that stand across that axis — the
+     seam runs along the slope; edge bores in its end edge, the face holes in the other board */
+  boards.forEach(function (P) { if (!P.sl) return; var G = P.sl;
+    boards.forEach(function (Q) {
+      if (Q.sl || Q.ax !== G.k) return;
+      var dir = Math.abs(G.k1 - Q.ext[G.k][0]) < 0.01 ? 1 : Math.abs(G.k0 - Q.ext[G.k][1]) < 0.01 ? -1 : 0; if (!dir) return;
+      var M0 = [G.A[0] - G.nU[0] * P.T / 2, G.A[1] - G.nU[1] * P.T / 2], t0 = 0, t1 = G.len;
+      [[G.s, 0], [2, 1]].forEach(function (q) { var a = q[0], i = q[1], lo = Q.ext[a][0] + 0.5, hi = Q.ext[a][1] - 0.5, dd = G.d[i], m = M0[i];
+        if (Math.abs(dd) < 1e-9) { if (m < lo || m > hi) { t0 = 1; t1 = 0; } return; }
+        var ta = (lo - m) / dd, tb = (hi - m) / dd; if (ta > tb) { var x = ta; ta = tb; tb = x; } t0 = Math.max(t0, ta); t1 = Math.min(t1, tb); });
+      var w = t1 - t0; if (w < 30) return;
+      var key = 'b_' + boxPair(P.id, Q.id), label = cap(P.lt) + ' – ' + Q.lt;
+      if (P.thin || Q.thin) { var th = P.thin ? P : Q; if (!seenThin[th.id]) { seenThin[th.id] = 1; warnOnce(cap(th.lt) + ' ' + num(th.T) + ' mm: plona plokštė — jungčių negręžiama, tvirtinama vinimis / kabėmis'); } return; }
+      var res = resolveBox(J[key] || {}, w, label, false, Math.min(P.T, Q.T)), plane = dir > 0 ? Q.ext[G.k][0] : Q.ext[G.k][1], qFace = faceAt(Q, plane), edgeK = dir > 0 ? 'y1' : 'y0';
+      var at3 = function (tt) { var pt = [0, 0, 0]; pt[G.s] = M0[0] + G.d[0] * tt; pt[2] = M0[1] + G.d[1] * tt; pt[G.k] = plane; return pt; };
+      var addE = function (a, d, depth) { edge(P.p, edgeK, Math.round((t0 + a) * 1000) / 1000, d, depth); P.occ.push(fpEdge(P, edgeK, t0 + a, d, Math.min(depth, R.post.edgeMaxZ), key)); };
+      var addF = function (a, d, depth, thr) { var l = loc(Q, at3(t0 + a)); hole(Q.p, qFace, l.x, l.y, d, depth, thr ? { through:true } : null); Q.occ.push(fpFace(Q, qFace, l.x, l.y, d, depth, !!thr, key)); };
+      if (res.type === 'cam') {
+        res.pos.forEach(function (a) { var ce = cm.cam.fromEdge; hole(P.p, P.camFace, t0 + a, edgeK === 'y0' ? ce : P.p.W - ce, cm.cam.d, cm.cam.depth); addE(a, cm.bolt.d, cm.bolt.depthEdge); addF(a, cm.bolt.d, cm.bolt.depthFace); });
+        res.dowels.forEach(function (a) { addE(a, cm.dowel.d, cm.dowel.depthEdge); addF(a, cm.dowel.d, cm.dowel.depthFace); });
+      } else if (res.type === 'dowel') res.pos.forEach(function (a) { addE(a, cm.dowel.d, cm.dowel.depthEdge); addF(a, cm.dowel.d, cm.dowel.depthFace); });
+      else res.pos.forEach(function (a) { addE(a, cf.pilot.d, cf.pilot.depth); addF(a, cf.d, 0, true); });
+      nJ++;
+      var sd = { type:res.type, pos:res.pos.slice(), dowels:res.dowels.slice(), n:res.n, e:res.e, manual:res.cust, custom:!!(J[key] && (J[key].type || J[key].n || J[key].e || J[key].pos)),
+                 defPos:res.base.pos.slice(), defN:res.base.n, defE:Math.round(res.base.e * 10) / 10, minGap:res.minGap, minEdge:res.minEdge };
+      jointsInfo.push(Object.assign({ key:key, label:label, dflt:res.dfl, w:w, single:true, split:false, box:{ P:P.id, Q:Q.id } }, sd, { sides:{ L:sd, R:sd } }));
+      var d3 = [0, 0, 0]; d3[G.s] = G.d[0]; d3[2] = G.d[1]; seams.push({ key:key, side:'L', o:at3(t0), d:d3, w:w });
+    });
+    /* the boards it crosses (by its real section, not its box): one cut by its bottom face rests on it — no joint the machine
+       can drill (the bores would be at an angle); one not cut along it goes through it */
+    var sec = [G.A, G.B, [G.B[0] - G.nU[0] * P.T, G.B[1] - G.nU[1] * P.T], [G.A[0] - G.nU[0] * P.T, G.A[1] - G.nU[1] * P.T]];
+    boards.forEach(function (Q) { if (Q.sl || Math.min(G.k1, Q.ext[G.k][1]) - Math.max(G.k0, Q.ext[G.k][0]) < 0.5) return;
+      if (Q.ax === G.s && !Q.thin && (Math.abs(G.sr[1] - Q.ext[G.s][0]) < 0.6 || Math.abs(G.sr[0] - Q.ext[G.s][1]) < 0.6) && Math.min(G.zr[1], Q.ext[2][1]) - Math.max(G.zr[0], Q.ext[2][0]) > 0.5) {
+        warnOnce(cap(P.lt) + ' – ' + Q.lt + ': nuožulnios plokštės galas — jungtis negręžiama, tvirtinkite kampuočiais'); return; }
+      var cl = Q.item && (Q.item.ops || []).filter(function (o) { return o.k === 'clip' && o.ref === P.mid && !o.off; })[0];
+      if (cl && cl.f === 'bottom') { warnOnce(cap(P.lt) + ' – ' + Q.lt + ': nuožulni plokštė remiasi į kraštą — jungtis negręžiama, tvirtinkite kampuočiais'); return; }
+      if (cl) return;
+      var r = [[Q.ext[G.s][0] + 0.5, Q.ext[2][0] + 0.5], [Q.ext[G.s][1] - 0.5, Q.ext[2][0] + 0.5], [Q.ext[G.s][1] - 0.5, Q.ext[2][1] - 0.5], [Q.ext[G.s][0] + 0.5, Q.ext[2][1] - 0.5]];
+      var sep = [[1, 0], [0, 1], G.d, G.nU].some(function (n) { var pa = sec.map(function (q) { return q[0] * n[0] + q[1] * n[1]; }), pb = r.map(function (q) { return q[0] * n[0] + q[1] * n[1]; });
+        return Math.max.apply(null, pa) <= Math.min.apply(null, pb) || Math.max.apply(null, pb) <= Math.min.apply(null, pa); });
+      if (!sep) warnOnce(cap(P.lt) + ' – ' + Q.lt + ': kertasi su nuožulnia plokšte — pridėkite formą „pagal nuožulnią“');
+    });
+  });
+"""
+PATCHES += [
+    ('engine', "    var sg = bd.outer ? (bd.hi ? -1 : 1) : 1, fr = boxFrame(bd.ax, sg), e = bd.ext;", SLOPE_PANEL + "    var sg = bd.outer ? (bd.hi ? -1 : 1) : 1, fr = boxFrame(bd.ax, sg), e = bd.ext;"),
+    ('engine', "  boards.forEach(function (P) { boards.forEach(function (Q) {\n    if (P === Q) return;", "  boards.forEach(function (P) { boards.forEach(function (Q) {\n    if (P === Q || P.sl || Q.sl) return;"),
+    ('engine', "    seams.push({ key:key, side:'L', o:so, d:d3, w:w });\n  });\n  };\n", "    seams.push({ key:key, side:'L', o:so, d:d3, w:w });\n  });\n" + SLOPE_JOINTS + "  };\n"),
+    ('engine', "    var p = bd.p, fr = bd.fr;\n", "    var p = bd.p, fr = bd.fr;\n    if (bd.sl) { p.eb[bd.sl.k === 0 ? 'x0' : 'y0'] = (bd.mmat === 'fac' && ed.facade) || eCarc || 'KRAŠTAS'; return; }   // a sloped board: its front edge\n"),
+    ('engine', "    var p = bd.p, q = p.place, ax = function (v)", "    if (bd.sl) { bd.p.note = 'viršutinė pusė viršuje, nuožulni ' + num(bd.sl.ang) + '°, X — išilgai nuolydžio'; return; }\n    var p = bd.p, q = p.place, ax = function (v)"),
+]

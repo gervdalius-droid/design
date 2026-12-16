@@ -103,6 +103,27 @@ with sync_playwright() as p:
     w=pg.evaluate("() => __nv.S._info[__nv.S.sel].r.visual.drawers.map(function(d){return Math.round(d.w)})"); print('drawer widths at W=1200', w)
     chk(w and w[0] > 600, 'the drawers follow the width')
     pg.screenshot(path=OUT+'6_fronts_sel.png')
+    # a sloped top (an attic wardrobe): select the top, tilt it front–back, the sides are cut along it, a partition under it too
+    pg.evaluate("() => { __nv.cur().W = 1000; __nv.cur().box.model.fronts = []; __nv.NV.md.sel = 'P4'; __nv.NV.md.tool = 'sel'; __nv.save(); __nv.render(); }"); pg.wait_for_timeout(900)
+    pg.evaluate("() => document.querySelector('.md-slope [data-v=\"0\"]').click()"); pg.wait_for_timeout(900)
+    f=pg.locator('#md-P4-sl-zb'); f.fill('H - 350'); f.press('Tab'); pg.wait_for_timeout(900)
+    sl=pg.evaluate("""() => { var c=__nv.cur(), r=__nv.S._info[__nv.S.sel].r, p4=r.panels.filter(function(p){return p.mid==='P4'})[0], cl=function(id){ return ((__nv.mdItem(id)||{}).ops||[]).filter(function(o){return o.k==='clip'}).map(function(o){return o.f}).join(); };
+      return { sl:c.box.model.items.filter(function(i){return i.id==='P4'})[0].sl, slope:p4 && p4.slope, edges:p4 ? p4.edges.length : 0, p1:cl('P1'), p2:cl('P2'), p6:cl('P6'),
+        out1:(r.panels.filter(function(p){return p.mid==='P1'})[0].outline||[]).length, w:r.warnings.filter(function(w){return /kertasi|remiasi|galas/.test(w)}), head:(document.querySelector('.md-head i')||{}).textContent } }""")
+    print('slope', sl)
+    chk(sl['sl'] and sl['sl']['k']==0 and sl['slope'] and 10 < sl['slope']['ang'] < 50, 'the top tilted front–back')
+    chk(sl['p1']=='top' and sl['p2']=='top' and sl['p6']=='bottom', 'the sides hold it, the partition stops under it')
+    chk(sl['out1']>=4 and sl['edges']>0, 'the side cut along it, the sloped top drilled at its ends')
+    chk(sl['head'] and '°' in sl['head'], 'its angle shown')
+    pg.screenshot(path=OUT+'7_slope.png')
+    pg.evaluate("() => { __nv.NV.md.sel = null; __nv.render(); }"); pg.wait_for_timeout(700); pg.screenshot(path=OUT+'7b_slope.png')
+    # the production step with a sloped part: its drawings and programs made without an error
+    pg.get_by_text('Gamyba', exact=True).first.click(); pg.wait_for_timeout(2500); pg.screenshot(path=OUT+'7c_make.png')
+    print('make errors', errs[:4]); chk(not errs, 'the production step with a sloped top')
+    pg.get_by_text('Spintelės', exact=True).first.click(); pg.wait_for_timeout(1200)
+    pg.evaluate("() => { var b=document.querySelector('[data-nv=topic][data-v=bx-model]'); if (b) b.click(); __nv.NV.md.sel = 'P4'; __nv.render(); }"); pg.wait_for_timeout(700)
+    pg.evaluate("() => document.querySelector('.md-slope [data-v=\"\"]').click()"); pg.wait_for_timeout(900)
+    chk(pg.evaluate("() => !(__nv.mdItem('P4').sl) && !(__nv.mdItem('P1').ops||[]).some(function(o){return o.k==='clip'})"), 'level again: the cuts gone')
     print('ERR', errs[:6]); chk(not errs, 'no page errors')
     b.close()
 print('model_test: %d ok, %d failed' % (ok[0], len(bad)))
