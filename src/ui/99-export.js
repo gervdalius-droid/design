@@ -15,6 +15,9 @@ window.__nv = {
     snap: function (d, label, why) { return VER.snap(nvfNorm(d), label, why); } },                                                 // kept when two saves met)
   /* the drawing on a part: a program point → where it is on the screen (tests click there) */
   skScreen: function (x, y) { var X = skCtx(), sv = document.querySelector('.sk-svg'); if (!X || !sv) return null; var d = X.F.to(x, y), pt = sv.createSVGPoint(); pt.x = d[0]; pt.y = -d[1]; var q = pt.matrixTransform(sv.getScreenCTM()); return [q.x, q.y]; },
+  /* the free model (74-model.js): a cabinet point → where it is on the screen; its boards' faces; a board */
+  mdScreen: function (x, y, z) { var T = NV3.T, v = new T.Vector3(x, y, z); NV3.root.updateMatrixWorld(true); NV3.root.localToWorld(v); v.project(NV3.cam); var r = NV3.R.domElement.getBoundingClientRect(); return [r.left + (v.x + 1) / 2 * r.width, r.top + (1 - v.y) / 2 * r.height]; },
+  mdExt: function (id) { return mdExtOf(id); }, mdItem: function (id) { return mdItem(cur(), id); }, save: function () { save(); },
   spScreen: function (x, z) { return typeof nspScreen === 'function' ? nspScreen(x, z) : null; },   // the drawing of a construction in spaces (72-spaces.js)
   skShapes: function () { var X = skCtx(); return X ? X.list : null; },
   routeNotes: function (p, n) { return nvqNotes(p, n); },

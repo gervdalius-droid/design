@@ -44,12 +44,13 @@ function nv3Html() {
         '<div class="nv3-pg"><b>' + L('Žiūrėti', 'Look') + '</b><span class="nv3-angles" role="group">' + b('v:front', L('Iš priekio', 'From the front')) + b('v:iso', L('Kampu', 'Angled')) + b('v:under', L('Iš apačios', 'From below')) + b('v:back', L('Iš galo', 'From the back')) + '</span></div>' +
       '</div></details>' +
       (c.dishwasher ? '' : '<button type="button" class="nv3-b" data-act="skopen" title="' + esc(L('Detalių operacijos: braižykite ant detalės — išpjovos, frezavimas, gręžimas', 'Part operations: draw on a part — cutouts, routing, drilling')) + '">✎ ' + L('Braižyti', 'Draw') + (skCount(c) ? ' <b>' + skCount(c) + '</b>' : '') + '</button>') +
-      (c.kind === 'box' ? '<button type="button" class="nv3-b" data-nv="nv3old" title="' + esc(L('Plokštes dėti ir stumdyti modelyje', 'Place and move the boards in the model')) + '">▣ ' + L('Plokštės', 'Boards') + '</button>' : '') +
+      (c.kind === 'box' && !(typeof mdOn === 'function' && mdOn(c)) ? '<button type="button" class="nv3-b" data-nv="nv3old" title="' + esc(L('Plokštes dėti ir stumdyti modelyje', 'Place and move the boards in the model')) + '">▣ ' + L('Plokštės', 'Boards') + '</button>' : '') +
       '<span class="nv3-grow"></span>' + (NV3.joints ? '' : b('full', NV3.full ? L('Uždaryti ✕', 'Close ✕') : L('Išplėsti ⤢', 'Expand ⤢'), NV3.full)) + '</div>' +
     (NV3.edges ? '<div class="nv3-bar">' + (fp ? '<b>' + L('Kraštai', 'Edges') + ' — ' + esc(typeof nvpName === 'function' ? nvpName({ kind: 'panel', role: fp.role }, fp) : fp.short) + '</b> <span class="nv-muted">' + fmt(fp.L) + ' × ' + fmt(fp.W) + '</span>' : '<b>' + L('Kraštų laminavimas', 'Edge banding') + '</b>') +
       ' <span class="nv3-leg"><i style="background:#1f5fbf"></i>' + esc(c.edge.carc || L('karkaso kraštas', 'carcass edge')) + ' <i style="background:#d9730d"></i>' + L('pagal fasadą', 'as the fronts') + ' <i style="background:#b9b4a8"></i>' + L('nelaminuojama', 'not banded') + '</span>' +
       '<span class="nv3-grow"></span>' + (fp ? '<button type="button" class="nv-btn sm" data-act="ebk" data-v="' + esc(fp.key) + '" data-i="all">' + L('Visi 4 / nė vieno', 'All 4 / none') + '</button><button type="button" class="nv-btn sm ghost" data-nv="nv3" data-v="unfocus">' + L('Visa spintelė', 'Whole cabinet') + '</button>' : '<button type="button" class="nv-btn sm' + (NV3.eExp !== false ? ' on' : '') + '" data-nv="nv3" data-v="e:exp" aria-pressed="' + (NV3.eExp !== false) + '">⤢ ' + L('Išskleista', 'Pulled apart') + '</button>') +
       '<button type="button" class="nv-btn sm pri" data-nv="nv3" data-v="edges">' + L('Gerai', 'Done') + '</button></div>' : '') +
+    (typeof mdBar === 'function' ? mdBar(c) : '') +   // the free model's tools (74-model.js)
     '<div class="nv3-stage" id="nv3-stage"><div class="nv3-cam"><button type="button" data-nv="nv3" data-v="z:0.8" aria-label="+">+</button><button type="button" data-nv="nv3" data-v="z:1.25" aria-label="−">−</button><button type="button" data-nv="nv3" data-v="v:iso" aria-label="reset">↺</button></div>' +
       '<div class="nv3-hint">' + (NV3.joints ? L('Spustelėkite jungties liniją ar tašką · tempkite tašką išilgai · spustelėjus liniją pridedama jungtis · pažymėjus ekscentriką — „Pakeisti puses“', 'Click a joint line or a point · drag a point along it · a click on the line adds a connector · with a cam picked — “Swap sides”') : NV3.edges ? L('Spustelėkite kraštą: nelaminuojama → karkaso kraštas → pagal fasadą', 'Click an edge: not banded → carcass edge → as the fronts') : L('Tempkite — sukite · ratukas — mastelis · dešinys klavišas — perstumti · spustelėkite detalę — keisti', 'Drag to turn · wheel to zoom · right button to pan · click a board to change it')) + '</div></div>' +
     (NV3.joints || plain ? '' : '<div class="nv3-foot">' + (plain ? '' : '<label class="nv3-range"><span>' + L('Atidarymas', 'Opening') + '</span><input type="range" min="0" max="100" step="1" value="' + Math.round(NV3.open * 100) + '" id="nv3-open"><output id="nv3-open-o">' + Math.round(NV3.open * 100) + '%</output></label>') +
@@ -98,13 +99,13 @@ function nv3Init() {
   NV3.ray = new T.Raycaster();
   var cv = R.domElement; cv.className = 'nv3-cv';
   cv.addEventListener('wheel', function () { NV3.fly = null; }, { passive: true });
-  cv.addEventListener('pointerdown', function (e) { NV3.fly = null; NV3.down = e.button === 0 ? [e.clientX, e.clientY] : null;
+  cv.addEventListener('pointerdown', function (e) { NV3.fly = null; if (typeof mdPtr === 'function' && mdPtr('down', e)) return; NV3.down = e.button === 0 ? [e.clientX, e.clientY] : null;
     if (NV3.joints && e.button === 0) { var h = nv3JHit(e); if (h && h.object.userData.dot != null) { NV3.jdrag = { seam: h.object.userData.seam, i: h.object.userData.dot, obj: h.object, o: h.object.userData.o, moved: false }; NV3.ctl.enabled = false; try { cv.setPointerCapture(e.pointerId); } catch (x) {} } } });
-  cv.addEventListener('pointerup', function (e) { var d = NV3.down; NV3.down = null; var jd = NV3.jdrag; NV3.jdrag = null; NV3.ctl.enabled = true;
+  cv.addEventListener('pointerup', function (e) { if (typeof mdPtr === 'function' && mdPtr('up', e)) { NV3.ctl.enabled = true; return; } var d = NV3.down; NV3.down = null; var jd = NV3.jdrag; NV3.jdrag = null; NV3.ctl.enabled = true;
     if (jd && jd.moved) { nv3JDrop(jd); return; }
     if (!d || Math.hypot(e.clientX - d[0], e.clientY - d[1]) > 4) return; if (NV3.joints) nv3JClick(e); else nv3Click(e); });
-  cv.addEventListener('pointermove', function (e) { if (NV3.jdrag) { nv3JMove(e); return; } if (e.buttons) return; if (NV3.joints) { var h = nv3JHit(e); cv.style.cursor = h ? 'pointer' : 'grab'; return; } nv3Hover(e); });
-  cv.addEventListener('pointerleave', function () { nv3SetHover(null); });
+  cv.addEventListener('pointermove', function (e) { if (typeof mdPtr === 'function' && mdPtr('move', e)) return; if (NV3.jdrag) { nv3JMove(e); return; } if (e.buttons) return; if (NV3.joints) { var h = nv3JHit(e); cv.style.cursor = h ? 'pointer' : 'grab'; return; } nv3Hover(e); });
+  cv.addEventListener('pointerleave', function (e) { nv3SetHover(null); if (typeof mdPtr === 'function') mdPtr('leave', e); });
   cv.addEventListener('dragover', function (e) { if (typeof MD !== 'undefined' && MD.name) { e.preventDefault(); e.stopPropagation(); } });
   cv.addEventListener('drop', function (e) { if (typeof MD === 'undefined' || !MD.name) return; e.preventDefault(); e.stopPropagation(); var h = nv3Hit(e), nm = MD.name; MD.name = null; document.body.classList.remove('mddrag'); if (h && h.object.userData.part) dropMat(cur(), h.object.userData.part, nm); else toast(t('mdNone'), true); });
 }
@@ -463,6 +464,7 @@ function nv3Build() {
     root.add(new T.LineSegments(new T.BufferGeometry().setFromPoints(pts), lm));
     [[[W / 2, -o, zb], W], [[-o, D / 2, zb], D], [[-o, -o, H / 2], H]].forEach(function (x) { var el = document.createElement('span'); el.className = 'nv3-dim'; el.textContent = fmt(x[1]) + ' mm'; st.appendChild(el); NV3.labels.push({ el: el, p: new T.Vector3().fromArray(x[0]) }); });
   }
+  if (typeof mdDecor === 'function') mdDecor(r, root);   // the free model: its size, the selected board, its handles (74-model.js)
   root.updateMatrixWorld(true);
   var fitId = c.id + '|' + W + '|' + H + '|' + D + '|' + (jx ? 'x' : '');
   if (NV3.cabId !== fitId) { var keep = NV3.cabId && NV3.cabId.split('|')[0] === c.id; NV3.cabId = fitId; nv3View(keep ? null : 'iso'); }
