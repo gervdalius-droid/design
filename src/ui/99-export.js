@@ -7,7 +7,8 @@ window.__nv = {
   go: nvGo, undo: nvUndo, redo: nvRedo, render: function () { render(); },
   S: S, cur: cur, info: function () { return S._info; },
   build: function () { return buildProjectAll(); },
-  drwHandoff: function () { return nvmDrwHandoff(buildProjectAll()); }, projHandoff: function () { return nvmProjHandoff(); },   // the drawing sheets that go to ShopFlow with the project (60-make.js)
+  drwHandoff: function () { return nvmDrwHandoff(buildProjectAll()); }, projHandoff: function () { return nvmProjHandoff(); },
+  hwHandoff: function () { return nvmHwHandoff(); },   // the fittings that go to ShopFlow's pick list with the project (60-make.js)   // the drawing sheets that go to ShopFlow with the project (60-make.js)
   topics: function () { return typeof NVTOPICS !== 'undefined' ? NVTOPICS : []; },
   optional: function () { return typeof NVE_OPTIONAL !== 'undefined' ? NVE_OPTIONAL : {}; },   // the topics the guided road (Toliau) passes by unless something is open there
   file: { F: NVF, dirty: function () { return nvfDirty(); }, list: function () { return nvfList(); }, keep: function () { nvfWcKeep(); },   // saving (15-file.js): locks.js uses keep and
