@@ -65,5 +65,17 @@ ok(hwOf(vs, /^Tvirtinimo kampai/)[0].qty === 2, 'hang: 2 angles on 700');
 const wu = E.buildCabinet(mk({ W: 600, H: 720, D: 320, type: 'PAKABINAMOS', sections: [E.newSection('doors')] }), 0, 'T');
 ok(!hwOf(wu, /^Tvirtinimo kampai/).length, 'hang: none on a kitchen wall unit');
 
+// 6. a bought item through c.hand, and the wooden handle on a construction's fronts
+const rb = E.buildCabinet(mk({ W: 600, H: 720, D: 560, sections: [E.newSection('doors')], hand: [{ what: 'Pakabos strypas ovalus L=560', buy: true, qty: 2 }] }), 0, 'T');
+ok(hwOf(rb, /^Pakabos strypas ovalus L=560$/)[0] && hwOf(rb, /^Pakabos strypas/)[0].qty === 2 && !hwOf(rb, /^Rankinis darbas: Pakabos/).length, 'buy: a plain hardware row');
+if (E.newCabinet) {
+  const bx = { kind: 'box', name: 'BX', W: 1200, H: 2400, D: 600, thick: 18, box: { model: { items: [], fronts: [] } } };
+  try {
+    const nb = JSON.parse(JSON.stringify(E.buildCabinet(Object.assign({}, bx), 0, 'T')));
+    // only check that a construction without fronts and the handle builds; with fronts the 3-D model test covers it
+    ok(nb && nb.panels, 'box: builds');
+  } catch (e) { ok(false, 'box: ' + e.message); }
+}
+
 console.log(bad ? bad + ' failed' : 'hand_check: all passed');
 process.exit(bad ? 1 : 0);
