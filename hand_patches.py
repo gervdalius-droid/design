@@ -1,0 +1,80 @@
+# Rankiniai darbai — designer extras made by hand (Dec 2026, from the interior designers' sheets: InArch 201 / 205).
+# The workshop rule: extras (wooden handles, shaker profiles, mitres, slopes, cut-outs, panelling) are made with hand tools —
+# they are shown on the drawings, in the part list and in every file, but NEVER become extra CNC programs.
+#
+#   c.hand = [{ what, qty, unit, part }]   a hand job on this cabinet: a row "Rankinis darbas: <what>" in the hardware list
+#                                          (drawings, CSV, reportlist, prices) and, with part (a part's name / short name / role),
+#                                          a note on those parts ("RANKINIS DARBAS: …") on their labels and drawings
+#   c.grip.type 'wood'                     a solid-wood L profile (30 × 20 × 10) glued on each front's opening edge, R.grip.wood.gap
+#                                          (20 mm) between fronts; drawers / flaps: the full width; doors: the opening edge — tall
+#                                          ones R.grip.wood.doorL (900) about 1050 above the floor, or c.grip.C mm. Hand work, no marks.
+#   a front of glass / mirror              (its material says VEIDROD / STIKL / MIRROR / GLASS): ordered in a frame from the
+#                                          supplier — no CNC program, a row "Užsakyti: …" and a note
+#   c.hang === true on a floor unit        a wall-hung unit (vanity, TV base): fixed with mounting angles (R.hang)
+# Every one of these goes through handWork(c, r) in the engine's api.buildCabinet, after the cabinet is built.
+
+HAND_FN = r'''/* rankiniai darbai (hand_patches.py): designer extras made by hand — on the drawings and lists, never a CNC program */
+function handWork(c, r) {
+  if (!r || !r.panels) return r;
+  var hw = r.hardware || (r.hardware = []), warn = r.warnings || (r.warnings = []);
+  var add = function (item, qty, unit) { var o = hw.filter(function (h) { return h.item === item && h.unit === unit; })[0]; if (o) o.qty += qty; else hw.push({ item:item, qty:qty, unit:unit }); };
+  (c.hand || []).forEach(function (q) {
+    if (!q || !String(q.what || '').trim()) return;
+    var what = String(q.what).trim(), qty = +q.qty > 0 ? +q.qty : 1;
+    add('Rankinis darbas: ' + what, qty, q.unit || 'vnt.');
+    if (q.part) { var k = String(q.part).toUpperCase(), n = 0;
+      r.panels.forEach(function (p) { if (String(p.name || '').toUpperCase().indexOf(k) >= 0 || String(p.short || '').toUpperCase() === k || p.role === k) { p.note = (p.note ? p.note + '; ' : '') + 'RANKINIS DARBAS: ' + what; n++; } });
+      if (!n) warn.push('Rankinis darbas „' + what + '“: detalės „' + q.part + '“ nerasta — darbas tik sąraše'); }
+  });
+  /* glass / mirror fronts: in a frame from the supplier, nothing for the machine */
+  r.panels.forEach(function (p) {
+    if (!(p.role === 'FASADAS' || p.role === 'DURYS') || !/VEIDROD|STIKL|MIRROR|GLASS/i.test(p.mat || '')) return;
+    p.noCnc = true; p.buy = true;
+    p.note = (p.note ? p.note + '; ' : '') + 'stiklo / veidrodžio fasadas rėmelyje — užsakomas pas tiekėją, CNC programos nėra';
+    add('Užsakyti: ' + p.mat + ' fasadas rėmelyje ' + Math.round(p.L) + '×' + Math.round(p.W), 1, 'vnt.');
+  });
+  if (r.panels.some(function (p) { return p.noCnc && p.role === 'DURYS'; })) warn.push('Stiklo / veidrodžio durys: lankstai ir jų vietos — pagal rėmelio tiekėją, patikrinkite');
+  /* a wall-hung floor unit (vanity, TV base): mounting angles */
+  if (c.hang === true && c.type !== 'PAKABINAMOS' && c.kind !== 'panel') add(R.hang.item, (+c.W || 0) > R.hang.wideW ? R.hang.wide : R.hang.n, 'vnt.');
+  return r;
+}
+'''
+
+GRIP_WOOD = r'''      if (gT === 'wood') {   /* a solid-wood L profile glued on the opening edge by hand (hand_patches.py): no marks, no program */
+        var GW = GR0.wood, edW, LwF, midW;
+        if (horiz) { edW = f.lift ? 'bottom' : 'top'; LwF = Math.round(f.w); midW = [(f.x0 + f.x1) / 2, f.y0, edW === 'top' ? f.z1 : f.z0]; }
+        else { edW = 'side'; LwF = Math.round(Math.min(f.h, +grip.C > 0 ? +grip.C : kindC === 'tall' ? GW.doorL : f.h));
+          midW = [open, f.y0, kindC === 'tall' ? clampZ(floorZ + 1050, f.z0 + LwF / 2, f.z1 - LwF / 2) : kindC === 'wall' ? f.z0 + LwF / 2 : f.z1 - LwF / 2]; }
+        f.p.note += '; masyvo L rankena ' + GW.a + '×' + GW.b + '×' + GW.t + ' L=' + LwF + ' ' + (edW === 'top' ? 'viršutiniame' : edW === 'bottom' ? 'apatiniame' : 'atidarymo') + ' krašte — klijuojama rankomis';
+        addHw('Rankinis darbas: masyvo L rankena ' + GW.a + '×' + GW.b + '×' + GW.t + ' L=' + LwF, 1);
+        gripVis.push({ kind:'hexa', wood:true, mid:midW, edge:edW, L:LwF, C:0, dirX:inw || 0 }); return;
+      }
+      if (gT === 'bar') {
+'''
+
+PATCHES = [
+    ('engine', "  led: { w:16, depth:8, from:30, end:20 },", "  led: { w:16, depth:7, from:30, end:20 },   // the workshop's LED profile is 16 × 7 (Dec 2026)"),
+    ('engine', "function programs(p) {\n", HAND_FN + "function programs(p) {\n  if (p.noCnc) return { files:[], warnings:[] };   // bought or made by hand (hand_patches.py)\n"),
+    ('engine', "            buildCabinet:function (c, idx, pn) { var r = buildCabinet(c, idx, pn);", "            buildCabinet:function (c, idx, pn) { var r = handWork(c, buildCabinet(c, idx, pn));"),
+    ('engine', "}, grip: { railSb:2, edgeGap:4,", "}, hang: { item:'Tvirtinimo kampai (pakabinamam baldui)', n:2, wide:3, wideW:900 }, grip: { wood:{ gap:20, a:30, b:20, t:10, doorL:900 }, railSb:2, edgeGap:4,"),
+    ('engine', "var grip = c.grip && /^(bar|push|edge|gola)$/.test(c.grip.type) && !c.dishwasher ? c.grip : null",
+               "var grip = c.grip && /^(bar|push|edge|gola|wood)$/.test(c.grip.type) && !c.dishwasher ? c.grip : null"),
+    ('engine', "  if (gT === 'edge' && (fg.mid === '' || fg.mid == null || !isFinite(+fg.mid))) gap = GR0.edgeGap;\n",
+               "  if (gT === 'edge' && (fg.mid === '' || fg.mid == null || !isFinite(+fg.mid))) gap = GR0.edgeGap;\n"
+               "  if (gT === 'wood' && (fg.mid === '' || fg.mid == null || !isFinite(+fg.mid))) gap = GR0.wood.gap;   // a wooden L profile: the designers' 2 cm gap\n"),
+    ('engine', "      if (gT === 'bar') {\n", GRIP_WOOD),
+    ('app', "var gT_ = c.grip && /^(bar|push|edge|gola)$/.test(c.grip.type) && !c.dishwasher ? c.grip.type : ''",
+            "var gT_ = c.grip && /^(bar|push|edge|gola|wood)$/.test(c.grip.type) && !c.dishwasher ? c.grip.type : ''"),
+    ('app', "  if (gT_ === 'edge' && fv('mid') == null) gp = GRp.edgeGap;\n",
+            "  if (gT_ === 'edge' && fv('mid') == null) gp = GRp.edgeGap;\n  if (gT_ === 'wood' && fv('mid') == null) gp = (GRp.wood || { gap:20 }).gap;\n"),
+]
+
+# the new sentences in English (wTxt)
+import json as _json
+HAND_EN = [
+    ["Stiklo / veidrodžio durys: lankstai ir jų vietos — pagal rėmelio tiekėją, patikrinkite", "Glass / mirror doors: hinges and their places follow the frame supplier — check"],
+    ["“: detalės „", "”: part “"],
+    ["“ nerasta — darbas tik sąraše", "” not found — the job is in the list only"],
+    ["Rankinis darbas „", "Hand job “"],
+]
+PATCHES.append(('app', 'var WARN_EN = [', 'var WARN_EN = [' + ', '.join(_json.dumps(p, ensure_ascii=False) for p in HAND_EN) + ', '))

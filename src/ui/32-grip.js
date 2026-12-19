@@ -6,7 +6,7 @@
    gola — VELLO L / C profiles: 30 mm between fronts over each other, 35 mm under the top (L); the sides milled for the profiles;
           mat 'board' — the channel's back from the front board instead of aluminium; v — one vertical channel from the front board at the side vSide ('L' / 'R')
    "Visoms projekto spintelėms" copies the choice to every cabinet with fronts and keeps it for new ones (S.proj.gripDef). */
-var NVG_TYPES = function () { return [['', L('Nepasirinkta', 'Not chosen')], ['bar', L('Prisukama', 'Screwed on')], ['push', 'Push to open'], ['edge', L('Ant krašto (HEXA)', 'On the edge (HEXA)')], ['gola', L('VELLO profilis', 'VELLO profile')]]; };
+var NVG_TYPES = function () { return [['', L('Nepasirinkta', 'Not chosen')], ['bar', L('Prisukama', 'Screwed on')], ['push', 'Push to open'], ['edge', L('Ant krašto (HEXA)', 'On the edge (HEXA)')], ['wood', L('Medžio L profilis', 'Wooden L profile')], ['gola', L('VELLO profilis', 'VELLO profile')]]; };
 function nvgHas(c) { return !!c && !c.kind && !c.dishwasher && typeof nvtHasFront === 'function' && nvtHasFront(c); }
 function nvgNote(ty) {
   return ty === 'bar' ? L('Rankenos varžtų vietos pažymimos fasado galinėje pusėje (Ø5 × 2): stalčiuose — per vidurį (aukštesniuose 50 mm nuo viršaus), duryse — 40 mm nuo atidarymo krašto, apatinėse viršuje, pakabinamose apačioje, aukštose ~1050 mm nuo grindų.',
@@ -15,12 +15,13 @@ function nvgNote(ty) {
     : ty === 'edge' ? L('GTV HEXA ant fasado krašto: tarpai tarp fasadų 4 mm. Stalčiuose — viršutiniame krašte per vidurį, duryse — viršuje prie atidarymo krašto (pakabinamose apačioje, aukštose — atidarymo krašte). Varžtų vietos pažymimos galinėje pusėje.',
       'GTV HEXA on the front\'s edge: 4 mm between fronts. Drawers — on the top edge in the middle, doors — at the top by the opening edge (wall units at the bottom, tall ones on the opening edge). The screw places are marked on the back.')
     : ty === 'golaV' ? L('VELLO be rankenų: vienas vertikalus kanalas spintelės šone, iš fasado plokštės — kaip aukštoje UKINE_SALD_GOLA_MED.', 'VELLO handleless: one vertical channel at the cabinet\'s side, from the front board — as the tall UKINE_SALD_GOLA_MED.')
+    : ty === 'wood' ? L('Masyvo medžio L profilis (30 × 20 × 10) klijuojamas ant fasado atidaromo krašto rankomis — tarpai tarp fasadų 20 mm. Stalčiuose ir atverčiamuose — per visą plotį, duryse — atidarymo krašte (aukštose 900 mm apie 1050 nuo grindų). CNC programų nėra: rankena — brėžiniuose ir sąraše kaip rankinis darbas.', 'A solid-wood L profile (30 × 20 × 10) glued by hand on the front\'s opening edge — 20 mm between fronts. Drawers and flaps — over the full width, doors — on the opening edge (tall ones 900 mm about 1050 above the floor). No CNC programs: the handle is on the drawings and in the list as hand work.')
     : ty === 'gola' ? L('VELLO (GTV): tarp fasadų viena virš kitos — 30 mm ir C profilis, po viršumi — 35 mm ir L profilis. Šonai ir pertvaros frezuojami profilio vietoje (išpjova nuo priekinio krašto), priekinė surišimo juosta atitraukiama už profilio.',
       'VELLO (GTV): 30 mm and a C profile between fronts over each other, 35 mm and an L profile under the top. The sides and partitions are milled where a profile passes (a notch from the front edge); the front tie rail stands behind the profile.')
     : L('Rankena tik nupiešiama 3D vaizde (varnelė „Rankenos“) — fasadai negręžiami, tarpai pagal taisyklę.', 'The handle is only drawn in the 3-D view (tick "Handles") — nothing is marked on the fronts, the gaps follow the rule.');
 }
 function nvgBody(c, inf) {
-  var g = c.grip || {}, ty = /^(bar|push|edge|gola)$/.test(g.type) ? g.type : '', b = 'c.grip.', h = '<div class="nvt nvt-grip">', GR = E.R.grip || {}, r = inf && inf.r;
+  var g = c.grip || {}, ty = /^(bar|push|edge|gola|wood)$/.test(g.type) ? g.type : '', b = 'c.grip.', h = '<div class="nvt nvt-grip">', GR = E.R.grip || {}, r = inf && inf.r;
   h += nvtGrp(L('Rankenos', 'Handles'), L('kaip atidaromi fasadai', 'how the fronts open'), nvtSegF('', b + 'type', ty, NVG_TYPES()) + nvtNote(nvgNote(ty === 'gola' && g.v ? 'golaV' : ty)));
   if (ty === 'bar') h += nvtGrp(L('Rankena', 'Handle'), '', nvtSegF(L('Skylių atstumas C, mm', 'Hole spacing C, mm'), b + 'C', String(g.C || ''), [['', L('Pagal fasadą', 'By the front')]].concat((GR.bar ? GR.bar.C : [96, 128, 160, 192, 256, 320]).map(function (v) { return [String(v), String(v)]; }))));
   if (ty === 'edge') h += nvtGrp('GTV HEXA', '', nvtSegF(L('Dydis', 'Size'), b + 'C', String(g.C || ''), [['', L('Pagal fasadą', 'By the front')]].concat((GR.hexa ? GR.hexa.C : []).map(function (v) { return [String(v), 'C ' + v + ' · L ' + ((GR.hexa.L || {})[v] || '')]; }))) +
@@ -38,7 +39,7 @@ function nvgBody(c, inf) {
       'A channel of 18 mm front-board strips over the cabinet\'s full width: C — a 98 mm block (two 37 mm strips and a 62 mm back), L — 69 mm (a 37 mm strip and a 51 mm back), 19 mm deep grip. Square notches in the sides; no front tie rail (the L block takes its place).')
       : L('Aliuminiai GTV VELLO L (55,5 × 23,5) ir C (71,6 × 23,5) profiliai, laikikliai PA-MOUNT-GL-00. Šonuose — katalogo išpjovos.', 'Aluminium GTV VELLO L (55.5 × 23.5) and C (71.6 × 23.5) profiles, brackets PA-MOUNT-GL-00. Catalogue notches in the sides.')));
   if (ty && r) {   // what it gives here, from the engine
-    var hwL = (r.hardware || []).filter(function (x) { return /Rankena|HEXA|TIP-ON|VELLO/.test(x.item); }).map(function (x) { return '<li>' + esc(x.item) + ' — ' + x.qty + ' ' + esc(x.unit || '') + '</li>'; }).join('');
+    var hwL = (r.hardware || []).filter(function (x) { return /Rankena|HEXA|TIP-ON|VELLO|L rankena/.test(x.item); }).map(function (x) { return '<li>' + esc(x.item) + ' — ' + x.qty + ' ' + esc(x.unit || '') + '</li>'; }).join('');
     var wL = (r.warnings || []).filter(function (w) { return /VELLO|HEXA|rankena|Push to open|išpjov/i.test(w); }).map(function (w) { return '<li>' + esc(typeof warnTxt === 'function' ? warnTxt(w) : w) + '</li>'; }).join('');
     h += nvtGrp(L('Šiai spintelei', 'For this cabinet'), '', (hwL ? '<ul class="nvg-list">' + hwL + '</ul>' : '<p class="nv-hint">' + L('Furnitūros nepridėta.', 'No hardware added.') + '</p>') + (wL ? '<ul class="nvg-list nvg-warn">' + wL + '</ul>' : ''));
   }
@@ -64,6 +65,7 @@ function nv3Grip(q, grp, t) {
   var metal = { metalness: 0.72, roughness: 0.32 }, al = '#b4bbbf', th = t || 18;
   if (q.kind === 'bar') { var y = q.a[1], a = [q.a[0], y - 26, q.a[2]], b = [q.b[0], y - 26, q.b[2]];
     grp.add(nv3Rod(a, b, 5, '#3c4447', metal)); [a, b].forEach(function (p) { grp.add(nv3Rod(p, [p[0], y, p[2]], 4, '#565f62', metal)); }); return; }
+  if (q.kind === 'hexa' && q.wood) { metal = { metalness: 0, roughness: 0.7 }; al = '#a9764a'; }   // a solid-wood L profile (hand_patches.py)
   if (q.kind === 'hexa') { var y0 = q.mid[1], Lh = q.L, x = q.mid[0], z = q.mid[2];
     if (q.edge === 'side') { var out = q.dirX > 0 ? -1 : 1;   // dirX points from the opening edge into the door
       grp.add(nv3Box([out < 0 ? x - 3 : x, y0 - 1.5, z - Lh / 2], [3, th + 1.5, Lh], al, metal));

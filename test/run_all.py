@@ -17,7 +17,7 @@ FULL = [['align_cols.js']]
 S, ROOM, DRW = 'scratch/engine/engine.js', 'scratch/engine/room.js', 'scratch/engine/drawings.js'   # as the page runs them (tools/patched_engine.py)
 SHIPPED = [['geo_check.js', S], ['ops_check.js', S], ['clash_check.js', S], ['bottom_inside.js', S], ['ball_check.js', S], ['under_check.js', S],
            ['warn_en_check.js', S], ['drill_check.js', S], ['side_check.js', S, ROOM], ['openings_check.js', S, ROOM, DRW], ['sheet_overflow_check.js', S, ROOM, DRW],
-           ['drawings_check.js', S, ROOM, DRW, 'scratch/engine/drw'], ['round_check.js', S, ROOM, DRW, 'scratch/engine/partdrw.js'], ['grip_check.js', S], ['model_check.js', S]]
+           ['drawings_check.js', S, ROOM, DRW, 'scratch/engine/drw'], ['round_check.js', S, ROOM, DRW, 'scratch/engine/partdrw.js'], ['grip_check.js', S], ['model_check.js', S], ['hand_check.js', S]]
 
 def run(name, cmd):
     t = time.time(); p = subprocess.run(cmd, cwd=R, stdout=subprocess.PIPE, stderr=subprocess.STDOUT, text=True)

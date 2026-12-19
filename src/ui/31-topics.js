@@ -338,9 +338,10 @@ function nvtAddons(c) {
   var kind = nvtKind(c), wt = nvtWorktop(c), h = '<div class="nvt nvt-addons">';
   if (wt) h += nvtGrp(t('wtL'), '', wt, 'nvt-wt');
   if (kind === 'dish') return h + '</div>';
-  if (kind === 'normal') h += nvtGrp(t('ledT'), L('įleidžiamo profilio griovelis 16 × 8 mm, frezuojamas CNC', 'a 16 × 8 mm groove for a recessed profile, routed on the CNC'), nvtLeds(c), 'nvt-led');
+  if (kind === 'normal') h += nvtGrp(t('ledT'), L('įleidžiamo profilio griovelis 16 × 7 mm, frezuojamas CNC', 'a 16 × 7 mm groove for a recessed profile, routed on the CNC'), nvtLeds(c), 'nvt-led');
   h += nvtGrp(t('s6'), L('tik pjaunamos, be skylių — arba plokštės su jungtimis', 'cut only, no holes — or boards with joints'),
     '<p class="nv-hint nvt-lead">' + L('Detalės, kurių nėra konstrukcijoje: apdailos plokštė, papildoma lentyna, šoninė plokštė…', 'Parts that are not in the construction: a cover panel, an extra shelf, a side panel…') + '</p>' + nvtExtras(c) + nvtPlinthFit(c), 'nvt-extras');
+  h += nvtGrp(L('Rankiniai darbai', 'Hand work'), L('brėžiniuose ir sąrašuose, be CNC programų', 'on the drawings and lists, no CNC programs'), nvtHand(c), 'nvt-hand');
   return h + '</div>';
 }
 
@@ -468,3 +469,21 @@ nvTopic({ key: 'mats', order: 33, icon: nvtIcon('<path d="M12 3l9 5-9 5-9-5z"/><
 nvTopic({ key: 'addons', order: 50, icon: nvtIcon('<rect x="3.5" y="3.5" width="17" height="17" rx="2"/><path d="M12 8v8M8 12h8"/>'), label: function () { return L('Priedai', 'Add-ons'); }, applies: nvtFor('normal', 'dish', 'box'), body: function (c) { return nvtAddons(c); } });
 nvTopic({ key: 'cnc', order: 60, icon: nvtIcon('<circle cx="12" cy="12" r="7.5"/><circle cx="12" cy="12" r="2"/><path d="M12 2v4M12 18v4M2 12h4M18 12h4"/>'), label: function () { return L('Gręžimas', 'Drilling'); }, applies: nvtFor('normal'), body: function (c) { return nvtCnc(c); } });
 nvTopic({ key: 'review', order: 34, icon: nvtIcon('<circle cx="12" cy="12" r="8.5"/><path d="M8 12.5l3 3 5-6"/>'), label: function () { return L('Peržiūra', 'Review'); }, body: function (c, inf) { return nvtReview(c, inf); } });
+
+/* rankiniai darbai (hand_patches.py, docs/HAND.md): extras from the designer's sheet made with hand tools — a row in the lists
+   and drawings, a note on the named part; never a CNC program */
+function nvtHand(c) {
+  var rows = (c.hand || []).map(function (q, i) { var b = 'c.hand.' + i + '.';
+    return '<div class="nv-fields nvt-hrow">' + fT(L('Darbas', 'Job'), b + 'what', q.what || '', '', 'grow') + fN(L('Kiekis', 'Qty'), b + 'qty', q.qty || 1, 's') +
+      fT(L('Detalė (nebūtina)', 'Part (optional)'), b + 'part', q.part || '', '', 's') +
+      '<button type="button" class="nv-btn sm ghost" data-nvhand="rm" data-i="' + i + '" title="' + L('Pašalinti', 'Remove') + '">×</button></div>'; }).join('');
+  return '<p class="nv-hint nvt-lead">' + L('Pvz.: 45° nuožula pjūklu, išpjova rozetei Ø68, frezuota rankena rankiniu frezeriu. Detalė — pavadinimas arba vaidmuo (KAIRE, DESINE, DURYS…).', 'E.g. a 45° mitre on the saw, a Ø68 socket cut-out, a handle milled with a hand router. Part — a name or role (KAIRE, DESINE, DURYS…).') + '</p>' + rows +
+    '<div class="nvt-acts"><button type="button" class="nv-btn sm" data-nvhand="add">+ ' + L('Rankinis darbas', 'Hand job') + '</button></div>';
+}
+app.addEventListener('click', function (e) {
+  var bt = e.target && e.target.closest && e.target.closest('[data-nvhand]'); if (!bt) return;
+  var c = cur(); if (!c) return; c.hand = c.hand || [];
+  if (bt.getAttribute('data-nvhand') === 'add') c.hand.push({ what:'', qty:1, part:'' }); else c.hand.splice(+bt.getAttribute('data-i'), 1);
+  if (!c.hand.length) delete c.hand;
+  save(); render();
+});
