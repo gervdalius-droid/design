@@ -81,5 +81,16 @@ if (E.newCabinet) {
 const rf = E.buildCabinet(mk({ W: 600, H: 720, D: 560, sections: [E.newSection('doors')], hand: [{ what: 'Frezuota rankena', part: 'FASADAS' }] }), 0, 'T');
 ok(rf.panels.some(p => p.role === 'DURYS' && /RANKINIS DARBAS: Frezuota rankena/.test(p.note || '')) && !rf.warnings.some(w => /nerasta/.test(w)), 'FASADAS: doors get the note');
 
+// 8. skydų siena: panels in a grid, glued, cut-outs drawn, no programs
+const pw = E.panelWall({ W: 2400, H: 1200, cols: 3, rows: [400, 780], mat: 'MDF', mitre: { L: true, R: true }, cuts: [{ what: 'rozetė', x: 150, z: 500, w: 70, h: 70 }, { what: 'šviestuvas', x: 780, z: 700, w: 60, h: 60 }] });
+const rp = E.buildCabinet(pw, 0, 'T');
+ok(rp.panels.length === 6 && rp.panels.every(p => p.noCnc && E.programs(p).files.length === 0), 'panel wall: 6 panels, no programs');
+ok(rp.panels.every(p => p.T === 18) && rp.panels.filter(p => Math.round(p.W) === 400).length === 3 && rp.panels.filter(p => Math.round(p.W) === 780).length === 3, 'panel wall: rows 400 + 780 (+20 joint = 1200)');
+ok(hwOf(rp, /^Rankinis darbas: 45° nuožula/)[0].qty === 4 && hwOf(rp, /išpjova — rozetė 70×70/).length === 1 && hwOf(rp, /^Montažiniai klijai/).length === 1, 'panel wall: mitre, cut-out and glue rows');
+ok(rp.warnings.some(w => /šviestuvas.*kerta skydų sandūrą/.test(w)) && !rp.warnings.some(w => /rozetė.*kerta/.test(w)), 'panel wall: a cut-out over a joint is warned about, one inside a panel is not');
+ok(pw.box.model.items[3].ops.length === 1 && pw.box.model.items[3].ops[0].k === 'cut', 'panel wall: the socket is drawn on its panel');
+const pw2 = E.panelWall({ W: 2000, H: 1000, cols: [500, 500, 900], rows: 1, joint: 0 });
+ok(pw2.panelWall.cols.join() === '500,500,1000', 'panel wall: the last column takes what is left — ' + pw2.panelWall.cols);
+
 console.log(bad ? bad + ' failed' : 'hand_check: all passed');
 process.exit(bad ? 1 : 0);

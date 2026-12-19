@@ -13,11 +13,63 @@
 #   c.hang === true on a floor unit        a wall-hung unit (vanity, TV base): fixed with mounting angles (R.hang)
 # Every one of these goes through handWork(c, r) in the engine's api.buildCabinet, after the cabinet is built.
 
-HAND_FN = r'''/* rankiniai darbai (hand_patches.py): designer extras made by hand — on the drawings and lists, never a CNC program */
+HAND_FN = r'''/* skydų siena (hand_patches.py): a panelled wall or headboard as a free model — panels in rows and columns with joints,
+   cut-outs (sockets, wall lights) drawn on the panels; glued to the wall, mitres on the saw, cut-outs by hand: never a CNC program.
+   o = { name, W, H, T (18), joint (20; 0 = butt), cols (n or [widths]), rows (n or [heights, from the floor up]), mat, edge,
+         mitre:{ L, R, T, B } (true = that outer edge 45° on the saw), cuts:[{ what, x, z, w, h }] (from the wall's low left corner) } */
+function panelWall(o) {
+  o = o || {}; var W = +o.W || 1200, H = +o.H || 1200, T = +o.T || 18, J = o.joint == null || o.joint === '' ? R.panelWall.joint : Math.max(0, +o.joint || 0);
+  var split = function (tot, s) {   // n equal parts, or the given sizes (the last one takes what is left when they do not add up)
+    if (Array.isArray(s) && s.length) { var v = s.map(function (x) { return Math.max(0, +x || 0); }), sum = v.reduce(function (a, x) { return a + x; }, 0) + J * (v.length - 1);
+      if (Math.abs(sum - tot) > 0.5) v[v.length - 1] = Math.max(0, v[v.length - 1] + tot - sum); return v; }
+    var n = Math.max(1, Math.round(+s || 1)); return Array.apply(null, Array(n)).map(function () { return (tot - J * (n - 1)) / n; });
+  };
+  var cw = split(W, o.cols), rh = split(H, o.rows), items = [], k = 0, z = 0, mit = o.mitre || {};
+  rh.forEach(function (h, ri) { var x = 0;
+    cw.forEach(function (w, ci) { k++;
+      var it = { id:'P' + k, name:'SKYDAS ' + (ri + 1) + '-' + (ci + 1), role:'other', ax:1, T:String(T), at:'lo',
+        a:{ x0:String(Math.round(x * 10) / 10), x1:String(Math.round((x + w) * 10) / 10), y0:'0', z0:String(Math.round(z * 10) / 10), z1:String(Math.round((z + h) * 10) / 10) },
+        mat:'fac', adj:false, ops:[], pw:{ r:ri, c:ci, L:ci === 0 && !!mit.L, R:ci === cw.length - 1 && !!mit.R, B:ri === 0 && !!mit.B, T:ri === rh.length - 1 && !!mit.T } };
+      (o.cuts || []).forEach(function (q, n) {   // a cut-out drawn on the panel it lies in (in the panel's own axes: x along, z up)
+        var cx = +q.x - x, cz = +q.z - z;
+        if (cx >= 0 && cz >= 0 && cx + (+q.w) <= w && cz + (+q.h) <= h) it.ops.push({ id:'c' + (n + 1), k:'cut', x:String(cx), y:String(cz), w:String(+q.w), h:String(+q.h), what:q.what || '' });
+      });
+      items.push(it); x += w + J; });
+    z += h + J; });
+  var c = { v:1, kind:'box', type:'PASTATOMOS', name:o.name || 'Skydų siena', W:W, H:H, D:T, thick:T, legH:0, cols:1, dishwasher:false,
+    mat:{ carc:o.mat || '', facade:o.mat || '', back:'' }, edge:{ carc:o.edge || '', facade:o.edge || '' },
+    cnc:{ joinery:'none', back:'none', top:'rails', legs:false, topOverFacade:false, facadeT:T }, sections:[],
+    box:{ vars:[], model:{ items:items, fronts:[] } },
+    panelWall:{ W:W, H:H, T:T, joint:J, cols:cw, rows:rh, mitre:{ L:!!mit.L, R:!!mit.R, T:!!mit.T, B:!!mit.B }, cuts:(o.cuts || []).map(function (q) { return Object.assign({}, q); }) } };
+  return c;
+}
+/* a panel wall's parts: every panel is glued to the wall, cut on the saw — the hand rows and notes, no programs */
+function panelWallWork(c, r, add, warn) {
+  var P = c.panelWall, its = {}; ((c.box && c.box.model && c.box.model.items) || []).forEach(function (it) { its[it.id] = it; });
+  var nP = 0, nM = 0;
+  r.panels.forEach(function (p) {
+    var id = String(p.key || p.name || '').match(/(?:^|_)(P\d+)(?:_|$)/), it = id && its[id[1]]; p.noCnc = true; nP++;
+    var notes = ['klijuojama ant sienos'];
+    if (it && it.pw) { var e = ['L', 'R', 'B', 'T'].filter(function (s) { return it.pw[s]; }); if (e.length) { nM += e.length; notes.push('45° nuožula pjūklu: ' + e.map(function (s) { return { L:'kairė', R:'dešinė', B:'apačia', T:'viršus' }[s]; }).join(', ')); } }
+    if (it && it.ops && it.ops.length) notes.push('išpjovos rankomis: ' + it.ops.filter(function (q) { return q.k === 'cut'; }).map(function (q) { return (q.what || 'išpjova') + ' ' + num(+q.w) + '×' + num(+q.h); }).join(', '));
+    p.note = (p.note ? p.note + '; ' : '') + notes.join('; ');
+  });
+  add('Rankinis darbas: skydai klijuojami ant sienos', nP, 'vnt.');
+  if (nM) add('Rankinis darbas: 45° nuožula pjūklu (skydų briaunos)', nM, 'vnt.');
+  (P.cuts || []).forEach(function (q) {
+    var inOne = ((c.box && c.box.model && c.box.model.items) || []).some(function (it) { return (it.ops || []).some(function (o) { return o.k === 'cut' && o.what === (q.what || '') && +o.w === +q.w && +o.h === +q.h; }); });
+    add('Rankinis darbas: išpjova — ' + (q.what || 'išpjova') + ' ' + num(+q.w) + '×' + num(+q.h), 1, 'vnt.');
+    if (!inOne) warn.push('Skydų siena: išpjova „' + (q.what || '') + '“ kerta skydų sandūrą — brėžinyje nepažymėta, daroma vietoje');
+  });
+  add('Montažiniai klijai (skydams)', Math.max(1, Math.ceil(P.W * P.H / 1e6 / R.panelWall.glueM2)), 'tūb.');
+  r.warnings = (r.warnings || []).filter(function (w) { return !/jungt|ekscentrik|konfirmat|nesiremia|pirmą gaminį/i.test(w); });   // glued, not joined
+}
+/* rankiniai darbai (hand_patches.py): designer extras made by hand — on the drawings and lists, never a CNC program */
 function handWork(c, r) {
   if (!r || !r.panels) return r;
   var hw = r.hardware || (r.hardware = []), warn = r.warnings || (r.warnings = []);
   var add = function (item, qty, unit) { var o = hw.filter(function (h) { return h.item === item && h.unit === unit; })[0]; if (o) o.qty += qty; else hw.push({ item:item, qty:qty, unit:unit }); };
+  if (c.panelWall && c.kind === 'box') panelWallWork(c, r, add, warn);
   (c.hand || []).forEach(function (q) {
     if (!q || !String(q.what || '').trim()) return;
     var what = String(q.what).trim(), qty = +q.qty > 0 ? +q.qty : 1;
@@ -70,6 +122,7 @@ GRIP_WOOD = r'''      if (gT === 'wood') {   /* a solid-wood L profile glued on 
 '''
 
 PATCHES = [
+    ('engine', "newSection:newSection,", "newSection:newSection, panelWall:panelWall,"),
     ('engine', "  led: { w:16, depth:8, from:30, end:20 },", "  led: { w:16, depth:7, from:30, end:20 },   // the workshop's LED profile is 16 × 7 (Dec 2026)"),
     ('engine', "function programs(p) {\n", HAND_FN + "function programs(p) {\n  if (p.noCnc) return { files:[], warnings:[] };   // bought or made by hand (hand_patches.py)\n"),
     ('engine', "            buildCabinet:function (c, idx, pn) { var r = buildCabinet(c, idx, pn);", "            buildCabinet:function (c, idx, pn) { var r = handWork(c, buildCabinet(c, idx, pn));"),
@@ -85,6 +138,8 @@ PATCHES = [
     ('app', "  if (gT_ === 'edge' && fv('mid') == null) gp = GRp.edgeGap;\n",
             "  if (gT_ === 'edge' && fv('mid') == null) gp = GRp.edgeGap;\n  if (gT_ === 'wood' && fv('mid') == null) gp = (GRp.wood || { gap:20 }).gap;\n"),
 ]
+
+PATCHES.append(('engine', "}, hang: { item:", "}, panelWall: { joint:20, glueM2:1.5 }, hang: { item:"))
 
 # the new sentences in English (wTxt)
 import json as _json

@@ -12,3 +12,17 @@ Engine: `hand_patches.py` (`handWork(c, r)` runs on every cabinet in `api.buildC
 | `c.grip.type = 'wood'` | solid-wood L profile 30×20×10 on each front's opening edge, **20 mm** between fronts (`R.grip.wood`); drawers and flaps the full width, doors the opening edge (tall doors 900 mm about 1050 above the floor, or `c.grip.C`); a note on each front, a `Rankinis darbas: masyvo L rankena … L=…` row; no marks, no programs; drawn in 3-D in wood; on free constructions (`c.kind` box) too, per front |
 | a front whose material says `VEIDROD`, `STIKL`, `MIRROR` or `GLASS` | `p.noCnc` — no program; a row `Užsakyti: <material> fasadas rėmelyje W×H`; a note; a warning to check the hinges with the frame supplier |
 | `c.hang === true` on a floor unit (not `PAKABINAMOS`) | `Tvirtinimo kampai (pakabinamam baldui)` ×2, ×3 over 900 mm (`R.hang`) |
+
+## Skydų siena (panel wall)
+
+A panelled wall or headboard (interior designers' sheets K, A1, children's rooms). New cabinet → *Laisvas modeliavimas* →
+**Skydų siena**, or `E.panelWall({ name, W, H, T, joint, cols, rows, mat, edge, mitre:{L,R,T,B}, cuts:[{what,x,z,w,h}] })`.
+- `cols` / `rows`: a number (equal panels) or sizes (the last one takes what is left); rows from the floor up; `joint` 20 mm
+  by default (`R.panelWall.joint`), 0 = butt.
+- It is a free model (`c.kind` box) of front-material boards across the wall; `c.panelWall` keeps the settings and the
+  topic *Skydų siena* (`src/ui/76-panelwall.js`) rebuilds the panels when a field changes. One material: carcass = front.
+- Cut-outs are drawn on the panel they lie in (shape step `cut`); one over a joint is warned about and only listed.
+- `panelWallWork` (in `handWork`): every panel `noCnc`, note "klijuojama ant sienos" + its mitres and cut-outs; rows
+  *Rankinis darbas: skydai klijuojami ant sienos*, *45° nuožula pjūklu*, *išpjova — …*, and *Montažiniai klijai* (1 tube per
+  `R.panelWall.glueM2` m²). Joint warnings of a free model are dropped (glued, not joined).
+- Tests: `test/engine/hand_check.js` §8, `test/ui/panelwall_test.py`.
