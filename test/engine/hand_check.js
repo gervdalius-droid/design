@@ -77,5 +77,9 @@ if (E.newCabinet) {
   } catch (e) { ok(false, 'box: ' + e.message); }
 }
 
+// 7. part 'FASADAS' means every front: doors get the note too
+const rf = E.buildCabinet(mk({ W: 600, H: 720, D: 560, sections: [E.newSection('doors')], hand: [{ what: 'Frezuota rankena', part: 'FASADAS' }] }), 0, 'T');
+ok(rf.panels.some(p => p.role === 'DURYS' && /RANKINIS DARBAS: Frezuota rankena/.test(p.note || '')) && !rf.warnings.some(w => /nerasta/.test(w)), 'FASADAS: doors get the note');
+
 console.log(bad ? bad + ' failed' : 'hand_check: all passed');
 process.exit(bad ? 1 : 0);

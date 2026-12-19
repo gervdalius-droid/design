@@ -22,8 +22,8 @@ function handWork(c, r) {
     if (!q || !String(q.what || '').trim()) return;
     var what = String(q.what).trim(), qty = +q.qty > 0 ? +q.qty : 1;
     add(q.buy ? what : 'Rankinis darbas: ' + what, qty, q.unit || 'vnt.');   // buy: a bought item (a hanging rail, a socket) in the hardware list as it is
-    if (q.part) { var k = String(q.part).toUpperCase(), n = 0;
-      r.panels.forEach(function (p) { if (String(p.name || '').toUpperCase().indexOf(k) >= 0 || String(p.short || '').toUpperCase() === k || p.role === k) { p.note = (p.note ? p.note + '; ' : '') + 'RANKINIS DARBAS: ' + what; n++; } });
+    if (q.part) { var k = String(q.part).toUpperCase(), n = 0, anyFront = /^(FASADA[SI]|FRONTS?)$/.test(k);   // „FASADAS“ = every front of the cabinet (doors and drawer fronts alike)
+      r.panels.forEach(function (p) { if ((anyFront && (p.role === 'FASADAS' || p.role === 'DURYS')) || String(p.name || '').toUpperCase().indexOf(k) >= 0 || String(p.short || '').toUpperCase() === k || p.role === k) { p.note = (p.note ? p.note + '; ' : '') + 'RANKINIS DARBAS: ' + what; n++; } });
       if (!n) warn.push('Rankinis darbas „' + what + '“: detalės „' + q.part + '“ nerasta — darbas tik sąraše'); }
   });
   /* the wooden L handle on a construction's fronts (c.kind 'box': the cabinet handle block does not run there) */
