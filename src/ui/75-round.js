@@ -1,7 +1,7 @@
 /* =====================================================================
    75-round.js — a rounded end (Dec 2026; round_patches.py has the engine, the views and the drawings): an open end unit whose top,
    bottom and shelves are a quarter round seen from above, as the customer's kitchen has at the end of a row.
-     · two presets: a wall one (330 × 720 × 330 — a full quarter round) and a base one (300 × 820 × 560 — R300 at the front corner,
+     · two presets: a wall one (330 × 720 × 330 — a full quarter round) and a base one (300 × 820 × 555 — R300 at the front corner,
        as tall as a base cabinet on 100 mm legs: a construction has none); both rounded on the right, open there, fixed shelves
      · the Shape group in a construction's Size topic: square, or the front corner on the left or the right rounded, and its radius.
        Rounding a side switches off the boards the curve would cut (that side and the front) and remembers them: square again, or
@@ -11,7 +11,7 @@ T.lt.pRoundW = 'Apvali galinė lentyna'; T.en.pRoundW = 'Rounded end shelf';
 T.lt.pRoundB = 'Apvali galinė lentyna'; T.en.pRoundB = 'Rounded end shelf';
 var NR_PRE = [
   { k: 'pRoundW', type: 'PAKABINAMOS', W: 330, H: 720, D: 330, box: true, secs: [], round: 'R', n: 2, group: 1 },
-  { k: 'pRoundB', type: 'PASTATOMOS', W: 300, H: 820, D: 560, box: true, secs: [], round: 'R', n: 2, group: 0 }
+  { k: 'pRoundB', type: 'PASTATOMOS', W: 300, H: 820, D: 555, box: true, secs: [], round: 'R', n: 2, group: 0 }
 ];
 NR_PRE.forEach(function (p) { PRESETS.push(p); var g = NVH_GROUPS[p.group]; if (g) g.ids.push(PRESETS.length - 1); });
 Object.assign(NVH_DESC, {

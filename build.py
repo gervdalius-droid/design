@@ -351,6 +351,8 @@ from round_patches import PATCHES as ROUND_PATCHES   # a rounded end: lying boar
 PATCHES = PATCHES + ROUND_PATCHES
 from grip_patches import PATCHES as GRIP_PATCHES   # handles: screwed, push to open, HEXA on the edge, VELLO profiles (c.grip, docs/GRIPS.md)
 PATCHES = PATCHES + GRIP_PATCHES
+from depth_patches import PATCHES as DEPTH_PATCHES   # standing cabinets 555 deep by default
+PATCHES = PATCHES + DEPTH_PATCHES
 from model_patches import PATCHES as MODEL_PATCHES   # the free model: boards drawn in 3-D, faces as formulas (c.box.model, docs/MODEL.md)
 PATCHES = PATCHES + MODEL_PATCHES
 

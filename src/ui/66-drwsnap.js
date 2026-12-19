@@ -33,7 +33,7 @@ function nvdHinges(m, root, expOff, W, mid) {
 function nvdDraw(c, r, box) {
   var T = NV3.T, MC = function (name, d) { return window.DBFront && window.DBFront.matColor ? window.DBFront.matColor(name, d) : d; };
   var isFront = function (p) { return p.role === 'FASADAS' || p.role === 'DURYS'; };
-  var D = num(c.D) || 560, W = num(c.dishwasher ? c.dishWidth : c.W) || 600, H = num(c.H) || 720, ext = [W, D, H], mid = [W / 2, D / 2, H / 2];
+  var D = num(c.D) || 555, W = num(c.dishwasher ? c.dishWidth : c.W) || 600, H = num(c.H) || 720, ext = [W, D, H], mid = [W / 2, D / 2, H / 2];
   var expOff = function (cen) { return [0, 1, 2].map(function (i) { return Math.max(-1, Math.min(1, (cen[i] - mid[i]) / Math.max(1, ext[i] / 2))) * Math.max(130, Math.max(W, H, D) * 0.09); }); };   // as nv3Build pulls the boards apart
   var root = new T.Group(); root.rotation.x = -Math.PI / 2; var anchors = {};
   /* the carcass, pulled apart, with its joints and connectors */
