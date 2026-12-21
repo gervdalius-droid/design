@@ -355,6 +355,8 @@ from depth_patches import PATCHES as DEPTH_PATCHES   # standing cabinets 555 dee
 PATCHES = PATCHES + DEPTH_PATCHES
 from hang_patches import PATCHES as HANG_PATCHES   # hanging: top and bottom between the sides, plaušas back
 PATCHES = PATCHES + HANG_PATCHES
+from rebate_patches import PATCHES as REBATE_PATCHES   # įfrezuojamas plaušas (in a rebate)
+PATCHES = PATCHES + REBATE_PATCHES
 from model_patches import PATCHES as MODEL_PATCHES   # the free model: boards drawn in 3-D, faces as formulas (c.box.model, docs/MODEL.md)
 PATCHES = PATCHES + MODEL_PATCHES
 from hand_patches import PATCHES as HAND_PATCHES   # rankiniai darbai: designer extras made by hand, the wooden L handle, glass fronts, wall-hung units (docs/HAND.md)
