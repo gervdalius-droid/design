@@ -25,7 +25,7 @@ def main():
         a, b = os.path.join(R, f), os.path.join(dst, f)
         if not os.path.isfile(b): sys.exit('deploy.py: %s is missing on the site' % b)
         if sha(a) != sha(b): print('NOTE  %s differs from the copy here — the site changed it; run tools/sync_legacy.py and the tests before trusting this build' % f)
-    for f in ('notices.js', 'project-lock.js', 'back.js'):
+    for f in ('notices.js', 'project-lock.js', 'back.js', 'tutorial.js'):
         a, b = os.path.join(R, 'shared', f), os.path.join(app, 'hub', 'shared', f)
         if not os.path.isfile(b): sys.exit('deploy.py: %s is missing on the site' % b)
         if sha(a) != sha(b): print('NOTE  hub/shared/%s differs from the copy here (the page will load the site\'s)' % f)

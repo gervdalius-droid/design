@@ -378,8 +378,8 @@ def main():
     # (copies next to the page so it also runs outside app.dedesbaldai.lt; tools/sync_legacy.py refreshes them)
     viewer = '--viewer' in sys.argv   # builder/viewer.html: the 3-D view alone for ShopFlow's assembly station (src/ui/95-viewer.js) —
     if not viewer:                    # no sign-in, no cloud, no locks; nothing it is shown is ever saved (localStorage writes are dropped)
-        js += ''.join('<script src="%s"%s></script>\n' % (s, ' defer' if 'notices' in s else '') for s in
-                      ['workshop-auth.js', shared + 'notices.js', 'cloud.js', shared + 'project-lock.js', 'locks.js', shared + 'back.js', shared + 'matpick.js', shared + 'kainynas.js'])
+        js += ''.join('<script src="%s"%s></script>\n' % (s, ' defer' if 'notices' in s or 'tutorial' in s else '') for s in
+                      ['workshop-auth.js', shared + 'notices.js', 'cloud.js', shared + 'project-lock.js', 'locks.js', shared + 'back.js', shared + 'matpick.js', shared + 'kainynas.js', shared + 'tutorial.js'])
     else:
         head = ('<script>window.NV_VIEWER = true; document.documentElement.classList.add("nvv");\n'
                 '(function () { var ls; try { ls = window.localStorage; } catch (e) { return; } if (!ls) return; var P = Storage.prototype, set = P.setItem, rem = P.removeItem, clr = P.clear;\n'
