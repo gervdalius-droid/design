@@ -7,6 +7,7 @@ window.__nv = {
   go: nvGo, undo: nvUndo, redo: nvRedo, render: function () { render(); },
   S: S, cur: cur, info: function () { return S._info; },
   build: function () { return buildProjectAll(); },
+  simpleSheets: function (only) { return nvmSimple(only == null ? 'all' : only); },   // the plain assembly drawings (src/lib/asmdraw.js)
   drwHandoff: function () { return nvmDrwHandoff(buildProjectAll()); }, projHandoff: function () { return nvmProjHandoff(); },
   hwHandoff: function () { return nvmHwHandoff(); },   // the fittings that go to ShopFlow's pick list with the project (60-make.js)   // the drawing sheets that go to ShopFlow with the project (60-make.js)
   topics: function () { return typeof NVTOPICS !== 'undefined' ? NVTOPICS : []; },

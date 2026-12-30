@@ -10822,6 +10822,310 @@ var api = { kit:kit, iconSvg:iconSvg, hwKind:hwKind, hwText:hwText, unitText:uni
 if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.DBDraw = api;
 })(typeof window !== 'undefined' ? window : this);
 </script>
+<script>/* asmdraw.js — "Paprasti" assembly drawings: one A4 landscape sheet per cabinet, for the person who puts it together.
+   What is on a sheet is what is needed at the bench, in the order of the work, and nothing else:
+     1 Korpusas   the carcass pulled apart — part numbers, where every screw goes, which edges are banded
+     2 Lentynos / Stalčiai   clear heights between the shelves; one drawer pulled apart
+     3 Fasadai    which front goes where, its gaps to the carcass, the hinge side
+     parts by step under the same names as on the labels, and the fittings to take, by step
+   Left out on purpose (they are in the full set and the parts list): materials, edge codes, side view, plinth and worktop on
+   every cabinet, scale, projection sign. What is fitted on site — worktop, plinths, loose panels — is on the first sheet.
+   Uses drawings.js (window.DBDraw) for the solids and their hidden-surface order. Never changes parts or programs. */
+(function (root) {
+"use strict";
+var DR = root.DBDraw || (typeof require === 'function' ? require('./drawings.js') : null);
+var W = 297, H = 210, MG = 8, FONT = 'Arial, Helvetica, sans-serif';
+var C = { ink:'#1b201d', soft:'#5d6662', hair:'#c9cfcb', band:'#1f9d55', fix:'#d9691a', gap:'#c62828', front:'#ecdcc0', back:'#e6dcc6', metal:'#cdd3d6', top:'#d9cdb8' };
+var TX = {
+  lt:{ carc:'Korpusas', shelf:'Lentynos', drawer:'Stalčiai', fronts:'Fasadai', parts:'Detalės', fit:'Furnitūra', name:'Detalė', size:'Matmenys, mm', whd:'plotis × aukštis × gylis, mm', band:'laminuota briauna', screw:'konfirmatas', cam:'ekscentrikas', dowel:'kaištis', diag:'Įstrižainės lygios:', gaps:'Raudona: tarpas iki korpuso krašto; + išsikiša už krašto', hinge:'lankstas', noBox:'nėra dėžės detalių — patikrinti', over:'Bendras vaizdas', wall:'siena', site:'Montuojama vietoje', cabs:'Spintelės', cabName:'Spintelė', where:'Vieta', legH:'Kojelės', wt:'Stalviršis', pcs:'vnt.', each:'po', noFit:'Furnitūros nėra', cont:'tęsinys' },
+  en:{ carc:'Carcass', shelf:'Shelves', drawer:'Drawers', fronts:'Fronts', parts:'Parts', fit:'Fittings', name:'Part', size:'Size, mm', whd:'width × height × depth, mm', band:'banded edge', screw:'confirmat', cam:'cam lock', dowel:'dowel', diag:'Diagonals equal:', gaps:'Red: gap to the carcass edge; + stands out past it', hinge:'hinge', noBox:'no drawer box parts — check', over:'Overview', wall:'wall', site:'Fitted on site', cabs:'Cabinets', cabName:'Cabinet', where:'Where', legH:'Legs', wt:'Worktop', pcs:'pcs', each:'each', noFit:'No fittings', cont:'continued' }
+};
+var L = TX.lt, lang = 'lt';
+
+/* ---------------------------------------------------------------- small helpers (sheet units = mm on A4) */
+function esc(s) { return String(s == null ? '' : s).replace(/&/g, '&amp;').replace(/</g, '&lt;').replace(/>/g, '&gt;').replace(/"/g, '&quot;'); }
+function f2(v) { return String(Math.round(v * 100) / 100); }
+function nm(v) { v = Math.round(v * 10) / 10; return String(v).replace('.', ','); }
+function tw(s, z, b) { return String(s).length * z * (b ? 0.6 : 0.55); }
+function dot(a, b) { return a[0] * b[0] + a[1] * b[1] + a[2] * b[2]; }
+function T(x, y, s, z, o) { o = o || {}; return '<text x="' + f2(x) + '" y="' + f2(y) + '" font-size="' + f2(z) + '" fill="' + (o.fill || C.ink) + '"' + (o.a ? ' text-anchor="' + o.a + '"' : '') + (o.b ? ' font-weight="700"' : '') + (o.rot ? ' transform="rotate(' + f2(o.rot) + ' ' + f2(x) + ' ' + f2(y) + ')"' : '') + (o.halo ? ' stroke="#fff" stroke-width="0.9" paint-order="stroke" stroke-linejoin="round"' : '') + '>' + esc(s) + '</text>'; }
+function LN(a, b, w, col, dash) { return '<line x1="' + f2(a[0]) + '" y1="' + f2(a[1]) + '" x2="' + f2(b[0]) + '" y2="' + f2(b[1]) + '" stroke="' + (col || C.ink) + '" stroke-width="' + f2(w) + '"' + (dash ? ' stroke-dasharray="' + dash + '"' : '') + ' stroke-linecap="round"/>'; }
+function RC(x, y, w, h, o) { o = o || {}; return '<rect x="' + f2(x) + '" y="' + f2(y) + '" width="' + f2(Math.max(0, w)) + '" height="' + f2(Math.max(0, h)) + '" fill="' + (o.fill || 'none') + '" stroke="' + (o.st || 'none') + '" stroke-width="' + f2(o.w || 0.2) + '"' + (o.dash ? ' stroke-dasharray="' + o.dash + '"' : '') + (o.r ? ' rx="' + o.r + '"' : '') + '/>'; }
+function PG(pts, fill, st, w) { return '<polygon points="' + pts.map(function (p) { return f2(p[0]) + ',' + f2(p[1]); }).join(' ') + '" fill="' + fill + '" stroke="' + (st || C.ink) + '" stroke-width="' + f2(w || 0.2) + '" stroke-linejoin="round"/>'; }
+function ball(c, n, r) { r = r || 3.1; n = String(n); return '<circle cx="' + f2(c[0]) + '" cy="' + f2(c[1]) + '" r="' + f2(r) + '" fill="#fff" stroke="' + C.ink + '" stroke-width="0.35"/>' + T(c[0], c[1] + r * 0.42, n, r * (n.length > 1 ? 1.05 : 1.2), { a:'middle', b:true }); }
+function step(x, y, n, title) { return RC(x, y - 4.6, 6, 6, { fill:C.ink, r:1 }) + T(x + 3, y - 0.1, String(n), 4.4, { a:'middle', b:true, fill:'#fff' }) + T(x + 8, y, title, 4.4, { b:true }); }
+function fitText(s, w, z, b) { s = String(s || ''); while (s.length > 2 && tw(s, z, b) > w) s = s.slice(0, -2) + '…'; return s; }
+/* a dimension between sheet points a and b, off the part along nr; small ends, the figure on a white halo */
+function DM(a, b, nr, off, s, o) {
+  o = o || {}; var z = o.z || 3, col = o.col || C.ink, A = [a[0] + nr[0] * off, a[1] + nr[1] * off], B = [b[0] + nr[0] * off, b[1] + nr[1] * off], len = Math.hypot(B[0] - A[0], B[1] - A[1]); if (len < 0.2) return '';
+  var out = off ? LN([a[0] + nr[0] * 0.8, a[1] + nr[1] * 0.8], [A[0] + nr[0], A[1] + nr[1]], 0.12, C.soft) + LN([b[0] + nr[0] * 0.8, b[1] + nr[1] * 0.8], [B[0] + nr[0], B[1] + nr[1]], 0.12, C.soft) : '';
+  out += LN(A, B, 0.2, col); [A, B].forEach(function (p) { out += LN([p[0] - 0.8, p[1] + 0.8], [p[0] + 0.8, p[1] - 0.8], 0.35, col); });
+  var m = [(A[0] + B[0]) / 2, (A[1] + B[1]) / 2], vert = Math.abs(B[1] - A[1]) > Math.abs(B[0] - A[0]), w = tw(s, z);
+  if (vert) return out + (w + 1 < len ? T(m[0] - 0.9, m[1], s, z, { a:'middle', rot:-90, halo:true, fill:col, b:o.b }) : T(m[0] + (nr[0] < 0 ? -1.4 : 1.4), m[1] + z * 0.35, s, z, { a:nr[0] < 0 ? 'end' : 'start', halo:true, fill:col, b:o.b }));
+  return out + T(m[0], m[1] - 0.9 - (w + 1 < len ? 0 : (o.lift || 0)), s, z, { a:'middle', halo:true, fill:col, b:o.b });
+}
+function bounds(bx) { var b = [[1e9, -1e9], [1e9, -1e9], [1e9, -1e9]]; bx.forEach(function (x) { for (var k = 0; k < 3; k++) { b[k][0] = Math.min(b[k][0], x.e[k][0]); b[k][1] = Math.max(b[k][1], x.e[k][1]); } }); return b; }
+function picBox(order) { var b = [1e9, -1e9, 1e9, -1e9]; order.forEach(function (x) { if (!isFinite(x.bb[0])) return; b[0] = Math.min(b[0], x.bb[0]); b[1] = Math.max(b[1], x.bb[1]); b[2] = Math.min(b[2], x.bb[2]); b[3] = Math.max(b[3], x.bb[3]); }); return b; }
+function place(pb, x, y, w, h, maxS, atTop) { var s = Math.min(w / Math.max(1, pb[1] - pb[0]), h / Math.max(1, pb[3] - pb[2]), maxS || 1), ox = x + w / 2 - (pb[0] + pb[1]) / 2 * s, oy = atTop ? y + pb[3] * s : y + h / 2 + (pb[2] + pb[3]) / 2 * s; return { s:s, m:function (q) { return [ox + q[0] * s, oy - q[1] * s]; } }; }
+function isFr(p) { return p.role === 'FASADAS' || p.role === 'DURYS'; }
+
+/* ---------------------------------------------------------------- solids */
+var ISO = [0.5, 0.8, -0.46];   // from the front, left and above
+function fillOf(b) { if (b.fit) return C.metal; if (b.leg) return C.metal; if (b.front) return C.front; if (b.p && (b.p.role === 'PLAUSAS' || b.p.T < 6)) return C.back; return '#ffffff'; }
+function shade(hex, k) { return '#' + [1, 3, 5].map(function (i) { var v = Math.round(parseInt(hex.slice(i, i + 2), 16) * k); return (v < 16 ? '0' : '') + v.toString(16); }).join(''); }
+function bandNormals(p) {   // outward directions of the part's banded edges
+  var q = p.place, eb = p.eb || {}, neg = function (v) { return [-v[0], -v[1], -v[2]]; }, out = [];
+  if (eb.x0) out.push(neg(q.u)); if (eb.x1) out.push(q.u); if (eb.y0) out.push(neg(q.v)); if (eb.y1) out.push(q.v); return out; }
+function draw(order, m, o) {
+  o = o || {}; var out = o.under || '', lw = o.lw || 0.22;
+  order.forEach(function (b, i) {
+    if (o.before && o.before[i]) out += o.before[i];
+    if (b.p) out += '<g data-p="' + esc(b.p.name) + '">';   // the panel's name: ShopFlow's assembly station highlights it
+    var bands = o.bands && b.p && !b.front && !b.p.drawerOf ? bandNormals(b.p) : [];
+    b.faces.forEach(function (f) {
+      var base = fillOf(b), k = b.polys ? 0.82 + 0.18 * Math.max(0, f.n[2] * 0.7 - f.n[0] * 0.4 - f.n[1] * 0.3) : f.n[2] > 0.5 ? 1 : Math.abs(f.n[0]) > 0.5 ? 0.9 : 0.96;
+      var on = bands.some(function (n) { return dot(n, f.n) > 0.9; });
+      out += PG(f.pts.map(m), on ? C.band : shade(base, o.flat ? 1 : k), C.ink, b.thin ? lw * 0.45 : lw); });
+    if (b.p) out += '</g>';
+    if (o.after && o.after[i]) out += o.after[i];
+  });
+  return out;
+}
+function inPoly(p, poly) { var c = false; for (var i = 0, j = poly.length - 1; i < poly.length; j = i++) { var a = poly[i], d = poly[j]; if ((a[1] > p[1]) !== (d[1] > p[1]) && p[0] < (d[0] - a[0]) * (p[1] - a[1]) / (d[1] - a[1]) + a[0]) c = !c; } return c; }
+/* the point of a part where its number points: seen, and as far as it can be from what covers it */
+function spot(b, order) {
+  var near = order.slice(order.indexOf(b) + 1), best = null, N = 9;
+  b.faces.slice().sort(function (p, q) { return q.area - p.area; }).slice(0, 2).forEach(function (f, fi) {
+    if (f.pts.length !== 4) return; var P = f.pts, vis = [], at = function (i, j) { var u = (i + 0.5) / N, v = (j + 0.5) / N; return [0, 1].map(function (k) { return (1 - u) * (1 - v) * P[0][k] + u * (1 - v) * P[1][k] + u * v * P[2][k] + (1 - u) * v * P[3][k]; }); };
+    for (var i = 0; i < N; i++) { vis[i] = []; for (var j = 0; j < N; j++) { var pt = at(i, j); vis[i][j] = !near.some(function (x) { return x.faces.some(function (g) { return inPoly(pt, g.pts); }); }); } }
+    for (i = 0; i < N; i++) for (j = 0; j < N; j++) { if (!vis[i][j]) continue; var sc = 0; for (var a = -2; a <= 2; a++) for (var d = -2; d <= 2; d++) if (vis[i + a] && vis[i + a][j + d]) sc++;
+      sc = sc - fi * 14 - Math.hypot(i - 4, j - 4) * 0.8; if (!best || sc > best.sc) best = { sc:sc, p:at(i, j) }; }
+  });
+  return best && best.p;
+}
+/* numbers in two columns beside the picture, in the order of their height, so the leaders do not cross */
+function columns(items, xL, xR, y0, y1, r) {
+  var mid = (xL + xR) / 2, gap = 2 * r + 1.6, out = '', cap = Math.max(1, Math.floor((y1 - y0) / gap) + 1), A = items.filter(function (i) { return i.a[0] < mid; }), B = items.filter(function (i) { return i.a[0] >= mid; });
+  var shift = function (P, Q) { while (P.length > cap && Q.length < cap) { P.sort(function (a, b) { return Math.abs(a.a[0] - mid) - Math.abs(b.a[0] - mid); }); Q.push(P.shift()); } }; shift(A, B); shift(B, A);
+  [[A, xL], [B, xR]].forEach(function (sd) { var l = sd[0].sort(function (p, q) { return p.a[1] - q.a[1]; }), ys = l.map(function (i) { return Math.max(y0, Math.min(y1, i.a[1])); }), n = l.length;
+    for (var i = 1; i < n; i++) ys[i] = Math.max(ys[i], ys[i - 1] + gap); if (n && ys[n - 1] > y1) { ys[n - 1] = y1; for (i = n - 2; i >= 0; i--) ys[i] = Math.min(ys[i], ys[i + 1] - gap); }
+    l.forEach(function (it, k) { var p = [sd[1], ys[k]]; out += LN(it.a, p, 0.7, '#ffffff') + LN(it.a, p, 0.22, C.ink) + '<circle cx="' + f2(it.a[0]) + '" cy="' + f2(it.a[1]) + '" r="0.7" fill="' + C.ink + '"/>' + ball(p, it.n, r); }); });
+  return out;
+}
+function move(b, d) { b.disp = d; b.e = b.e.map(function (q, k) { return [q[0] + d[k], q[1] + d[k]]; }); }
+
+/* ---------------------------------------------------------------- what the cabinet consists of, by step */
+function kindOf(item) { var s = String(item || '');
+  if (/Plokštel/i.test(s)) return 'plate'; if (/LANKST|TIP-ON/i.test(s)) return 'hinge'; if (/CARGO/i.test(s)) return 'cargo'; if (/galerij/i.test(s)) return 'rail'; if (/TANDEMBOX|MERIVOBOX/i.test(s)) return 'tbx'; if (/TANDEM/i.test(s)) return 'tandem'; if (/bėgel|KULKIN|GUOLIN|PASLĖPT|stalči/i.test(s)) return 'runner';
+  if (/pėdut/i.test(s)) return 'feet'; if (/kojel/i.test(s)) return 'leg'; if (/laikikl/i.test(s)) return 'pin'; if (/konfirmat/i.test(s)) return 'conf'; if (/kaišč/i.test(s)) return 'dowel'; if (/varžt/i.test(s)) return 'bolt'; if (/ekscentrik/i.test(s)) return 'cam'; if (/LED/.test(s)) return 'led'; if (/vinut|kabės/i.test(s)) return 'nail'; return ''; }
+function content(c, r) {
+  var ls = DR.cabLists(Object.assign({}, c, { extras:[] }), Object.assign({}, r, { worktop:null })), loose = function (p) { return p.role === 'LENTYNA' && !(p.edges || []).length; };
+  var keyOf = function (p) { return p.drawerOf ? 'drawer' : isFr(p) ? 'fronts' : loose(p) ? 'shelf' : 'carc'; }, by = { carc:[], shelf:[], drawer:[], fronts:[] };
+  ls.groups.forEach(function (g) { by[keyOf(g.p)].push(g); });
+  var hw = ls.hwList.map(function (h) { var k = kindOf(h.item); return { item:h.item, qty:h.qty, unit:h.unit, k:k, st:/^(hinge|plate|cargo)$/.test(k) ? 'fronts' : k === 'pin' ? 'shelf' : /^(tbx|tandem|runner|rail)$/.test(k) ? 'drawer' : k ? 'carc' : '' }; });
+  var steps = ['carc', 'shelf', 'drawer', 'fronts'].filter(function (k) { return by[k].length || (k === 'drawer' && hw.some(function (h) { return h.st === k; })); }), n = 0, posOf = {}, no = {};
+  steps.forEach(function (k, i) { no[k] = i + 1; by[k].forEach(function (g) { g.no = ++n; g.label = DR.groupName(g.members.map(function (q) { return q.short || q.role; })); g.members.forEach(function (p) { posOf[p.name] = g.no; }); }); });
+  return { by:by, steps:steps, no:no, posOf:posOf, hw:hw, n:n };
+}
+
+/* ---------------------------------------------------------------- step 1: the carcass pulled apart */
+function carcassPic(c, r, ct, x, y, w, h) {
+  var isIn = function (b) { return b.leg || (b.p && !b.front && !b.p.drawerOf && !(b.p.role === 'LENTYNA' && !(b.p.edges || []).length)); };
+  var bx = DR.cabBoxes(r, { plinth:false }).filter(isIn), parts = bx.filter(function (b) { return b.p; }); if (!parts.length) return '';
+  var bb = bounds(parts), ext = bb.map(function (q) { return q[1] - q[0]; }), E = [Math.max(110, Math.min(260, 0.3 * ext[0])), Math.max(110, Math.min(220, 0.3 * ext[1])), Math.max(90, Math.min(200, 0.2 * ext[2]))];
+  bx.forEach(function (b) { b.o = b.e.map(function (q) { return q.slice(); }); if (b.leg) return; var d = b.e.map(function (q) { return q[1] - q[0]; }), k = d.indexOf(Math.min.apply(null, d)), v = [0, 0, 0];
+    if (Math.abs(b.e[k][0] - bb[k][0]) < 1) v[k] = -E[k]; else if (Math.abs(b.e[k][1] - bb[k][1]) < 1) v[k] = E[k]; else if (k === 1 && b.e[1][0] > (bb[1][0] + bb[1][1]) / 2) v[1] = E[1];   // an upright rail set in from the back edge goes back with the back
+    move(b, v); });
+  bx.forEach(function (b) { if (b.leg) { var u = parts.filter(function (q) { return q.disp[2] < 0; })[0]; move(b, u ? [0, 0, u.disp[2] - 25] : [0, 0, 0]); } });
+  var V = DR.viewIso(ISO), order = DR.solve(bx, V), aft = [], bef = [], top = '', kinds = {}, tails = [];
+  /* every bore in a part's end: from where it sits, through the part it meets, to the screw outside */
+  parts.forEach(function (B) { var p = B.p, q = p.place; (p.edges || []).forEach(function (e) {
+    var a, b2, out; if (e.edge === 'x0') { a = 0; b2 = e.pos; out = q.u.map(function (v) { return -v; }); } else if (e.edge === 'x1') { a = p.L; b2 = e.pos; out = q.u; } else if (e.edge === 'y0') { a = e.pos; b2 = 0; out = q.v.map(function (v) { return -v; }); } else { a = e.pos; b2 = p.W; out = q.v; }
+    var pt = [0, 1, 2].map(function (i) { return q.o[i] + a * q.u[i] + b2 * q.v[i] - p.T / 2 * q.n[i]; }), pin = pt.map(function (v, i) { return v + out[i] * 1.2; });
+    var Q = parts.filter(function (z) { return z !== B && z.o.every(function (g, k) { return pin[k] > g[0] + 0.01 && pin[k] < g[1] - 0.01; }); })[0]; if (!Q) return;
+    var kind = e.d === 5 ? 'conf' : Math.abs(e.depth - 27) < 0.5 ? 'dowel' : 'cam'; kinds[kind] = 1;
+    var A = pt.map(function (v, i) { return v + B.disp[i]; }), F = pt.map(function (v, i) { return v + Q.disp[i]; }), k0 = Math.max(order.indexOf(B), order.indexOf(Q)), iQ = order.indexOf(Q);
+    var seg = function (p0, p1) { return { a:p0, b:p1 }; }; if (Math.hypot(A[0] - F[0], A[1] - F[1], A[2] - F[2]) > 2) tails.push({ i:k0, on:'aft', s:seg(A, F), kind:kind });
+    if (kind === 'conf') { var th = Q.o.map(function (g) { return g[1] - g[0]; }), t = Math.abs(dot(out, th)), X0 = F.map(function (v, i) { return v + out[i] * t; }), X1 = F.map(function (v, i) { return v + out[i] * (t + 26); }), X2 = F.map(function (v, i) { return v + out[i] * (t + 78); });
+      tails.push({ i:iQ, on:dot(out, V.d) < 0 ? 'top' : 'bef', s:seg(X0, X1), kind:'lead' }); tails.push({ i:iQ, on:dot(out, V.d) < 0 ? 'top' : 'bef', s:seg(X1, X2), kind:'screw' }); } }); });
+  var pb = picBox(order); tails.forEach(function (t) { [t.s.a, t.s.b].forEach(function (p) { var q = V.pr(p); pb[0] = Math.min(pb[0], q[0]); pb[1] = Math.max(pb[1], q[0]); pb[2] = Math.min(pb[2], q[1]); pb[3] = Math.max(pb[3], q[1]); }); });
+  var fp = place(pb, x + 11, y + 2, w - 22, h - 4, 0.19), m = fp.m;
+  tails.forEach(function (t) { var a = m(V.pr(t.s.a)), b = m(V.pr(t.s.b)), s;
+    if (t.kind === 'screw') { var l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; s = LN(a, b, 0.75, C.fix) + LN([b[0] + n[0] * 1.1, b[1] + n[1] * 1.1], [b[0] - n[0] * 1.1, b[1] - n[1] * 1.1], 0.9, C.fix); }
+    else s = LN(a, b, 0.22, C.fix, '1.1 0.9') + (t.kind === 'lead' ? '' : t.kind === 'conf' ? '' : '<circle cx="' + f2(a[0]) + '" cy="' + f2(a[1]) + '" r="0.8" fill="' + (t.kind === 'cam' ? C.fix : '#fff') + '" stroke="' + C.fix + '" stroke-width="0.3"/>');
+    if (t.on === 'top') top += s; else if (t.on === 'bef') bef[t.i] = (bef[t.i] || '') + s; else aft[t.i] = (aft[t.i] || '') + s; });
+  var svg = draw(order, m, { bands:true, before:bef, after:aft }) + top, seen = {}, items = [];
+  order.slice().reverse().forEach(function (b) { if (!b.p || !ct.posOf[b.p.name]) return; var n = ct.posOf[b.p.name], s = spot(b, order); if (s && !seen[b.p.name]) { seen[b.p.name] = 1; items.push({ a:m(s), n:n }); } });
+  var a0 = m([pb[0], pb[3]]), a1 = m([pb[1], pb[2]]);
+  svg += columns(items, Math.max(x + 4, a0[0] - 6), Math.min(x + w - 4, a1[0] + 6), y + 5, y + h - 5, 3.3);
+  /* legend: only what is in this picture */
+  var lx = x + 34, ly = y - 1.6;
+  if (parts.some(function (b) { return bandNormals(b.p).length; })) { svg += RC(lx, ly - 2, 6, 1.5, { fill:C.band, st:C.ink, w:0.15 }) + T(lx + 7.5, ly, L.band, 2.7, { fill:C.soft }); lx += 13 + tw(L.band, 2.7); }
+  [['conf', L.screw], ['cam', L.cam], ['dowel', L.dowel]].forEach(function (k) { if (!kinds[k[0]]) return; svg += (k[0] === 'conf' ? LN([lx, ly - 1], [lx + 5, ly - 1], 0.75, C.fix) + LN([lx, ly - 2.1], [lx, ly + 0.1], 0.9, C.fix) : '<circle cx="' + f2(lx + 3) + '" cy="' + f2(ly - 1) + '" r="0.9" fill="' + (k[0] === 'cam' ? C.fix : '#fff') + '" stroke="' + C.fix + '" stroke-width="0.3"/>') + T(lx + 6.5, ly, k[1], 2.7, { fill:C.soft }); lx += 12 + tw(k[1], 2.7); });
+  return svg;
+}
+
+/* ---------------------------------------------------------------- step: shelves (front view, fronts off) */
+function shelfPic(c, r, ct, x, y, w, h) {
+  var bx = DR.cabBoxes(r, { fronts:false, plinth:false }).filter(function (b) { return !(b.p && b.p.drawerOf); }), V = DR.viewOrtho('front'), order = DR.solve(bx, V), pb = picBox(order), fp = place(pb, x + 5, y + 9, w - 15, h - 12, 0.12, true), m = fp.m, svg = draw(order, m, { flat:true });
+  var P = function (a, z) { return m([a, z]); }, ps = bx.filter(function (b) { return b.p; }), sz = function (b) { return b.e.map(function (q) { return q[1] - q[0]; }); };
+  var ver = ps.filter(function (b) { var d = sz(b); return d[0] < Math.min(d[1], d[2]) && d[2] > 100; });
+  var hor = ps.filter(function (b) { var d = sz(b); return d[2] < Math.min(d[0], d[1]); });
+  /* the spaces: left and right by the uprights that stand beside that shelf, not over the whole height */
+  var top = bounds(ps)[2][1], done = {}, tops = {};
+  hor.filter(function (b) { return ct.posOf[b.p.name] && b.p.role === 'LENTYNA'; }).forEach(function (b) {
+    var xm = (b.e[0][0] + b.e[0][1]) / 2, me = b.e[2], over = hor.filter(function (q) { return q !== b && q.e[0][0] < xm && q.e[0][1] > xm; }), dn = over.filter(function (q) { return q.e[2][1] <= me[0] + 0.5; }).sort(function (p, q) { return q.e[2][1] - p.e[2][1]; })[0], up = over.filter(function (q) { return q.e[2][0] >= me[1] - 0.5; }).sort(function (p, q) { return p.e[2][0] - q.e[2][0]; })[0];
+    var xd = b.e[0][0] + (b.e[0][1] - b.e[0][0]) * 0.3; [[dn && dn.e[2][1], me[0]], [me[1], up && up.e[2][0]]].forEach(function (g) { if (g[0] == null || g[1] == null || g[1] - g[0] < 30) return; var k = Math.round(xd) + '|' + Math.round(g[0]) + '|' + Math.round(g[1]); if (done[k]) return; done[k] = 1; svg += DM(P(xd, g[0]), P(xd, g[1]), [1, 0], 0, nm(Math.round(g[1] - g[0])), { z:3 }); });
+    svg += ball(P(b.e[0][0] + (b.e[0][1] - b.e[0][0]) * 0.72, (me[0] + me[1]) / 2), ct.posOf[b.p.name], 2.7);
+    var l = ver.filter(function (q) { return q.e[0][1] <= b.e[0][0] + 6 && q.e[2][0] < me[0] && q.e[2][1] > me[1]; }).map(function (q) { return q.e[0][1]; }).sort(function (p, q) { return q - p; })[0], rr = ver.filter(function (q) { return q.e[0][0] >= b.e[0][1] - 6 && q.e[2][0] < me[0] && q.e[2][1] > me[1]; }).map(function (q) { return q.e[0][0]; }).sort(function (p, q) { return p - q; })[0];
+    if (l != null && rr != null) tops[l + '|' + rr] = [l, rr]; });
+  var tk = Object.keys(tops).map(function (k) { return tops[k]; }); if (tk.length > 1) tk.forEach(function (q) { svg += DM(P(q[0], top), P(q[1], top), [0, -1], 3, nm(q[1] - q[0]), { z:3 }); });   // one bay: its width is not worth a figure
+  return svg;
+}
+
+/* ---------------------------------------------------------------- step: one drawer pulled apart */
+function drawerPic(c, r, ct, x, y, w, h) {
+  var ds = (r.panels || []).filter(function (p) { return p.role === 'FASADAS' && p.place; }).map(function (p) { return { f:p, own:(r.panels || []).filter(function (q) { return q.drawerOf === p.name && q.place; }) }; }), d = ds.slice().sort(function (a, b) { return b.own.length - a.own.length; })[0]; if (!d) return '';
+  var carc = DR.cabBoxes(r, { fronts:false, legs:false, plinth:false }), fits = DR.fittingBoxes(r, c, carc).filter(function (b) { return b.fit === 'drawer' && b.att === d.f.name; });
+  var bx = DR.cabBoxes(r, { legs:false, plinth:false }).filter(function (b) { return b.p && (b.p.name === d.f.name || b.p.drawerOf === d.f.name); }).concat(fits), body = bx.filter(function (b) { return !b.front; }), bb = bounds(body.length ? body : bx), cx = (bb[0][0] + bb[0][1]) / 2, D = bb[1][1] - bb[1][0];
+  bx.forEach(function (b) { var v = [0, 0, 0]; if (b.front) v[1] = -Math.max(120, D * 0.35); else if (b.p && b.p.role === 'STALC_GALAS') v = [0, D * 0.3, 40]; else if (b.p && b.p.role === 'STALC_PRIEKIS') v[1] = -60; else if (b.p && b.p.role === 'STALC_DUGNAS') v[2] = -70;
+    else v[0] = (b.e[0][0] + b.e[0][1]) / 2 < cx ? -70 : 70; move(b, v); });
+  var V = DR.viewIso(ISO), order = DR.solve(bx, V), pb = picBox(order), nL = ds.filter(function (q) { return !q.own.length; }), fp = place(pb, x + 8, y + 8, w - 16, h - 10 - (nL.length ? 7 : 0), 0.2, true), m = fp.m, svg = draw(order, m, { lw:0.2 }), items = [];
+  order.forEach(function (b) { if (!b.p || !ct.posOf[b.p.name]) return; var s = spot(b, order); if (s) items.push({ a:m(s), n:ct.posOf[b.p.name] }); });
+  var a0 = m([pb[0], pb[3]]), a1 = m([pb[1], pb[2]]); svg += columns(items, Math.max(x + 3.5, a0[0] - 4), Math.min(x + w - 3.5, a1[0] + 4), a0[1] + 3, a1[1] - 3, 2.9);
+  if (ds.some(function (q) { return q.own.length; })) nL.forEach(function (q, i) { if (i) return; var yN = Math.min(y + h - 5.4, a1[1] + 9); svg += T(x + w / 2, yN, nL.map(function (z) { return z.f.short; }).join(', ') + ':', 2.8, { a:'middle', b:true, fill:C.gap }) + T(x + w / 2, yN + 3.6, L.noBox, 2.8, { a:'middle', fill:C.gap }); });
+  return svg;
+}
+
+/* ---------------------------------------------------------------- step: fronts, their gaps and hinges */
+function frontPic(c, r, ct, x, y, w, h) {
+  var all = DR.cabBoxes(r, { plinth:false }), fr = all.filter(function (b) { return b.front; }), ca = all.filter(function (b) { return b.p && !b.front && !b.p.drawerOf; }); if (!fr.length) return '';
+  var cb = ca.length ? bounds(ca) : bounds(fr), fb = bounds(fr), pb = [Math.min(cb[0][0], fb[0][0]), Math.max(cb[0][1], fb[0][1]), Math.min(cb[2][0], fb[2][0]), Math.max(cb[2][1], fb[2][1])];
+  var fp = place(pb, x + 5, y + 9, w - 15, h - 24, 0.12, true), m = fp.m, P = function (a, z) { return m([a, z]); }, svg = '', r1 = function (v) { return Math.round(v * 10) / 10; };
+  var box = function (e, o) { var a = P(e[0][0], e[2][1]), b = P(e[0][1], e[2][0]); return RC(a[0], a[1], b[0] - a[0], b[1] - a[1], o); };
+  if (ca.length) svg += box(cb, { fill:'#ffffff', st:C.soft, w:0.25, dash:'1.4 1' });
+  fr.forEach(function (b) { svg += '<g data-p="' + esc(b.p.name) + '">' + box(b.e, { fill:C.front, st:C.ink, w:0.35 }) + '</g>'; });
+  var g1 = function (v) { return (v < 0 ? '+' : '') + nm(Math.abs(v)); };
+  fr.forEach(function (b) { var a = P(b.e[0][0], b.e[2][1]), d = P(b.e[0][1], b.e[2][0]), cx = (a[0] + d[0]) / 2, cy = (a[1] + d[1]) / 2, sz = nm(b.e[0][1] - b.e[0][0]) + ' × ' + nm(b.e[2][1] - b.e[2][0]), hh = d[1] - a[1], ww = d[0] - a[0], two = hh > 14, z = Math.min(3, ww / tw(sz, 1) * 0.92);
+    if (two) svg += ball([cx, cy - 2.4], ct.posOf[b.p.name], 3.1) + T(cx, cy + 5, sz, z, { a:'middle' }); else { var rr = Math.min(3, hh * 0.36), z2 = Math.min(3, (ww - 2 * rr - 4) / tw(sz, 1)); svg += ball([a[0] + rr + 1.5, cy], ct.posOf[b.p.name], rr) + (z2 > 1.9 ? T(a[0] + 2 * rr + 3, cy + z2 * 0.36, sz, z2) : ''); } });
+  /* hinges: a mark on the edge they are on */
+  var hs = 0; ((r.visual || {}).doors || []).forEach(function (d) { if (d.hinged === false || !d.ys || d.cargo) return; d.ys.forEach(function (yy) { hs++; var q = P(d.hingeLeft ? d.x : d.x + d.w, d.z + yy); svg += RC(q[0] + (d.hingeLeft ? 0.6 : -2.8), q[1] - 2, 2.2, 4, { fill:C.ink, r:0.4 }); }); });
+  /* gaps: to the carcass at the outer fronts, between neighbours */
+  var red = function (p, s, a) { return T(p[0], p[1], s, 3.1, { a:a, b:true, fill:C.gap, halo:true }); }, tick = function (a, b) { return LN(a, b, 0.25, C.gap); }, big = [];
+  if (ca.length) {
+    var gl = r1(fb[0][0] - cb[0][0]), gr = r1(cb[0][1] - fb[0][1]), gb = r1(fb[2][0] - cb[2][0]), gt = r1(cb[2][1] - fb[2][1]), yT = P(0, pb[3])[1], xR = P(pb[1], 0)[0], q;
+    q = P(fb[0][0] - gl / 2, 0)[0]; svg += tick([q, yT - 0.6], [q, yT - 2.6]) + red([q, yT - 3.4], g1(gl), 'middle'); q = P(fb[0][1] + gr / 2, 0)[0]; svg += tick([q, yT - 0.6], [q, yT - 2.6]) + red([q, yT - 3.4], g1(gr), 'middle');
+    [[gt, fb[2][1] + gt / 2, [fb[2][1], cb[2][1]]], [gb, fb[2][0] - gb / 2, [cb[2][0], fb[2][0]]]].forEach(function (g) { if (Math.abs(g[0]) > 60) { big.push(g); return; } var yy = P(0, g[1])[1]; svg += tick([xR + 0.6, yy], [xR + 2.6, yy]) + red([xR + 3.2, yy + 1.1], g1(g[0]), 'start'); });
+    big.forEach(function (g) { svg += DM(P((cb[0][0] + cb[0][1]) / 2, g[2][0]), P((cb[0][0] + cb[0][1]) / 2, g[2][1]), [1, 0], 0, nm(Math.abs(g[0])), { z:3.2 }); });
+    var sv = {}, sh = {}; fr.forEach(function (a) { fr.forEach(function (b) { if (a === b) return; var ox = Math.min(a.e[0][1], b.e[0][1]) - Math.max(a.e[0][0], b.e[0][0]), oz = Math.min(a.e[2][1], b.e[2][1]) - Math.max(a.e[2][0], b.e[2][0]);
+      var v = r1(b.e[2][0] - a.e[2][1]), u = r1(b.e[0][0] - a.e[0][1]);
+      if (ox > 20 && v >= 0 && v < 40) sv[Math.round(a.e[2][1])] = [v, a.e[2][1] + v / 2]; if (oz > 20 && u >= 0 && u < 40) sh[Math.round(a.e[0][1])] = [u, a.e[0][1] + u / 2]; }); });
+    Object.keys(sv).forEach(function (k) { var yy = P(0, sv[k][1])[1]; svg += tick([xR + 0.6, yy], [xR + 2.6, yy]) + red([xR + 3.2, yy + 1.1], nm(sv[k][0]), 'start'); });
+    Object.keys(sh).forEach(function (k) { var xx = P(sh[k][1], 0)[0]; svg += tick([xx, yT - 0.6], [xx, yT - 2.6]) + red([xx, yT - 3.4], nm(sh[k][0]), 'middle'); });
+  }
+  var yb = P(0, pb[2])[1] + 6, xc = x + w / 2, words = L.gaps.split('; '); if (!/>\+[\d]/.test(svg)) words.length = 1;   // the + is explained only where there is one
+  svg += T(xc, yb, words[0], 2.6, { a:'middle', fill:C.gap }) + (words[1] ? T(xc, yb + 3.3, words[1], 2.6, { a:'middle', fill:C.gap }) : '');
+  if (!words[1]) yb -= 3.3; if (hs) { var hw = tw(L.hinge, 2.6) + 4; svg += RC(xc - hw / 2, yb + 4.5, 1.6, 2.9, { fill:C.ink, r:0.3 }) + T(xc - hw / 2 + 3, yb + 7, L.hinge, 2.6, { fill:C.soft }); }
+  return svg;
+}
+
+/* ---------------------------------------------------------------- where the cabinet stands: the wall in small */
+function wallItems(proj, infos, RM, wi) { var Lo = proj.layout; return RM.placed(proj).filter(function (o) { return o.it.wall === wi; }).map(function (o) { return { i:o.i, c:o.c, r:infos[o.i] && infos[o.i].r, x:o.it.x, z:RM.z0Of(o.c, o.it, Lo), w:RM.cabW(o.c), h:RM.cabH(o.c), d:RM.cabD(o.c) }; }); }
+function locator(proj, infos, RM, i, x, y, w, h) {
+  if (!RM || !proj.layout) return ''; var me = RM.placed(proj).filter(function (o) { return o.i === i; })[0]; if (!me) return '';
+  var its = wallItems(proj, infos, RM, me.it.wall).filter(function (q) { return q.c.kind !== 'panel'; }), x0 = Math.min.apply(null, its.map(function (q) { return q.x; })), x1 = Math.max.apply(null, its.map(function (q) { return q.x + q.w; })), z1 = Math.max.apply(null, its.map(function (q) { return q.z + q.h; })), s = Math.min(w / Math.max(1, x1 - x0), h / z1), ox = x + w - (x1 - x0) * s, oy = y + h;
+  return its.sort(function (a) { return a.i === i ? 1 : -1; }).map(function (q) { return RC(ox + (q.x - x0) * s, oy - (q.z + q.h) * s, q.w * s, q.h * s, { fill:q.i === i ? C.ink : '#fff', st:C.soft, w:0.2 }); }).join('') + LN([ox - 1, oy], [ox + (x1 - x0) * s + 1, oy], 0.3, C.soft);
+}
+function open() { return '<svg xmlns="http://www.w3.org/2000/svg" viewBox="0 0 ' + W + ' ' + H + '" width="420mm" height="297mm" font-family="' + FONT + '"><rect width="' + W + '" height="' + H + '" fill="#fff"/>'; }   // the size drawings.js pdf() looks for; the sheet itself is laid out in A4 mm
+function foot(meta) { return T(MG, H - 4.2, meta.project, 2.8, { b:true }) + T(MG + tw(meta.project, 2.8, true) + 4, H - 4.2, meta.date, 2.8, { fill:C.soft }) + T(W - MG, H - 4.2, meta.no + ' / ' + meta.of, 3.2, { a:'end', b:true }); }
+
+/* ---------------------------------------------------------------- lists */
+function partList(ct, x, y, w, h) {
+  var n = ct.n + ct.steps.filter(function (k) { return ct.by[k].length; }).length, rh = Math.min(5.6, h / n), z = Math.min(3.7, rh * 0.68), svg = '', yy = y, xs = x + w;
+  ct.steps.forEach(function (k) { if (!ct.by[k].length) return;
+    svg += RC(x, yy, w, rh, { fill:'#e9ecea' }) + RC(x + 1.3, yy + rh * 0.14, rh * 0.72, rh * 0.72, { fill:C.ink, r:0.6 }) + T(x + 1.3 + rh * 0.36, yy + rh * 0.7, String(ct.no[k]), z * 0.9, { a:'middle', b:true, fill:'#fff' }) + T(x + 8, yy + rh * 0.7, L[k], z * 0.92, { b:true }); yy += rh;
+    ct.by[k].forEach(function (g) { var p = g.p, b = rh * 0.52;
+      svg += '<g data-ps="' + esc(g.members.map(function (q) { return q.name; }).join('|')) + '"><rect class="ps-bg" x="' + f2(x) + '" y="' + f2(yy) + '" width="' + f2(w) + '" height="' + f2(rh) + '" fill="none"/>' + RC(x + 1.6, yy + (rh - b) / 2, b, b, { st:C.soft, w:0.25 }) + T(x + 11.4, yy + rh * 0.7, String(g.no), z, { a:'end', b:true }) + T(x + 14, yy + rh * 0.7, fitText(g.label, w - 60, z, true), z, { b:true }) + T(xs - 37, yy + rh * 0.7, g.members.length + ' ' + L.pcs, z * 0.92, { a:'end', b:g.members.length > 1, fill:g.members.length > 1 ? C.ink : C.soft }) + T(xs - 1, yy + rh * 0.7, nm(p.L) + ' × ' + nm(p.W) + ' × ' + nm(p.T), z * 0.92, { a:'end' }) + '</g>' + LN([x, yy + rh], [x + w, yy + rh], 0.1, C.hair); yy += rh; }); });
+  return svg;
+}
+function hwName(s) { return DR.hwText(s, lang).replace(/^BLUM TANDEMBOX plieninis galas M, LW=(\d+)/i, 'TANDEMBOX galas M, LW=$1').replace(/^BLUM /, ''); }
+function fitList(ct, x, y, w, h) {
+  if (!ct.hw.length) return T(x, y + 5, L.noFit, 3, { fill:C.soft });
+  var order = ['carc', 'shelf', 'drawer', 'fronts', ''], hw = ct.hw.slice().sort(function (a, b) { return order.indexOf(a.st) - order.indexOf(b.st); }), per = hw.length <= 4 ? 4 : Math.ceil(hw.length / 2), rows = Math.ceil(hw.length / per), cw = w / per, ch = h / rows, svg = '';
+  hw.forEach(function (q, i) { var cx = x + (i % per) * cw, cy = y + Math.floor(i / per) * ch, ic = q.k && q.k !== 'cargo' ? Math.min(ch - 3, 11) : 0, tx = cx + ic + (ic ? 3.5 : 2.5), W0 = cw - ic - 4.5, z = 2.6, ws = hwName(q.item).split(' '), ls = [''];
+    ws.forEach(function (v) { var l = ls.length - 1, t = (ls[l] + ' ' + v).trim(); if (!ls[l] || tw(t, z) * (t === t.toUpperCase() ? 1.2 : 1) <= W0) ls[l] = t; else ls.push(v); }); if (ls.length > 3) ls = [ls[0], ls[1], fitText(ls.slice(2).join(' '), W0, z)]; var up = ls.length > 2 ? 1.7 : 0;
+    svg += RC(cx, cy, cw - 1.4, ch - 1.4, { st:C.hair, w:0.2, r:1 }) + (ic ? DR.iconSvg(q.k === 'rail' ? 'runner' : q.k, cx + 1.5 + ic / 2, cy + (ch - 1.4) / 2, ic) : '');
+    svg += T(tx, cy + (ch - 1.4) / 2 - 0.6 - up, String(q.qty).replace('.', ',') + ' ' + DR.unitText(q.unit, lang), 3.9, { b:true }); ls.forEach(function (l, k) { svg += T(tx, cy + (ch - 1.4) / 2 + 2.7 - up + k * 2.8, l, z); });
+    if (ct.no[q.st]) svg += RC(cx + cw - 6.2, cy + 0.9, 3.9, 3.9, { fill:C.ink, r:0.6 }) + T(cx + cw - 4.25, cy + 3.9, String(ct.no[q.st]), 3, { a:'middle', b:true, fill:'#fff' }); });
+  return svg;
+}
+
+/* ---------------------------------------------------------------- the cabinet's sheet */
+function sheetCab(proj, infos, RM, i, meta) {
+  var c = proj.cabinets[i], r = infos[i].r, ct = content(c, r), d = r.dims || {}, svg = open(), nr = String(i + 1);
+  /* head: the number big, the name, the size, where it stands */
+  svg += RC(MG, MG, 20, 17, { fill:C.ink, r:1.5 }) + T(MG + 10, MG + 13, nr, nr.length > 2 ? 9 : 13, { a:'middle', b:true, fill:'#fff' });
+  svg += T(MG + 24, MG + 6.6, fitText(c.name || '', 150, 6, true), 6, { b:true }) + T(MG + 24, MG + 15, nm(d.W) + ' × ' + nm(d.H) + ' × ' + nm(d.D), 6) + T(MG + 24 + tw(nm(d.W) + ' × ' + nm(d.H) + ' × ' + nm(d.D), 6) * 0.86 + 4, MG + 15, L.whd, 3, { fill:C.soft });
+  svg += locator(proj, infos, RM, i, W - MG - 80, MG, 80, 17) + LN([MG, 28.5], [W - MG, 28.5], 0.3, C.ink);
+  var LW = 148, RX = MG + LW + 6, RW = W - MG - RX, yT = 35, fitH = ct.hw.length > 4 ? 31 : 17, fY = H - 9 - fitH, ny = ct.n + ct.steps.length, listH = Math.min(ny * 5.6, 100), top = ct.steps.filter(function (k) { return k !== 'carc'; }), lY = top.length ? H - 9 - listH : yT - 4.6, vH = lY - yT - 6;
+  if (ct.by.carc.length) { svg += step(MG, yT, ct.no.carc, L.carc) + carcassPic(c, r, ct, MG, yT + 1, LW, fY - yT - 10);
+    var ca = DR.cabBoxes(r, { fronts:false, legs:false, plinth:false }).filter(function (b) { return b.p && !b.p.drawerOf; }), cb = bounds(ca), dg = Math.round(Math.hypot(cb[0][1] - cb[0][0], cb[2][1] - cb[2][0])), full = ca.filter(function (b) { return b.p.role === 'KAIRE' || b.p.role === 'DESINE'; }).length === 2;
+    if (full) svg += RC(MG, fY - 11.2, 6.4, 6.4, { st:C.ink, w:0.3 }) + LN([MG, fY - 11.2], [MG + 6.4, fY - 4.8], 0.25) + LN([MG + 6.4, fY - 11.2], [MG, fY - 4.8], 0.25) + T(MG + 8.5, fY - 6.8, L.diag, 3.1) + T(MG + 9.5 + tw(L.diag, 3.1), fY - 6.8, dg + ' = ' + dg, 3.6, { b:true }); }
+  var n = top.length, wOf = function (k) { return k === 'drawer' ? 1.3 : 1; }, tot = top.reduce(function (a, k) { return a + wOf(k); }, 0), sx = RX;
+  top.forEach(function (k, q) { var sw = RW * wOf(k) / tot, f = { shelf:shelfPic, drawer:drawerPic, fronts:frontPic }[k]; svg += step(sx, yT, ct.no[k], L[k]) + f(c, r, ct, sx, yT + 2, sw - (q < n - 1 ? 3 : 0), vH); if (q) svg += LN([sx - 2, yT - 4], [sx - 2, yT + vH], 0.15, C.hair); sx += sw; });
+  svg += LN([RX - 3, yT - 4], [RX - 3, H - 9], 0.15, C.hair) + partList(ct, RX, lY, RW, listH) + fitList(ct, MG, fY, LW, fitH) + foot(meta);
+  return svg + '</svg>';
+}
+
+/* ---------------------------------------------------------------- the first sheet(s): a wall as it stands, and what is fitted on site */
+function siteParts(proj, infos, wts, wi, its) {
+  var ids = {}, out = [], A = 0, LT = function () { return String.fromCharCode(65 + A++); }; its.forEach(function (q) { ids[q.c.id] = q; });
+  (wts || []).filter(function (w) { return ids[w.ids && w.ids[0]]; }).forEach(function (w) { var on = w.ids.map(function (k) { return ids[k]; }).filter(Boolean); out.push({ k:LT(), wt:on, name:w.cab + '-' + String(w.name || '').replace(/_/g, '-'), n:1, L:w.L, W:w.W, T:w.T }); });
+  var by = {}; its.forEach(function (q) { (q.c.extras || []).forEach(function (e) { if (!e || !(+e.L > 0) || !(+e.W > 0) || (e.qty != null && e.qty !== '' && !(+e.qty > 0))) return; var k = [e.kind || '', e.name, e.L, e.W, e.T].join('|'), g = by[k]; if (!g) { g = by[k] = { k:LT(), name:e.name || '—', n:0, L:+e.L, W:+e.W, T:+e.T || +q.c.thick || 18, cabs:[], pl:e.kind === 'plinth' ? [] : null }; out.push(g); } g.n += Math.max(1, Math.round(+e.qty || 1)); g.cabs.push(q.i + 1); if (g.pl) g.pl.push(q); }); });
+  its.filter(function (q) { return q.c.kind === 'panel'; }).forEach(function (q) { var p = q.r && (q.r.panels || [])[0]; if (p) out.push({ k:String(q.i + 1), name:p.short || q.c.name, note:q.c.name, n:1, L:p.L, W:p.W, T:p.T, panel:true }); });
+  return out;
+}
+function sheetWall(proj, infos, RM, wi, wts, meta) {
+  var Lo = proj.layout, g = RM.geo(Lo)[wi], its = wallItems(proj, infos, RM, wi), site = siteParts(proj, infos, wts, wi, its), svg = open(), tit = L.over + (RM.geo(Lo).length > 1 ? ' — ' + L.wall + ' ' + 'ABCDEFGH'.charAt(wi) : '');
+  svg += T(MG, MG + 7, meta.project, 7.5, { b:true }) + T(MG, MG + 14, tit, 4.4) + LN([MG, 26], [W - MG, 26], 0.3);
+  var wt = {}; its.forEach(function (q) { var w = Lo.worktop && q.r && q.r.worktop; if (w) wt[q.i] = w; });
+  var top = Math.max.apply(null, its.map(function (q) { return q.z + q.h + (wt[q.i] ? wt[q.i].T : 0); })), rows = Math.ceil(site.length / 2), tH = site.length ? 7 + rows * 5.4 : 0, x0 = MG + 6, aw = W - 2 * MG - 40, y0 = 42, ah = H - 12 - tH - 16 - y0 - 6, s = Math.min(aw / g.len, ah / top), ox = x0 + (aw - g.len * s) / 2, oy = y0 + top * s, P = function (a, z) { return [ox + a * s, oy - z * s]; }, m = function (q) { return P(q[0], q[1]); };
+  var bx = []; its.forEach(function (q) { var b = q.r && (q.r.panels || []).length ? DR.cabBoxes(q.r, { plinth:false }) : []; if (!b.length) b = [{ e:[[0, q.w], [0, q.d], [0, q.h]], front:true }]; b.forEach(function (v) { v.e = [[v.e[0][0] + q.x, v.e[0][1] + q.x], [v.e[1][0] - q.d, v.e[1][1] - q.d], [v.e[2][0] + q.z, v.e[2][1] + q.z]]; v.panel = q.c.kind === 'panel'; bx.push(v); }); });
+  svg += RC(P(0, top)[0], P(0, top)[1], g.len * s, top * s, { fill:'#f6f7f6' }) + LN(P(0, 0), P(g.len, 0), 0.5);
+  (RM.opsOf ? RM.opsOf(Lo) : []).forEach(function (op) { if (op.wall !== wi) return; var z = RM.isDoor(op) ? 0 : op.z, a = P(op.x, Math.min(top, z + op.h)), b = P(op.x + op.w, z); svg += RC(a[0], a[1], b[0] - a[0], b[1] - a[1], { fill:'#fff', st:C.soft, w:0.25, dash:'1.4 1' }); });
+  svg += draw(DR.solve(bx, DR.viewOrtho('front')), m, { flat:true, lw:0.25 });
+  var tag = function (p, k) { return RC(p[0] - 2.6, p[1] - 2.6, 5.2, 5.2, { fill:'#fff', st:C.ink, w:0.35, r:0.8 }) + T(p[0], p[1] + 1.4, k, 3.8, { a:'middle', b:true }); }, tags = '';
+  var joinX = function (l) { var o = []; l.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (q) { var e = o[o.length - 1]; if (e && q[0] <= e[1] + 1 && Math.abs(q[2] - e[2]) < 1 && Math.abs(q[3] - e[3]) < 1) e[1] = Math.max(e[1], q[1]); else o.push(q.slice()); }); return o; };
+  site.forEach(function (e) { var l = [];
+    if (e.wt) l = joinX(e.wt.filter(function (q) { return wt[q.i]; }).map(function (q) { var w = wt[q.i]; return [q.x + w.x0, q.x + w.x1, q.z + w.z0, q.z + w.z1]; }));
+    if (e.pl) l = e.pl.filter(function (q) { return q.r && q.r.visual && q.r.visual.plinth; }).map(function (q) { var p = q.r.visual.plinth; return [q.x + p.x0, q.x + p.x1, q.z + p.z0, q.z + p.z1]; });
+    l.forEach(function (q) { var a = P(q[0], q[3]), b = P(q[1], q[2]); svg += RC(a[0], a[1], b[0] - a[0], b[1] - a[1], { fill:e.wt ? C.top : C.front, st:C.ink, w:0.3 }); tags += tag(e.wt ? [b[0] - 9, (a[1] + b[1]) / 2 - 4.5] : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], e.k); }); });
+  its.forEach(function (q) { var p = P(q.x + q.w / 2, q.z + q.h / 2), big = q.w * s > 14; if (q.c.kind === 'panel') { p = P(q.x + q.w / 2, q.z + q.h * (its.filter(function (z) { return z.c.kind === 'panel' && z.i < q.i && Math.abs(z.x - q.x) * s < 7; }).length ? 0.3 : 0.65)); tags += tag(p, String(q.i + 1)); } else tags += '<circle cx="' + f2(p[0]) + '" cy="' + f2(p[1]) + '" r="' + (big ? 6 : 4) + '" fill="' + C.ink + '"/>' + T(p[0], p[1] + (big ? 2.7 : 1.9), String(q.i + 1), big ? 7.5 : 5, { a:'middle', b:true, fill:'#fff' }); });
+  svg += tags;
+  /* widths of the standing cabinets below, of the hung ones above; heights on the right */
+  var uniq = function (l) { return l.sort(function (a, b) { return a - b; }).filter(function (v, i, a) { return !i || v - a[i - 1] > 0.6; }); }, chain = function (up) { return uniq([0, g.len].concat.apply([0, g.len], its.filter(function (q) { return q.c.kind !== 'panel' && (q.z > 700) === up; }).map(function (q) { return [q.x, q.x + q.w]; }))); };
+  var low = chain(false), hi = chain(true), i; if (low.length > 2) for (i = 1; i < low.length; i++) svg += DM(P(low[i - 1], 0), P(low[i], 0), [0, 1], 6, nm(low[i] - low[i - 1]), { z:3.1, lift:-4.6 }); if (hi.length > 2) for (i = 1; i < hi.length; i++) svg += DM(P(hi[i - 1], top), P(hi[i], top), [0, -1], 4, nm(hi[i] - hi[i - 1]), { z:3.1 });
+  svg += DM(P(0, 0), P(g.len, 0), [0, 1], 12, nm(g.len), { z:3.4, b:true });
+  /* heights from the floor: what is levelled and marked on the wall */
+  var lv = []; its.forEach(function (q) { if (q.c.kind === 'panel') return; if (q.z > 700) lv.push(q.z, q.z + q.h); else lv.push(q.z, wt[q.i] ? q.z + wt[q.i].z1 : q.z + q.h); }); lv = uniq(lv.filter(function (v) { return v > 1; })); var lastY = 1e9;
+  lv.forEach(function (z) { var p = P(g.len, z), yy = Math.min(p[1], lastY - 3.8); lastY = yy; svg += LN([p[0] + 1.5, p[1]], [p[0] + 7, p[1]], 0.2) + '<polygon points="' + f2(p[0] + 4) + ',' + f2(p[1]) + ' ' + f2(p[0] + 2.8) + ',' + f2(p[1] - 1.8) + ' ' + f2(p[0] + 5.2) + ',' + f2(p[1] - 1.8) + '" fill="' + C.ink + '"/>' + T(p[0] + 8, yy + 1.1, nm(z), 3.6, { b:true }); });
+  /* fitted on site */
+  if (site.length) { var tY = H - 10 - tH, cw = (W - 2 * MG - 6) / 2; svg += T(MG, tY + 3.6, L.site, 4.4, { b:true });
+    site.forEach(function (e, k) { var tx = MG + Math.floor(k / rows) * (cw + 6), yy = tY + 7 + (k % rows) * 5.4, z = 3.5; svg += T(tx + 4, yy + 3.8, e.k, z, { a:'middle', b:true }) + T(tx + 10, yy + 3.8, fitText(e.name + (e.note ? ' (' + e.note + ')' : ''), 58, z, true), z, { b:true }) + (e.cabs ? T(tx + 10 + tw(e.name, z, true) + 3, yy + 3.8, L.cabName.toLowerCase() + ' ' + e.cabs.join(', '), 2.9, { fill:C.soft }) : '') + T(tx + cw - 42, yy + 3.8, e.n + ' ' + L.pcs, z, { a:'end' }) + T(tx + cw - 1, yy + 3.8, nm(e.L) + ' × ' + nm(e.W) + ' × ' + nm(e.T), z, { a:'end' }) + LN([tx, yy + 5.4], [tx + cw, yy + 5.4], 0.1, C.hair); }); }
+  return svg + foot(meta) + '</svg>';
+}
+
+/* the set: [{ id, cab, title, svg }] like DBDraw.sheets — DBDraw.pdf prints it */
+function sheets(proj, infos, o) {
+  o = o || {}; lang = o.lang === 'en' ? 'en' : 'lt'; L = TX[lang]; var RM = o.RM || root.DBRoom, list = [], meta = { project:o.project || proj.name || '', date:o.date || '' };
+  if (o.only == null && RM && proj.layout) RM.geo(proj.layout).forEach(function (g, wi) { if (RM.placed(proj).some(function (q) { return q.it.wall === wi; })) list.push({ id:'wall' + wi, title:L.over + ' ' + 'ABCDEFGH'.charAt(wi), make:function (m) { return sheetWall(proj, infos, RM, wi, o.worktops, m); } }); });
+  proj.cabinets.forEach(function (c, i) { if (o.only != null && +o.only !== i) return; var r = infos[i] && infos[i].r; if (!r || !(r.panels || []).length || c.kind === 'panel') return; list.push({ id:'c' + i, cab:i, title:L.cabName + ' ' + (i + 1) + (c.name ? ' „' + c.name + '“' : ''), make:function (m) { return sheetCab(proj, infos, RM, i, m); } }); });
+  return list.map(function (sh, k) { var svg, er; try { svg = sh.make(Object.assign({}, meta, { no:k + 1, of:list.length })); } catch (e) { er = String(e && e.stack || e); svg = open() + T(20, 30, 'Error: ' + (e && e.message), 5) + '</svg>'; } return { id:sh.id, cab:sh.cab, cont:false, title:sh.title, svg:svg, error:er }; });
+}
+var api = { sheets:sheets };
+if (typeof module !== 'undefined' && module.exports) module.exports = api; else root.DBAsm = api;
+})(typeof window !== 'undefined' ? window : this);
+</script>
 <script>/* =====================================================================
    partdrw.js — part drawings (Detalių brėžiniai): one A3 sheet per machined part of a cabinet, in the same frame,
    title block, lines and colours as the cabinet sheets (drawings.js), drawn by the rules of a workshop part drawing:
@@ -13874,7 +14178,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 })(typeof window !== 'undefined' ? window : this);
 
 </script>
-<script>window.NV_BUILD="7bd8bae412"</script>
+<script>window.NV_BUILD="36dbc95bb5"</script>
 <script>
 /* =====================================================================
    app.js — Dėdės Baldai spintelių kūrėjas (cabinet creator).
@@ -16490,6 +16794,7 @@ S.drwOnly = 'all'; S.drwPaper = store('dbKurejas.paper') || 'A3'; S.drwOpen = nu
 function drwOnlyIdx() { var o = String(S.drwOnly || 'all'); if (o.indexOf('c:') !== 0) return null; var id = o.slice(2), i = S.proj.cabinets.findIndex(function (c) { return c.id === id; }); return i >= 0 ? i : null; }
 function drwOnlyFix() { var o = String(S.drwOnly || 'all'); if (o === 'furn' && !(RM && S.proj.layout && RM.placed(S.proj).length)) S.drwOnly = 'all'; else if (o !== 'all' && o !== 'furn' && drwOnlyIdx() == null) S.drwOnly = 'all'; }
 function drwSheets(only, paper, parts) {
+  if (parts === undefined && S.drwSet === 'simple') return nvmSimple(only);   // the plain A4 set (src/lib/asmdraw.js), only where it is asked for: PDF from Gamyba, ZIP and ShopFlow say which set they want
   var pp = paper || S.drwPaper; if (parts === undefined) parts = S.drwSet === 'parts';   // which set: the assembly drawings (default) or the part drawings   // the zip's PDF is always A3
   if (only === undefined) drwOnlyFix();
   var o = only === undefined ? S.drwOnly : only, oi = only === undefined ? drwOnlyIdx() : (o === 'all' || o === 'furn' ? null : +o);
@@ -16628,10 +16933,10 @@ function viewDrw() {
   if (!S.proj.cabinets.length) return '<div class="card empty">' + t('drwNone') + '</div>';
   var list = S._drw = drwSheets(), cabs = S.proj.cabinets;
   var opts = [['all', t('drwAll')]].concat(RM && S.proj.layout && RM.placed(S.proj).length ? [['furn', t('drwFurn')]] : []).concat(cabs.map(function (c, i) { return ['c:' + c.id, (i + 1) + ' · ' + (c.name || typeName(c))]; }));
-  var h = '<div class="drw"><div class="card drwhead"><div><h2 style="margin:0 0 6px;font:600 26px var(--f-display)">' + (S.drwSet === 'parts' ? (S.lang === 'lt' ? 'Detalių brėžiniai' : 'Part drawings') : t('drwTitle')) + ' <span class="unit">· ' + list.length + ' ' + t('drwSheets') + '</span></h2><p class="note" style="margin:0;max-width:760px">' + (S.drwSet === 'parts' ? drwPartsLead() : t('drwLead')) + '</p>' + drwSetSeg() + '</div>' +
+  var h = '<div class="drw"><div class="card drwhead"><div><h2 style="margin:0 0 6px;font:600 26px var(--f-display)">' + (S.drwSet === 'parts' ? (S.lang === 'lt' ? 'Detalių brėžiniai' : 'Part drawings') : t('drwTitle')) + ' <span class="unit">· ' + list.length + ' ' + t('drwSheets') + '</span></h2><p class="note" style="margin:0;max-width:760px">' + (S.drwSet === 'parts' ? drwPartsLead() : S.drwSet === 'simple' ? drwSimpleLead() : t('drwLead')) + '</p>' + drwSetSeg() + '</div>' +
     '<div class="drwctl"><label class="f"><span>' + t('drwShow') + '</span><select id="drw-only" data-act-change="drwonly">' + opts.map(function (o) { return '<option value="' + o[0] + '"' + (String(S.drwOnly) === o[0] ? ' selected' : '') + '>' + esc(o[1]) + '</option>'; }).join('') + '</select></label>' +
     '<div class="f"><span>' + t('drwPaper') + '</span>' + ['A3', 'A4'].map(function (pp) { return '<button type="button" class="btn' + (S.drwPaper === pp ? ' on' : '') + '" data-act="drwpaper" data-v="' + pp + '" aria-pressed="' + (S.drwPaper === pp) + '">' + pp + '</button>'; }).join('') + '</div>' +
-    '<button class="btn pri big" data-act="drwpdf"' + (list.length ? '' : ' disabled') + '>' + t('drwPdf').replace('{n}', list.length) + '</button></div><p class="note" style="margin:0">' + (S.drwSet === 'parts' ? '' : t('drwZip')) + '</p></div>';
+    '<button class="btn pri big" data-act="drwpdf"' + (list.length ? '' : ' disabled') + '>' + t('drwPdf').replace('{n}', list.length) + '</button></div><p class="note" style="margin:0">' + (S.drwSet === 'parts' || S.drwSet === 'simple' ? '' : t('drwZip')) + '</p></div>';
   h += '<div class="drwgrid">' + list.map(function (x, i) {
     return '<figure class="drwcard"><button type="button" class="drwthumb" data-act="drwopen" data-i="' + i + '" aria-label="' + esc(t('drwView') + ': ' + x.title) + '"><img src="' + thumbSrc(x) + '" alt="" loading="lazy" decoding="async"></button>' +
       '<figcaption><span><b>' + (i + 1) + '</b> · ' + esc(x.title) + '</span><button type="button" class="btn ghost" data-act="drwpdf1" data-i="' + i + '">' + t('drwOne') + '</button></figcaption></figure>';
@@ -17277,7 +17582,7 @@ app.addEventListener('click', function (e) {
     case 'drwopen': S.drwOpen = i; break;
     case 'drwclose': if (el.classList.contains('drwover') && e.target.closest('[data-stop]')) return; S.drwOpen = null; break;
     case 'drwnav': S.drwOpen = Math.max(0, Math.min((S._drw || []).length - 1, (S.drwOpen || 0) + (+v))); break;
-    case 'drwpdf': savePdf(S._drw || drwSheets(), projName() + (S.drwSet === 'parts' ? '_detaliu_brezinai' : '_brezinai') + (S.drwOnly === 'all' ? '' : S.drwOnly === 'furn' ? '_baldai' : drwOnlyIdx() != null ? '_' + (drwOnlyIdx() + 1) : '') + '.pdf'); return;
+    case 'drwpdf': savePdf(S._drw || drwSheets(), projName() + (S.drwSet === 'parts' ? '_detaliu_brezinai' : S.drwSet === 'simple' ? '_surinkimas' : '_brezinai') + (S.drwOnly === 'all' ? '' : S.drwOnly === 'furn' ? '_baldai' : drwOnlyIdx() != null ? '_' + (drwOnlyIdx() + 1) : '') + '.pdf'); return;
     case 'drwpdf1': { var one = (S._drw || [])[i]; if (one) savePdf([one], projName() + '_' + (one.cab != null ? (S.lang === 'lt' ? 'spintele_' : 'cabinet_') + (one.cab + 1) + (one.cont ? '_2' : '') : E.safeName(one.title).replace(/^_+|_+$/g, '')) + '.pdf'); return; }
     case 'boxadd': { pushUndo(); var bc = cur(), nid = Math.max.apply(null, [0].concat(bc.box.inner.map(function (q) { return +q.id || 0; }))) + 1, rb = S._info[S.sel].r.box, tt = num(bc.thick) || 18;
       if (v === 'part') { var cw = -1, ck = 0; rb.comps.forEach(function (cp, k) { if (cp[1] - cp[0] > cw) { cw = cp[1] - cp[0]; ck = k; } }); bc.box.inner.push({ id:nid, kind:'part', x:Math.round((rb.comps[ck][0] + rb.comps[ck][1]) / 2) }); }
@@ -23477,12 +23782,21 @@ NVA.mpdfp = function () {   // the part drawings: a file of their own, for check
 };
 /* the drawings page: two sets — the assembly drawings (printed for the desk) and the part drawings (for checking) */
 S.drwSet = 'asm';
-NVA.drwset = function (el, v) { S.drwSet = v === 'parts' ? 'parts' : 'asm'; S.drwOpen = null; S._drw = null; };
+NVA.drwset = function (el, v) { S.drwSet = v === 'parts' || v === 'simple' ? v : 'asm'; S.drwOpen = null; S._drw = null; };
 function drwSetSeg() {
-  var b = function (v, lab) { var on = (S.drwSet === 'parts') === (v === 'parts'); return '<button type="button" class="btn' + (on ? ' on' : '') + '" data-nv="drwset" data-v="' + v + '" aria-pressed="' + on + '">' + lab + '</button>'; };
-  return '<div class="drwset" role="group" aria-label="' + esc(L('Brėžinių rinkinys', 'Drawing set')) + '">' + b('asm', L('Surinkimo brėžiniai', 'Assembly drawings')) + b('parts', L('Detalių brėžiniai', 'Part drawings')) + '</div>' +
+  var b = function (v, lab) { var on = S.drwSet === v; return '<button type="button" class="btn' + (on ? ' on' : '') + '" data-nv="drwset" data-v="' + v + '" aria-pressed="' + on + '">' + lab + '</button>'; };
+  return '<div class="drwset" role="group" aria-label="' + esc(L('Brėžinių rinkinys', 'Drawing set')) + '">' + b('asm', L('Surinkimo brėžiniai', 'Assembly drawings')) + b('simple', L('Paprasti surinkimui (nauji)', 'Plain, for assembly (new)')) + b('parts', L('Detalių brėžiniai', 'Part drawings')) + '</div>' +
     (S.drwSet === 'parts' ? '<p class="drwset-warn">' + L('Tik tikrinimui — šie lapai į surinkimo brėžinių PDF ir ZIP nepatenka, spausdinami tik iš čia.', 'For checking only — these sheets are never in the assembly PDF or the ZIP; they print only from here.') + '</p>' : '');
 }
+/* the plain assembly set (src/lib/asmdraw.js): one A4 sheet per cabinet in the order of the work */
+function nvmSimple(only) {
+  if (only === undefined) drwOnlyFix();
+  var o = only === undefined ? S.drwOnly : only, oi = only === undefined ? drwOnlyIdx() : (o === 'all' || o === 'furn' ? null : +o);
+  if (RM && RM.ensure(S.proj)) save();
+  var list = window.DBAsm.sheets(S.proj, S._info || [], { worktops: worktopPieces().pieces, lang: S.lang, project: S.proj.name || projName(), date: new Date().toISOString().slice(0, 10), only: oi, RM: RM });
+  return o === 'furn' ? list.filter(function (x) { return x.cab == null; }) : list;
+}
+function drwSimpleLead() { return L('Vienas A4 lapas spintelei, darbo eilės tvarka: korpusas, lentynos ar stalčiai, fasadai. Tik tai, ko reikia surinkimui; stalviršis, cokoliai ir laisvos plokštės — pirmame lape.', 'One A4 sheet per cabinet in the order of the work: carcass, shelves or drawers, fronts. Only what assembly needs; the worktop, plinths and loose panels are on the first sheet.'); }
 function drwPartsLead() { return L('Kiekviena apdirbama detalė atskirame lape: A pusės vaizdas nuo CNC nulio, visos skylės su raidėmis ir lentele, kraštų gręžimai, frezavimai ir visi matmenys.', 'Every machined part on a sheet of its own: face A from the CNC zero, every hole with a letter and a table, edge bores, routing and every dimension.'); }
 NVA.mxxlzip = function () {   // only the CNC programs, every .XXL in one ZIP (in a folder <project>_XXL)
   if (!nvmPass()) return false;
@@ -24393,6 +24707,7 @@ window.__nv = {
   go: nvGo, undo: nvUndo, redo: nvRedo, render: function () { render(); },
   S: S, cur: cur, info: function () { return S._info; },
   build: function () { return buildProjectAll(); },
+  simpleSheets: function (only) { return nvmSimple(only == null ? 'all' : only); },   // the plain assembly drawings (src/lib/asmdraw.js)
   drwHandoff: function () { return nvmDrwHandoff(buildProjectAll()); }, projHandoff: function () { return nvmProjHandoff(); },
   hwHandoff: function () { return nvmHwHandoff(); },   // the fittings that go to ShopFlow's pick list with the project (60-make.js)   // the drawing sheets that go to ShopFlow with the project (60-make.js)
   topics: function () { return typeof NVTOPICS !== 'undefined' ? NVTOPICS : []; },
