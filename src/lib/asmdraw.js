@@ -175,8 +175,7 @@ function shelfPic(c, r, ct, x, y, w, h) {
   var top = bounds(ps)[2][1], done = {}, tops = {}; svg += outerFront(P, bounds(ps), Math.max(0, -pb[2] > 30 ? -pb[2] : 0));
   hor.filter(function (b) { return ct.posOf[b.p.name] && b.p.role === 'LENTYNA'; }).forEach(function (b) {
     var xm = (b.e[0][0] + b.e[0][1]) / 2, me = b.e[2], over = hor.filter(function (q) { return q !== b && q.e[0][0] < xm && q.e[0][1] > xm; }), dn = over.filter(function (q) { return q.e[2][1] <= me[0] + 0.5; }).sort(function (p, q) { return q.e[2][1] - p.e[2][1]; })[0], up = over.filter(function (q) { return q.e[2][0] >= me[1] - 0.5; }).sort(function (p, q) { return p.e[2][0] - q.e[2][0]; })[0];
-    var xd = b.e[0][0] + (b.e[0][1] - b.e[0][0]) * 0.3; [[dn && dn.e[2][1], me[0]], [me[1], up && up.e[2][0]]].forEach(function (g) { if (g[0] == null || g[1] == null || g[1] - g[0] < 30) return; var k = Math.round(xd) + '|' + Math.round(g[0]) + '|' + Math.round(g[1]); if (done[k]) return; done[k] = 1; svg += DM(P(xd, g[0]), P(xd, g[1]), [1, 0], 0, nm(Math.round(g[1] - g[0])), { z:3 }); });
-    svg += ball(P(b.e[0][0] + (b.e[0][1] - b.e[0][0]) * 0.72, (me[0] + me[1]) / 2), ct.posOf[b.p.name], 2.7);
+    var xd = b.e[0][0] + (b.e[0][1] - b.e[0][0]) * 0.5; [[dn && dn.e[2][1], me[0]], [me[1], up && up.e[2][0]]].forEach(function (g) { if (g[0] == null || g[1] == null || g[1] - g[0] < 30) return; var k = Math.round(xd) + '|' + Math.round(g[0]) + '|' + Math.round(g[1]); if (done[k]) return; done[k] = 1; svg += DM(P(xd, g[0]), P(xd, g[1]), [1, 0], 0, nm(Math.round(g[1] - g[0])), { z:3 }); });
     var l = ver.filter(function (q) { return q.e[0][1] <= b.e[0][0] + 6 && q.e[2][0] < me[0] && q.e[2][1] > me[1]; }).map(function (q) { return q.e[0][1]; }).sort(function (p, q) { return q - p; })[0], rr = ver.filter(function (q) { return q.e[0][0] >= b.e[0][1] - 6 && q.e[2][0] < me[0] && q.e[2][1] > me[1]; }).map(function (q) { return q.e[0][0]; }).sort(function (p, q) { return p - q; })[0];
     if (l != null && rr != null) tops[l + '|' + rr] = [l, rr]; });
   var tk = Object.keys(tops).map(function (k) { return tops[k]; }); if (tk.length > 1) tk.forEach(function (q) { svg += DM(P(q[0], top), P(q[1], top), [0, -1], 3, nm(q[1] - q[0]), { z:3 }); });   // one bay: its width is not worth a figure
@@ -206,8 +205,8 @@ function frontPic(c, r, ct, x, y, w, h) {
   if (ca.length) svg += box(cb, { fill:'#ffffff', st:C.soft, w:0.25, dash:'1.4 1' });
   fr.forEach(function (b) { svg += '<g data-p="' + esc(b.p.name) + '">' + box(b.e, { fill:C.front, st:C.ink, w:0.35 }) + '</g>'; });
   var g1 = function (v) { return (v < 0 ? '+' : '') + nm(Math.abs(v)); };
-  fr.forEach(function (b) { var a = P(b.e[0][0], b.e[2][1]), d = P(b.e[0][1], b.e[2][0]), cx = (a[0] + d[0]) / 2, cy = (a[1] + d[1]) / 2, sz = nm(b.e[0][1] - b.e[0][0]) + ' × ' + nm(b.e[2][1] - b.e[2][0]), hh = d[1] - a[1], ww = d[0] - a[0], two = hh > 14, z = Math.min(3, ww / tw(sz, 1) * 0.92);
-    if (two) svg += ball([cx, cy - 2.4], ct.posOf[b.p.name], 3.1) + T(cx, cy + 5, sz, z, { a:'middle' }); else { var rr = Math.min(3, hh * 0.36), z2 = Math.min(3, (ww - 2 * rr - 4) / tw(sz, 1)); svg += ball([a[0] + rr + 1.5, cy], ct.posOf[b.p.name], rr) + (z2 > 1.9 ? T(a[0] + 2 * rr + 3, cy + z2 * 0.36, sz, z2) : ''); } });
+  fr.forEach(function (b) { var a = P(b.e[0][0], b.e[2][1]), d = P(b.e[0][1], b.e[2][0]), cx = (a[0] + d[0]) / 2, cy = (a[1] + d[1]) / 2, sz = nm(b.e[0][1] - b.e[0][0]) + ' × ' + nm(b.e[2][1] - b.e[2][0]), ww = d[0] - a[0], z = Math.min(3.2, (d[1] - a[1]) * 0.7, ww / tw(sz, 1) * 0.92);
+    svg += T(cx, cy + z * 0.36, sz, z, { a:'middle' }); });   // sizes only: the numbers are in the main picture
   /* hinges: a mark on the edge they are on */
   var hs = 0; ((r.visual || {}).doors || []).forEach(function (d) { if (d.hinged === false || !d.ys || d.cargo) return; d.ys.forEach(function (yy) { hs++; var q = P(d.hingeLeft ? d.x : d.x + d.w, d.z + yy); svg += RC(q[0] + (d.hingeLeft ? 0.6 : -2.8), q[1] - 2, 2.2, 4, { fill:C.ink, r:0.4 }); }); });
   /* gaps: to the carcass at the outer fronts, between neighbours */
@@ -305,7 +304,7 @@ function wallLines(proj, RM, c, i, things) {
   if (RM.problems) RM.problems(proj).list.forEach(function (q) { if (q.a !== i && q.b !== i || !L.pb[q.kind]) return; var t = L.pb[q.kind], k = q.a === i ? q.b : q.a, o = q.kind === 'hit' && at(k), z = o && RM.z0Of(o.c, o.it, Lo), top = RM.z0Of(c, me.it, Lo) + RM.cabH(c);
     if (o && Lo.worktop && RM.wtOf(c) && z >= top - 0.5) t = L.pbWt; if (!by[t]) { by[t] = []; } if (o) by[t].push(codeOf(proj, RM, k)); });
   Object.keys(by).forEach(function (t) { out.push({ s:t + (by[t].length ? ' ' + by[t].join(', ') : ''), bad:true }); });
-  things.slice().sort(function (a, b) { return b.hit.length - a.hit.length; }).forEach(function (o) { out.push({ s:L.pt[o.t][0] + ' – ' + L.pt[o.t][1].toLowerCase() + (o.z != null ? ': ' + nm(o.z) + ' ' + L.onFloor + ', ' + nm(o.x) + ' ' + L.fromL : ''), e:o.hit.length ? L.hits + ' ' + o.hit.join(', ') : o.cut.length ? L.cut + ' ' + o.cut.join(', ') : L.free, bad:o.hit.length > 0, cut:!o.hit.length && o.cut.length > 0 }); });
+  things.slice().sort(function (a, b) { return b.hit.length - a.hit.length; }).forEach(function (o) { out.push({ s:L.pt[o.t][0] + ' – ' + L.pt[o.t][1].toLowerCase() + (o.z != null ? ': ' + nm(o.z) + ' ' + L.onFloor + ', ' + nm(o.x) + ' ' + L.fromL : ''), e:o.hit.length ? L.hits + ' ' + o.hit.concat(o.cut).join(', ') : o.cut.length ? L.cut + ' ' + o.cut.join(', ') : L.free, bad:o.hit.length > 0, cut:!o.hit.length && o.cut.length > 0 }); });
   if (RM.level(c) === 'wall') out.push({ s:L.hangs + ' ' + nm(RM.z0Of(c, me.it, proj.layout)) + ' ' + L.onFloor });
   if (!things.length) out.push({ s:L.noPts, soft:true });
   return out;
