@@ -10824,7 +10824,8 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 </script>
 <script>/* asmdraw.js — "Paprasti" assembly drawings: one A4 landscape sheet per cabinet, for the person who puts it together.
    What is on a sheet is what is needed at the bench, in the order of the work, and nothing else:
-     1 Korpusas   the carcass pulled apart — part numbers, where every screw goes, which edges are banded
+     the whole cabinet pulled apart with everything that belongs in it — carcass, shelves, drawers, runners, hinges, fronts —
+                  part numbers, where every screw goes, which edges are banded
      2 Lentynos / Stalčiai   clear heights between the shelves; one drawer pulled apart
      3 Fasadai    which front goes where, its gaps to the carcass, the hinge side
      parts by step under the same names as on the labels, and the fittings to take, by step
@@ -10837,8 +10838,8 @@ var DR = root.DBDraw || (typeof require === 'function' ? require('./drawings.js'
 var W = 297, H = 210, MG = 8, FONT = 'Arial, Helvetica, sans-serif';
 var C = { ink:'#1b201d', soft:'#5d6662', hair:'#c9cfcb', band:'#1f9d55', fix:'#d9691a', gap:'#c62828', front:'#ecdcc0', back:'#e6dcc6', metal:'#cdd3d6', top:'#d9cdb8' };
 var TX = {
-  lt:{ carc:'Korpusas', shelf:'Lentynos', drawer:'Stalčiai', fronts:'Fasadai', parts:'Detalės', fit:'Furnitūra', name:'Detalė', size:'Matmenys, mm', whd:'plotis × aukštis × gylis, mm', band:'laminuota briauna', screw:'konfirmatas', cam:'ekscentrikas', dowel:'kaištis', diag:'Įstrižainės lygios:', gaps:'Raudona: tarpas iki korpuso krašto; + išsikiša už krašto', hinge:'lankstas', noBox:'nėra dėžės detalių — patikrinti', over:'Bendras vaizdas', wall:'siena', site:'Montuojama vietoje', cabs:'Spintelės', cabName:'Spintelė', where:'Vieta', legH:'Kojelės', wt:'Stalviršis', pcs:'vnt.', each:'po', noFit:'Furnitūros nėra', cont:'tęsinys' },
-  en:{ carc:'Carcass', shelf:'Shelves', drawer:'Drawers', fronts:'Fronts', parts:'Parts', fit:'Fittings', name:'Part', size:'Size, mm', whd:'width × height × depth, mm', band:'banded edge', screw:'confirmat', cam:'cam lock', dowel:'dowel', diag:'Diagonals equal:', gaps:'Red: gap to the carcass edge; + stands out past it', hinge:'hinge', noBox:'no drawer box parts — check', over:'Overview', wall:'wall', site:'Fitted on site', cabs:'Cabinets', cabName:'Cabinet', where:'Where', legH:'Legs', wt:'Worktop', pcs:'pcs', each:'each', noFit:'No fittings', cont:'continued' }
+  lt:{ whole:'Visa spintelė', withF:'Su fasadais', noF:'Be fasadų', carc:'Korpusas', shelf:'Lentynos', drawer:'Stalčiai', fronts:'Fasadai', parts:'Detalės', fit:'Furnitūra', name:'Detalė', size:'Matmenys, mm', whd:'plotis × aukštis × gylis, mm', band:'laminuota briauna', screw:'konfirmatas', cam:'ekscentrikas', dowel:'kaištis', diag:'Įstrižainės lygios:', gaps:'Raudona: tarpas iki korpuso krašto; + išsikiša už krašto', hinge:'lankstas', noBox:'nėra dėžės detalių — patikrinti', over:'Bendras vaizdas', wall:'siena', site:'Montuojama vietoje', cabs:'Spintelės', cabName:'Spintelė', where:'Vieta', legH:'Kojelės', wt:'Stalviršis', pcs:'vnt.', each:'po', noFit:'Furnitūros nėra', cont:'tęsinys' },
+  en:{ whole:'The whole cabinet', withF:'With fronts', noF:'Without fronts', carc:'Carcass', shelf:'Shelves', drawer:'Drawers', fronts:'Fronts', parts:'Parts', fit:'Fittings', name:'Part', size:'Size, mm', whd:'width × height × depth, mm', band:'banded edge', screw:'confirmat', cam:'cam lock', dowel:'dowel', diag:'Diagonals equal:', gaps:'Red: gap to the carcass edge; + stands out past it', hinge:'hinge', noBox:'no drawer box parts — check', over:'Overview', wall:'wall', site:'Fitted on site', cabs:'Cabinets', cabName:'Cabinet', where:'Where', legH:'Legs', wt:'Worktop', pcs:'pcs', each:'each', noFit:'No fittings', cont:'continued' }
 };
 var L = TX.lt, lang = 'lt';
 
@@ -10871,7 +10872,7 @@ function isFr(p) { return p.role === 'FASADAS' || p.role === 'DURYS'; }
 
 /* ---------------------------------------------------------------- solids */
 var ISO = [0.5, 0.8, -0.46];   // from the front, left and above
-function fillOf(b) { if (b.fit) return C.metal; if (b.leg) return C.metal; if (b.front) return C.front; if (b.p && (b.p.role === 'PLAUSAS' || b.p.T < 6)) return C.back; return '#ffffff'; }
+function fillOf(b) { if (b.led) return '#ffd84d'; if (b.fit) return C.metal; if (b.leg) return C.metal; if (b.front) return C.front; if (b.p && (b.p.role === 'PLAUSAS' || b.p.T < 6)) return C.back; return '#ffffff'; }
 function shade(hex, k) { return '#' + [1, 3, 5].map(function (i) { var v = Math.round(parseInt(hex.slice(i, i + 2), 16) * k); return (v < 16 ? '0' : '') + v.toString(16); }).join(''); }
 function bandNormals(p) {   // outward directions of the part's banded edges
   var q = p.place, eb = p.eb || {}, neg = function (v) { return [-v[0], -v[1], -v[2]]; }, out = [];
@@ -10928,16 +10929,33 @@ function content(c, r) {
   return { by:by, steps:steps, no:no, posOf:posOf, hw:hw, n:n };
 }
 
+/* a pull-out (cargo) behind its front: frame, baskets and runner, as the 3-D view shows it (assembly.js) — a picture, not a size */
+function cargoBoxes(m, r) {
+  var x = m.x, z = m.z, w = m.w, h = m.h, d = r.dims || {}, dep = Math.max(200, Math.min(500, d.D - 60)), sd = Math.max(Math.min(25, w * 0.12), (d.t || 18) + 8), bx = x + sd, bw = Math.max(40, w - 2 * sd), z0 = Math.max(z + 20, (d.t || 18) + 12), z1 = z + h - 30, nb = Math.max(2, Math.min(6, Math.round((z1 - z0) / 260) + 1)), out = [];
+  var add = function (o, s) { out.push({ e:[0, 1, 2].map(function (k) { return [o[k], o[k] + s[k]]; }), fit:'drawer', thin:true }); };
+  add([bx, 4, z0], [bw, 6, z1 - z0]); add([bx, dep - 8, z0], [bw, 8, z1 - z0]);
+  for (var q = 0; q < nb; q++) { var zb = z0 + (z1 - z0 - 70) * q / Math.max(1, nb - 1); add([bx, 12, zb], [bw, dep - 22, 3]); add([bx, 12, zb + 4], [3, dep - 22, 56]); add([bx + bw - 3, 12, zb + 4], [3, dep - 22, 56]); }
+  return out;
+}
+
 /* ---------------------------------------------------------------- step 1: the carcass pulled apart */
 function carcassPic(c, r, ct, x, y, w, h) {
-  var isIn = function (b) { return b.leg || (b.p && !b.front && !b.p.drawerOf && !(b.p.role === 'LENTYNA' && !(b.p.edges || []).length)); };
-  var bx = DR.cabBoxes(r, { plinth:false }).filter(isIn), parts = bx.filter(function (b) { return b.p; }); if (!parts.length) return '';
+  var all = DR.cabBoxes(r, { plinth:false }), loose = function (b) { return b.p && b.p.role === 'LENTYNA' && !(b.p.edges || []).length; };
+  var parts = all.filter(function (b) { return b.p && !b.front && !b.p.drawerOf && !loose(b); }), inside = all.filter(function (b) { return b.p && !b.front && (b.p.drawerOf || loose(b)); }), fr = all.filter(function (b) { return b.front; }), bx = all.filter(function (b) { return b.leg; }).concat(parts); if (!parts.length) return '';
+  var fits = DR.fittingBoxes(r, c, DR.cabBoxes(r, { fronts:false, legs:false, plinth:false })).filter(function (b) { return !b.cup; });
   var bb = bounds(parts), ext = bb.map(function (q) { return q[1] - q[0]; }), E = [Math.max(110, Math.min(260, 0.3 * ext[0])), Math.max(110, Math.min(220, 0.3 * ext[1])), Math.max(90, Math.min(200, 0.2 * ext[2]))];
   bx.forEach(function (b) { b.o = b.e.map(function (q) { return q.slice(); }); if (b.leg) return; var d = b.e.map(function (q) { return q[1] - q[0]; }), k = d.indexOf(Math.min.apply(null, d)), v = [0, 0, 0];
     if (Math.abs(b.e[k][0] - bb[k][0]) < 1) v[k] = -E[k]; else if (Math.abs(b.e[k][1] - bb[k][1]) < 1) v[k] = E[k]; else if (k === 1 && b.e[1][0] > (bb[1][0] + bb[1][1]) / 2) v[1] = E[1];   // an upright rail set in from the back edge goes back with the back
     move(b, v); });
   bx.forEach(function (b) { if (b.leg) { var u = parts.filter(function (q) { return q.disp[2] < 0; })[0]; move(b, u ? [0, 0, u.disp[2] - 25] : [0, 0, 0]); } });
-  var V = DR.viewIso(ISO), order = DR.solve(bx, V), aft = [], bef = [], top = '', kinds = {}, tails = [];
+  /* what goes in: shelves and drawers drawn half out, with their supports and runners; the fronts before them, see-through */
+  var dispOf = {}, out1 = -Math.min(330, 0.55 * ext[1]), hasD = fr.some(function (b) { return b.drawer; }), out2 = out1 - (hasD ? 130 : 200); parts.forEach(function (b) { dispOf[b.p.name] = b.disp; });
+  inside.forEach(function (b) { move(b, [0, b.p.drawerOf ? out1 : -0.3 * ext[1], 0]); });
+  ((r.visual || {}).doors || []).forEach(function (d) { if (d.cargo) fits = fits.concat(cargoBoxes(d, r)); });
+  ((r.visual || {}).leds || []).forEach(function (l) { var on = parts.filter(function (b) { return b.o.every(function (g, k) { return l.e[k][0] < g[1] + 1 && l.e[k][1] > g[0] - 1; }); })[0]; fits.push({ e:l.e.map(function (g) { return g.slice(); }), led:true, att:on && on.p.name }); });
+  fits.forEach(function (b) { move(b, b.fit === 'drawer' ? [0, out1, 0] : dispOf[b.att] || dispOf[b.side] || [0, 0, 0]); });
+  fr.forEach(function (b) { move(b, [0, out2, 0]); }); bx = bx.concat(inside, fits);
+  var V = DR.viewIso(ISO), order = DR.solve(bx, V), forder = DR.solve(fr, V), aft = [], bef = [], top = '', kinds = {}, tails = [];
   /* every bore in a part's end: from where it sits, through the part it meets, to the screw outside */
   parts.forEach(function (B) { var p = B.p, q = p.place; (p.edges || []).forEach(function (e) {
     var a, b2, out; if (e.edge === 'x0') { a = 0; b2 = e.pos; out = q.u.map(function (v) { return -v; }); } else if (e.edge === 'x1') { a = p.L; b2 = e.pos; out = q.u; } else if (e.edge === 'y0') { a = e.pos; b2 = 0; out = q.v.map(function (v) { return -v; }); } else { a = e.pos; b2 = p.W; out = q.v; }
@@ -10948,20 +10966,20 @@ function carcassPic(c, r, ct, x, y, w, h) {
     var seg = function (p0, p1) { return { a:p0, b:p1 }; }; if (Math.hypot(A[0] - F[0], A[1] - F[1], A[2] - F[2]) > 2) tails.push({ i:k0, on:'aft', s:seg(A, F), kind:kind });
     if (kind === 'conf') { var th = Q.o.map(function (g) { return g[1] - g[0]; }), t = Math.abs(dot(out, th)), X0 = F.map(function (v, i) { return v + out[i] * t; }), X1 = F.map(function (v, i) { return v + out[i] * (t + 26); }), X2 = F.map(function (v, i) { return v + out[i] * (t + 78); });
       tails.push({ i:iQ, on:dot(out, V.d) < 0 ? 'top' : 'bef', s:seg(X0, X1), kind:'lead' }); tails.push({ i:iQ, on:dot(out, V.d) < 0 ? 'top' : 'bef', s:seg(X1, X2), kind:'screw' }); } }); });
-  var pb = picBox(order); tails.forEach(function (t) { [t.s.a, t.s.b].forEach(function (p) { var q = V.pr(p); pb[0] = Math.min(pb[0], q[0]); pb[1] = Math.max(pb[1], q[0]); pb[2] = Math.min(pb[2], q[1]); pb[3] = Math.max(pb[3], q[1]); }); });
+  var pb = picBox(order.concat(forder)); tails.forEach(function (t) { [t.s.a, t.s.b].forEach(function (p) { var q = V.pr(p); pb[0] = Math.min(pb[0], q[0]); pb[1] = Math.max(pb[1], q[0]); pb[2] = Math.min(pb[2], q[1]); pb[3] = Math.max(pb[3], q[1]); }); });
   var fp = place(pb, x + 11, y + 2, w - 22, h - 4, 0.19), m = fp.m;
   tails.forEach(function (t) { var a = m(V.pr(t.s.a)), b = m(V.pr(t.s.b)), s;
     if (t.kind === 'screw') { var l = Math.hypot(b[0] - a[0], b[1] - a[1]) || 1, n = [-(b[1] - a[1]) / l, (b[0] - a[0]) / l]; s = LN(a, b, 0.75, C.fix) + LN([b[0] + n[0] * 1.1, b[1] + n[1] * 1.1], [b[0] - n[0] * 1.1, b[1] - n[1] * 1.1], 0.9, C.fix); }
     else s = LN(a, b, 0.22, C.fix, '1.1 0.9') + (t.kind === 'lead' ? '' : t.kind === 'conf' ? '' : '<circle cx="' + f2(a[0]) + '" cy="' + f2(a[1]) + '" r="0.8" fill="' + (t.kind === 'cam' ? C.fix : '#fff') + '" stroke="' + C.fix + '" stroke-width="0.3"/>');
     if (t.on === 'top') top += s; else if (t.on === 'bef') bef[t.i] = (bef[t.i] || '') + s; else aft[t.i] = (aft[t.i] || '') + s; });
-  var svg = draw(order, m, { bands:true, before:bef, after:aft }) + top, seen = {}, items = [];
-  order.slice().reverse().forEach(function (b) { if (!b.p || !ct.posOf[b.p.name]) return; var n = ct.posOf[b.p.name], s = spot(b, order); if (s && !seen[b.p.name]) { seen[b.p.name] = 1; items.push({ a:m(s), n:n }); } });
+  var svg = draw(order, m, { bands:true, before:bef, after:aft }) + top + '<g opacity="0.45">' + draw(forder, m, { lw:0.3 }) + '</g>' + forder.map(function (b) { return b.faces.map(function (f) { return PG(f.pts.map(m), 'none', C.ink, 0.25); }).join(''); }).join(''), seen = {}, items = [];
+  order.slice().reverse().concat(forder).forEach(function (b) { if (!b.p || !ct.posOf[b.p.name] || seen[ct.posOf[b.p.name]]) return; var s = spot(b, b.front ? forder : order); if (s) { seen[ct.posOf[b.p.name]] = 1; items.push({ a:m(s), n:ct.posOf[b.p.name] }); } });
   var a0 = m([pb[0], pb[3]]), a1 = m([pb[1], pb[2]]);
   svg += columns(items, Math.max(x + 4, a0[0] - 6), Math.min(x + w - 4, a1[0] + 6), y + 5, y + h - 5, 3.3);
   /* legend: only what is in this picture */
-  var lx = x + 34, ly = y - 1.6;
-  if (parts.some(function (b) { return bandNormals(b.p).length; })) { svg += RC(lx, ly - 2, 6, 1.5, { fill:C.band, st:C.ink, w:0.15 }) + T(lx + 7.5, ly, L.band, 2.7, { fill:C.soft }); lx += 13 + tw(L.band, 2.7); }
-  [['conf', L.screw], ['cam', L.cam], ['dowel', L.dowel]].forEach(function (k) { if (!kinds[k[0]]) return; svg += (k[0] === 'conf' ? LN([lx, ly - 1], [lx + 5, ly - 1], 0.75, C.fix) + LN([lx, ly - 2.1], [lx, ly + 0.1], 0.9, C.fix) : '<circle cx="' + f2(lx + 3) + '" cy="' + f2(ly - 1) + '" r="0.9" fill="' + (k[0] === 'cam' ? C.fix : '#fff') + '" stroke="' + C.fix + '" stroke-width="0.3"/>') + T(lx + 6.5, ly, k[1], 2.7, { fill:C.soft }); lx += 12 + tw(k[1], 2.7); });
+  var lx = x + 3 + tw(L.whole, 4.4, true) * 0.9, ly = y - 1.6;
+  if (parts.some(function (b) { return bandNormals(b.p).length; })) { svg += RC(lx, ly - 2, 6, 1.5, { fill:C.band, st:C.ink, w:0.15 }) + T(lx + 7.5, ly, L.band, 2.7, { fill:C.soft }); lx += 12 + tw(L.band, 2.7) * 0.9; }
+  [['conf', L.screw], ['cam', L.cam], ['dowel', L.dowel]].forEach(function (k) { if (!kinds[k[0]]) return; svg += (k[0] === 'conf' ? LN([lx, ly - 1], [lx + 5, ly - 1], 0.75, C.fix) + LN([lx, ly - 2.1], [lx, ly + 0.1], 0.9, C.fix) : '<circle cx="' + f2(lx + 3) + '" cy="' + f2(ly - 1) + '" r="0.9" fill="' + (k[0] === 'cam' ? C.fix : '#fff') + '" stroke="' + C.fix + '" stroke-width="0.3"/>') + T(lx + 6.5, ly, k[1], 2.7, { fill:C.soft }); lx += 11 + tw(k[1], 2.7) * 0.9; });
   return svg;
 }
 
@@ -11048,12 +11066,13 @@ function partList(ct, x, y, w, h) {
       svg += '<g data-ps="' + esc(g.members.map(function (q) { return q.name; }).join('|')) + '"><rect class="ps-bg" x="' + f2(x) + '" y="' + f2(yy) + '" width="' + f2(w) + '" height="' + f2(rh) + '" fill="none"/>' + RC(x + 1.6, yy + (rh - b) / 2, b, b, { st:C.soft, w:0.25 }) + T(x + 11.4, yy + rh * 0.7, String(g.no), z, { a:'end', b:true }) + T(x + 14, yy + rh * 0.7, fitText(g.label, w - 60, z, true), z, { b:true }) + T(xs - 37, yy + rh * 0.7, g.members.length + ' ' + L.pcs, z * 0.92, { a:'end', b:g.members.length > 1, fill:g.members.length > 1 ? C.ink : C.soft }) + T(xs - 1, yy + rh * 0.7, nm(p.L) + ' × ' + nm(p.W) + ' × ' + nm(p.T), z * 0.92, { a:'end' }) + '</g>' + LN([x, yy + rh], [x + w, yy + rh], 0.1, C.hair); yy += rh; }); });
   return svg;
 }
+function wide(s, z) { var w = 0; String(s).split('').forEach(function (ch) { w += /[A-ZĄ-Ž0-9]/.test(ch) && ch === ch.toUpperCase() && !/\d/.test(ch) ? 0.7 : /[\s,.\/il]/.test(ch) ? 0.3 : 0.55; }); return w * z; }   // text in capitals is wider
 function hwName(s) { return DR.hwText(s, lang).replace(/^BLUM TANDEMBOX plieninis galas M, LW=(\d+)/i, 'TANDEMBOX galas M, LW=$1').replace(/^BLUM /, ''); }
 function fitList(ct, x, y, w, h) {
   if (!ct.hw.length) return T(x, y + 5, L.noFit, 3, { fill:C.soft });
   var order = ['carc', 'shelf', 'drawer', 'fronts', ''], hw = ct.hw.slice().sort(function (a, b) { return order.indexOf(a.st) - order.indexOf(b.st); }), per = hw.length <= 4 ? 4 : Math.ceil(hw.length / 2), rows = Math.ceil(hw.length / per), cw = w / per, ch = h / rows, svg = '';
   hw.forEach(function (q, i) { var cx = x + (i % per) * cw, cy = y + Math.floor(i / per) * ch, ic = q.k && q.k !== 'cargo' ? Math.min(ch - 3, 11) : 0, tx = cx + ic + (ic ? 3.5 : 2.5), W0 = cw - ic - 4.5, z = 2.6, ws = hwName(q.item).split(' '), ls = [''];
-    ws.forEach(function (v) { var l = ls.length - 1, t = (ls[l] + ' ' + v).trim(); if (!ls[l] || tw(t, z) * (t === t.toUpperCase() ? 1.2 : 1) <= W0) ls[l] = t; else ls.push(v); }); if (ls.length > 3) ls = [ls[0], ls[1], fitText(ls.slice(2).join(' '), W0, z)]; var up = ls.length > 2 ? 1.7 : 0;
+    ws.forEach(function (v) { var l = ls.length - 1, t = (ls[l] + ' ' + v).trim(); if (!ls[l] || wide(t, z) <= W0) ls[l] = t; else ls.push(v); }); if (ls.length > 3) ls = [ls[0], ls[1], fitText(ls.slice(2).join(' '), W0, z)]; var up = ls.length > 2 ? 1.7 : 0;
     svg += RC(cx, cy, cw - 1.4, ch - 1.4, { st:C.hair, w:0.2, r:1 }) + (ic ? DR.iconSvg(q.k === 'rail' ? 'runner' : q.k, cx + 1.5 + ic / 2, cy + (ch - 1.4) / 2, ic) : '');
     svg += T(tx, cy + (ch - 1.4) / 2 - 0.6 - up, String(q.qty).replace('.', ',') + ' ' + DR.unitText(q.unit, lang), 3.9, { b:true }); ls.forEach(function (l, k) { svg += T(tx, cy + (ch - 1.4) / 2 + 2.7 - up + k * 2.8, l, z); });
     if (ct.no[q.st]) svg += RC(cx + cw - 6.2, cy + 0.9, 3.9, 3.9, { fill:C.ink, r:0.6 }) + T(cx + cw - 4.25, cy + 3.9, String(ct.no[q.st]), 3, { a:'middle', b:true, fill:'#fff' }); });
@@ -11064,11 +11083,11 @@ function fitList(ct, x, y, w, h) {
 function sheetCab(proj, infos, RM, i, meta) {
   var c = proj.cabinets[i], r = infos[i].r, ct = content(c, r), d = r.dims || {}, svg = open(), nr = String(i + 1);
   /* head: the number big, the name, the size, where it stands */
-  svg += RC(MG, MG, 20, 17, { fill:C.ink, r:1.5 }) + T(MG + 10, MG + 13, nr, nr.length > 2 ? 9 : 13, { a:'middle', b:true, fill:'#fff' });
-  svg += T(MG + 24, MG + 6.6, fitText(c.name || '', 150, 6, true), 6, { b:true }) + T(MG + 24, MG + 15, nm(d.W) + ' × ' + nm(d.H) + ' × ' + nm(d.D), 6) + T(MG + 24 + tw(nm(d.W) + ' × ' + nm(d.H) + ' × ' + nm(d.D), 6) * 0.86 + 4, MG + 15, L.whd, 3, { fill:C.soft });
+  svg += '<circle cx="' + f2(MG + 4.2) + '" cy="' + f2(MG + 4.6) + '" r="4.2" fill="#fff" stroke="' + C.ink + '" stroke-width="0.4"/>' + T(MG + 4.2, MG + 6.4, nr, nr.length > 2 ? 3.8 : 5, { a:'middle', b:true });
+  svg += T(MG + 11.5, MG + 6.6, fitText(c.name || '', 150, 6, true), 6, { b:true }) + T(MG + 11.5, MG + 15, nm(d.W) + ' × ' + nm(d.H) + ' × ' + nm(d.D), 6) + T(MG + 11.5 + tw(nm(d.W) + ' × ' + nm(d.H) + ' × ' + nm(d.D), 6) * 0.86 + 4, MG + 15, L.whd, 3, { fill:C.soft });
   svg += locator(proj, infos, RM, i, W - MG - 80, MG, 80, 17) + LN([MG, 28.5], [W - MG, 28.5], 0.3, C.ink);
   var LW = 148, RX = MG + LW + 6, RW = W - MG - RX, yT = 35, fitH = ct.hw.length > 4 ? 31 : 17, fY = H - 9 - fitH, ny = ct.n + ct.steps.length, listH = Math.min(ny * 5.6, 100), top = ct.steps.filter(function (k) { return k !== 'carc'; }), lY = top.length ? H - 9 - listH : yT - 4.6, vH = lY - yT - 6;
-  if (ct.by.carc.length) { svg += step(MG, yT, ct.no.carc, L.carc) + carcassPic(c, r, ct, MG, yT + 1, LW, fY - yT - 10);
+  if (ct.by.carc.length) { svg += T(MG, yT, L.whole, 4.4, { b:true }) + carcassPic(c, r, ct, MG, yT + 1, LW, fY - yT - 10);
     var ca = DR.cabBoxes(r, { fronts:false, legs:false, plinth:false }).filter(function (b) { return b.p && !b.p.drawerOf; }), cb = bounds(ca), dg = Math.round(Math.hypot(cb[0][1] - cb[0][0], cb[2][1] - cb[2][0])), full = ca.filter(function (b) { return b.p.role === 'KAIRE' || b.p.role === 'DESINE'; }).length === 2;
     if (full) svg += RC(MG, fY - 11.2, 6.4, 6.4, { st:C.ink, w:0.3 }) + LN([MG, fY - 11.2], [MG + 6.4, fY - 4.8], 0.25) + LN([MG + 6.4, fY - 11.2], [MG, fY - 4.8], 0.25) + T(MG + 8.5, fY - 6.8, L.diag, 3.1) + T(MG + 9.5 + tw(L.diag, 3.1), fY - 6.8, dg + ' = ' + dg, 3.6, { b:true }); }
   var n = top.length, wOf = function (k) { return k === 'drawer' ? 1.3 : 1; }, tot = top.reduce(function (a, k) { return a + wOf(k); }, 0), sx = RX;
@@ -11085,23 +11104,28 @@ function siteParts(proj, infos, wts, wi, its) {
   its.filter(function (q) { return q.c.kind === 'panel'; }).forEach(function (q) { var p = q.r && (q.r.panels || [])[0]; if (p) out.push({ k:String(q.i + 1), name:p.short || q.c.name, note:q.c.name, n:1, L:p.L, W:p.W, T:p.T, panel:true }); });
   return out;
 }
-function sheetWall(proj, infos, RM, wi, wts, meta) {
-  var Lo = proj.layout, g = RM.geo(Lo)[wi], its = wallItems(proj, infos, RM, wi), site = siteParts(proj, infos, wts, wi, its), svg = open(), tit = L.over + (RM.geo(Lo).length > 1 ? ' — ' + L.wall + ' ' + 'ABCDEFGH'.charAt(wi) : '');
+function sheetWall(proj, infos, RM, wi, wts, meta, mode) {   // mode: 'both' side by side, or one of them ('fronts' / 'inner') on a long wall
+  var Lo = proj.layout, g = RM.geo(Lo)[wi], its = wallItems(proj, infos, RM, wi), site = siteParts(proj, infos, wts, wi, its), all = site, svg = open(), tit = L.over + (RM.geo(Lo).length > 1 ? ' — ' + L.wall + ' ' + 'ABCDEFGH'.charAt(wi) : '');
   svg += T(MG, MG + 7, meta.project, 7.5, { b:true }) + T(MG, MG + 14, tit, 4.4) + LN([MG, 26], [W - MG, 26], 0.3);
+  if (mode === 'inner') site = [];
   var wt = {}; its.forEach(function (q) { var w = Lo.worktop && q.r && q.r.worktop; if (w) wt[q.i] = w; });
-  var top = Math.max.apply(null, its.map(function (q) { return q.z + q.h + (wt[q.i] ? wt[q.i].T : 0); })), rows = Math.ceil(site.length / 2), tH = site.length ? 7 + rows * 5.4 : 0, x0 = MG + 6, aw = W - 2 * MG - 40, y0 = 42, ah = H - 12 - tH - 16 - y0 - 6, s = Math.min(aw / g.len, ah / top), ox = x0 + (aw - g.len * s) / 2, oy = y0 + top * s, P = function (a, z) { return [ox + a * s, oy - z * s]; }, m = function (q) { return P(q[0], q[1]); };
-  var bx = []; its.forEach(function (q) { var b = q.r && (q.r.panels || []).length ? DR.cabBoxes(q.r, { plinth:false }) : []; if (!b.length) b = [{ e:[[0, q.w], [0, q.d], [0, q.h]], front:true }]; b.forEach(function (v) { v.e = [[v.e[0][0] + q.x, v.e[0][1] + q.x], [v.e[1][0] - q.d, v.e[1][1] - q.d], [v.e[2][0] + q.z, v.e[2][1] + q.z]]; v.panel = q.c.kind === 'panel'; bx.push(v); }); });
+  var top = Math.max.apply(null, its.map(function (q) { return q.z + q.h + (wt[q.i] ? wt[q.i].T : 0); })), rows = Math.ceil(site.length / 2), tH = site.length ? 7 + rows * 5.4 : 0, x0 = MG + 6, aw = mode === 'both' ? (W - 2 * MG - 48) / 2 : W - 2 * MG - 40, y0 = 46, ah = H - 12 - tH - 16 - y0 - 6, s = Math.min(aw / g.len, ah / top), ox = mode === 'both' ? x0 + 4 : x0 + (aw - g.len * s) / 2, oy = y0 + top * s, P = function (a, z) { return [ox + a * s, oy - z * s]; }, m = function (q) { return P(q[0], q[1]); };
+  var elev = function (inner) {
+    svg += T(ox, 34, inner ? L.noF : L.withF, 3.8, { b:true });
+  var bx = []; its.forEach(function (q) { var b = q.r && (q.r.panels || []).length ? DR.cabBoxes(q.r, { plinth:false, fronts:!inner }) : []; if (inner && b.length && q.c.kind !== 'panel') { b = b.concat(DR.fittingBoxes(q.r, q.c, b.slice()).filter(function (v) { return v.fit === 'drawer' || v.fit === 'runner'; })); ((q.r.visual || {}).doors || []).forEach(function (d) { if (d.cargo) b = b.concat(cargoBoxes(d, q.r)); }); } if (!b.length) b = [{ e:[[0, q.w], [0, q.d], [0, q.h]], front:!inner }]; b.forEach(function (v) { v.e0 = v.e0 || v.e.map(function (h) { return h.slice(); }); v.e = [[v.e[0][0] + q.x, v.e[0][1] + q.x], [v.e[1][0] - q.d, v.e[1][1] - q.d], [v.e[2][0] + q.z, v.e[2][1] + q.z]]; v.panel = q.c.kind === 'panel'; bx.push(v); }); });
   svg += RC(P(0, top)[0], P(0, top)[1], g.len * s, top * s, { fill:'#f6f7f6' }) + LN(P(0, 0), P(g.len, 0), 0.5);
   (RM.opsOf ? RM.opsOf(Lo) : []).forEach(function (op) { if (op.wall !== wi) return; var z = RM.isDoor(op) ? 0 : op.z, a = P(op.x, Math.min(top, z + op.h)), b = P(op.x + op.w, z); svg += RC(a[0], a[1], b[0] - a[0], b[1] - a[1], { fill:'#fff', st:C.soft, w:0.25, dash:'1.4 1' }); });
   svg += draw(DR.solve(bx, DR.viewOrtho('front')), m, { flat:true, lw:0.25 });
   var tag = function (p, k) { return RC(p[0] - 2.6, p[1] - 2.6, 5.2, 5.2, { fill:'#fff', st:C.ink, w:0.35, r:0.8 }) + T(p[0], p[1] + 1.4, k, 3.8, { a:'middle', b:true }); }, tags = '';
   var joinX = function (l) { var o = []; l.sort(function (a, b) { return a[0] - b[0]; }).forEach(function (q) { var e = o[o.length - 1]; if (e && q[0] <= e[1] + 1 && Math.abs(q[2] - e[2]) < 1 && Math.abs(q[3] - e[3]) < 1) e[1] = Math.max(e[1], q[1]); else o.push(q.slice()); }); return o; };
-  site.forEach(function (e) { var l = [];
+  all.forEach(function (e) { var l = [];
     if (e.wt) l = joinX(e.wt.filter(function (q) { return wt[q.i]; }).map(function (q) { var w = wt[q.i]; return [q.x + w.x0, q.x + w.x1, q.z + w.z0, q.z + w.z1]; }));
-    if (e.pl) l = e.pl.filter(function (q) { return q.r && q.r.visual && q.r.visual.plinth; }).map(function (q) { var p = q.r.visual.plinth; return [q.x + p.x0, q.x + p.x1, q.z + p.z0, q.z + p.z1]; });
+    if (e.pl && !inner) l = e.pl.filter(function (q) { return q.r && q.r.visual && q.r.visual.plinth; }).map(function (q) { var p = q.r.visual.plinth; return [q.x + p.x0, q.x + p.x1, q.z + p.z0, q.z + p.z1]; });
     l.forEach(function (q) { var a = P(q[0], q[3]), b = P(q[1], q[2]); svg += RC(a[0], a[1], b[0] - a[0], b[1] - a[1], { fill:e.wt ? C.top : C.front, st:C.ink, w:0.3 }); tags += tag(e.wt ? [b[0] - 9, (a[1] + b[1]) / 2 - 4.5] : [(a[0] + b[0]) / 2, (a[1] + b[1]) / 2], e.k); }); });
-  its.forEach(function (q) { var p = P(q.x + q.w / 2, q.z + q.h / 2), big = q.w * s > 14; if (q.c.kind === 'panel') { p = P(q.x + q.w / 2, q.z + q.h * (its.filter(function (z) { return z.c.kind === 'panel' && z.i < q.i && Math.abs(z.x - q.x) * s < 7; }).length ? 0.3 : 0.65)); tags += tag(p, String(q.i + 1)); } else tags += '<circle cx="' + f2(p[0]) + '" cy="' + f2(p[1]) + '" r="' + (big ? 6 : 4) + '" fill="' + C.ink + '"/>' + T(p[0], p[1] + (big ? 2.7 : 1.9), String(q.i + 1), big ? 7.5 : 5, { a:'middle', b:true, fill:'#fff' }); });
+  its.forEach(function (q) { var p = P(q.x + q.w / 2, q.z + q.h / 2), tp = P(q.x + 6, q.z + q.h); if (q.c.kind === 'panel') { p = P(q.x + q.w / 2, q.z + q.h * (its.filter(function (z) { return z.c.kind === 'panel' && z.i < q.i && Math.abs(z.x - q.x) * s < 7; }).length ? 0.3 : 0.65)); tags += tag(p, String(q.i + 1)); } else tags += ball([Math.max(P(q.x, 0)[0] + 4.6, tp[0]), tp[1] + 5], String(q.i + 1), 3); });
   svg += tags;
+  };
+  elev(mode === 'inner'); if (mode === 'both') { var oxA = ox; ox = W - MG - 7 - g.len * s; elev(true); ox = oxA; }
   /* widths of the standing cabinets below, of the hung ones above; heights on the right */
   var uniq = function (l) { return l.sort(function (a, b) { return a - b; }).filter(function (v, i, a) { return !i || v - a[i - 1] > 0.6; }); }, chain = function (up) { return uniq([0, g.len].concat.apply([0, g.len], its.filter(function (q) { return q.c.kind !== 'panel' && (q.z > 700) === up; }).map(function (q) { return [q.x, q.x + q.w]; }))); };
   var low = chain(false), hi = chain(true), i; if (low.length > 2) for (i = 1; i < low.length; i++) svg += DM(P(low[i - 1], 0), P(low[i], 0), [0, 1], 6, nm(low[i] - low[i - 1]), { z:3.1, lift:-4.6 }); if (hi.length > 2) for (i = 1; i < hi.length; i++) svg += DM(P(hi[i - 1], top), P(hi[i], top), [0, -1], 4, nm(hi[i] - hi[i - 1]), { z:3.1 });
@@ -11118,7 +11142,7 @@ function sheetWall(proj, infos, RM, wi, wts, meta) {
 /* the set: [{ id, cab, title, svg }] like DBDraw.sheets — DBDraw.pdf prints it */
 function sheets(proj, infos, o) {
   o = o || {}; lang = o.lang === 'en' ? 'en' : 'lt'; L = TX[lang]; var RM = o.RM || root.DBRoom, list = [], meta = { project:o.project || proj.name || '', date:o.date || '' };
-  if (o.only == null && RM && proj.layout) RM.geo(proj.layout).forEach(function (g, wi) { if (RM.placed(proj).some(function (q) { return q.it.wall === wi; })) list.push({ id:'wall' + wi, title:L.over + ' ' + 'ABCDEFGH'.charAt(wi), make:function (m) { return sheetWall(proj, infos, RM, wi, o.worktops, m); } }); });
+  if (o.only == null && RM && proj.layout) RM.geo(proj.layout).forEach(function (g, wi) { if (RM.placed(proj).some(function (q) { return q.it.wall === wi; })) list.push({ id:'wall' + wi, title:L.over + ' ' + 'ABCDEFGH'.charAt(wi), make:function (m) { return sheetWall(proj, infos, RM, wi, o.worktops, m, g.len <= 3600 ? 'both' : 'fronts'); } }); if (g.len > 3600 && RM.placed(proj).some(function (q) { return q.it.wall === wi; })) list.push({ id:'wall' + wi + 'i', title:L.over + ' ' + 'ABCDEFGH'.charAt(wi) + ' — ' + L.noF.toLowerCase(), make:function (m) { return sheetWall(proj, infos, RM, wi, o.worktops, m, 'inner'); } }); });
   proj.cabinets.forEach(function (c, i) { if (o.only != null && +o.only !== i) return; var r = infos[i] && infos[i].r; if (!r || !(r.panels || []).length || c.kind === 'panel') return; list.push({ id:'c' + i, cab:i, title:L.cabName + ' ' + (i + 1) + (c.name ? ' „' + c.name + '“' : ''), make:function (m) { return sheetCab(proj, infos, RM, i, m); } }); });
   return list.map(function (sh, k) { var svg, er; try { svg = sh.make(Object.assign({}, meta, { no:k + 1, of:list.length })); } catch (e) { er = String(e && e.stack || e); svg = open() + T(20, 30, 'Error: ' + (e && e.message), 5) + '</svg>'; } return { id:sh.id, cab:sh.cab, cont:false, title:sh.title, svg:svg, error:er }; });
 }
@@ -14178,7 +14202,7 @@ if (typeof module !== 'undefined' && module.exports) module.exports = api; else 
 })(typeof window !== 'undefined' ? window : this);
 
 </script>
-<script>window.NV_BUILD="36dbc95bb5"</script>
+<script>window.NV_BUILD="b6dce2c04b"</script>
 <script>
 /* =====================================================================
    app.js — Dėdės Baldai spintelių kūrėjas (cabinet creator).
