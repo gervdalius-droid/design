@@ -113,4 +113,5 @@ input.kn-unk { border-color: #d98a2b !important; box-shadow: 0 0 0 2px rgba(217,
 .drwset .btn{border:0;border-radius:0;min-height:40px;padding:0 16px}
 .drwset .btn+.btn{border-left:1px solid var(--line2,#d8d4c8)}
 .drwset .btn.on{background:#1d2320;color:#fff}
+@media (max-width:640px){.drwset{display:flex;flex-direction:column}.drwset .btn{width:100%;min-height:44px}.drwset .btn+.btn{border-left:0;border-top:1px solid var(--line2,#d8d4c8)}}
 .drwset-warn{margin:8px 0 0;padding:7px 11px;border-radius:8px;background:#fff4e5;border:1px solid #f3c98b;color:#7a4a05;font-size:13px;max-width:760px}

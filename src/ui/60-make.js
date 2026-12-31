@@ -64,11 +64,52 @@ NVA.mpdfp = function () {   // the part drawings: a file of their own, for check
 };
 /* the drawings page: two sets — the assembly drawings (printed for the desk) and the part drawings (for checking) */
 S.drwSet = 'asm';
-NVA.drwset = function (el, v) { S.drwSet = v === 'parts' ? 'parts' : 'asm'; S.drwOpen = null; S._drw = null; };
+NVA.drwset = function (el, v) { S.drwSet = v === 'parts' || v === 'simple' ? v : 'asm'; S.drwOpen = null; S._drw = null; };
 function drwSetSeg() {
-  var b = function (v, lab) { var on = (S.drwSet === 'parts') === (v === 'parts'); return '<button type="button" class="btn' + (on ? ' on' : '') + '" data-nv="drwset" data-v="' + v + '" aria-pressed="' + on + '">' + lab + '</button>'; };
-  return '<div class="drwset" role="group" aria-label="' + esc(L('Brėžinių rinkinys', 'Drawing set')) + '">' + b('asm', L('Surinkimo brėžiniai', 'Assembly drawings')) + b('parts', L('Detalių brėžiniai', 'Part drawings')) + '</div>' +
+  var b = function (v, lab) { var on = S.drwSet === v; return '<button type="button" class="btn' + (on ? ' on' : '') + '" data-nv="drwset" data-v="' + v + '" aria-pressed="' + on + '">' + lab + '</button>'; };
+  return '<div class="drwset" role="group" aria-label="' + esc(L('Brėžinių rinkinys', 'Drawing set')) + '">' + b('asm', L('Surinkimo brėžiniai', 'Assembly drawings')) + b('simple', L('Paprasti surinkimui (nauji)', 'Plain, for assembly (new)')) + b('parts', L('Detalių brėžiniai', 'Part drawings')) + '</div>' +
     (S.drwSet === 'parts' ? '<p class="drwset-warn">' + L('Tik tikrinimui — šie lapai į surinkimo brėžinių PDF ir ZIP nepatenka, spausdinami tik iš čia.', 'For checking only — these sheets are never in the assembly PDF or the ZIP; they print only from here.') + '</p>' : '');
+}
+/* the plain assembly set (src/lib/asmdraw.js): one A4 sheet per cabinet in the order of the work. The materials' photos and colours
+   (S.proj.look) are drawn on the boards with an arrow where the grain is clear; they are decoded once (NVPLAIN.wait), then the sheets are drawn again */
+var NVPLAIN = { sig:null, ready:true, wait:null, key:null, list:null, miss:[] };
+function nvplLook() {
+  var src = S.proj.look || {}, map = {}, sig = '';
+  Object.keys(src).sort().forEach(function (k) { var l = src[k]; if (!l || !(l.tex || l.color)) return; map[k] = { tex:l.tex, color:l.color, mm:l.mm, rot:!!l.rot }; sig += k + '\u0001' + (l.color || '') + '\u0001' + (l.tex ? l.tex.length + l.tex.slice(-40) : '') + '\u0001' + (l.mm || '') + '\u0001' + (l.rot ? 1 : 0) + '\u0002'; });
+  if (sig === NVPLAIN.sig) return;
+  NVPLAIN.sig = sig; NVPLAIN.ready = false; NVPLAIN.key = null;
+  NVPLAIN.wait = window.DBAsm.prepare(map).then(function () { if (NVPLAIN.sig !== sig) return NVPLAIN.wait; NVPLAIN.ready = true; NVPLAIN.key = null; if (S.tab === 'drw' && S.drwSet === 'simple') render(); });
+}
+function nvmSimple(only) {
+  if (only === undefined) drwOnlyFix();
+  var o = only === undefined ? S.drwOnly : only, oi = only === undefined ? drwOnlyIdx() : (o === 'all' || o === 'furn' ? null : +o);
+  if (RM && RM.ensure(S.proj)) save();
+  nvplLook();
+  var day = new Date().toISOString().slice(0, 10), key = JSON.stringify([S.proj, S.settings, S.lang, o, oi, day, NVPLAIN.ready]);
+  if (NVPLAIN.key === key) return NVPLAIN.list;
+  var infos = S._info || [], W = window.WorkshopSheets, list = W.asm(S.proj, infos, { worktops: worktopPieces().pieces, lang: S.lang, project: S.proj.name || projName(), date: day, only: oi, RM: RM });
+  NVPLAIN.miss = oi == null ? W.check(list, infos).missing : [];
+  list.forEach(function (x) { x.svg = window.DBAsm.selfContained(x.svg); x.plain = true; });
+  if (o === 'furn') list = list.filter(function (x) { return x.cab == null; });
+  NVPLAIN.key = key; NVPLAIN.list = list;
+  return list;
+}
+function drwSimpleLead() { return L('Vienas A4 lapas spintelei, darbo eilės tvarka: korpusas, lentynos ar stalčiai, fasadai. Tik tai, ko reikia surinkimui; stalviršis, cokoliai ir laisvos plokštės — pirmame lape.', 'One A4 sheet per cabinet in the order of the work: carcass, shelves or drawers, fronts. Only what assembly needs; the worktop, plinths and loose panels are on the first sheet.') +
+  (NVPLAIN.miss.length ? ' <b>' + L('Šių detalių lapuose nėra: ', 'Not on these sheets: ') + esc(NVPLAIN.miss.join(', ')) + '</b>' : ''); }
+/* their PDF: A4 landscape, a page is one picture (JPEG, so photos of the materials do not make the file huge) */
+function nvplPdf(list) {
+  if (!NVPLAIN.ready && NVPLAIN.wait) { var ids = list.map(function (x) { return x.id + '|' + x.title; }); return NVPLAIN.wait.then(function () { return nvplPdf(nvmSimple().filter(function (x) { return ids.indexOf(x.id + '|' + x.title) >= 0; })); }); }
+  var W = 3300, H = Math.round(W * 210 / 297), pages = [], i = 0;
+  var next = function () {
+    if (i >= list.length) return Promise.resolve(DR.pdfBytes(pages, 'A4', (S.proj.name || projName()) + ' drawings'));
+    var sh = list[i++]; toast(t('drwBuilding').replace('{i}', i).replace('{n}', list.length));
+    return new Promise(function (res, rej) {
+      var im = new Image(); im.onerror = function () { rej(new Error('svg')); };
+      im.onload = function () { var cv = document.createElement('canvas'); cv.width = W; cv.height = H; var g = cv.getContext('2d'); g.fillStyle = '#fff'; g.fillRect(0, 0, W, H); g.drawImage(im, 0, 0, W, H); cv.toBlob(function (b) { b ? b.arrayBuffer().then(function (a) { pages.push({ w:W, h:H, filter:'DCTDecode', data:new Uint8Array(a) }); res(); }, rej) : rej(new Error('jpeg')); }, 'image/jpeg', 0.92); };
+      im.src = 'data:image/svg+xml;charset=utf-8,' + encodeURIComponent(sh.svg.replace(/width="420mm" height="297mm"/, 'width="' + W + '" height="' + H + '"'));
+    }).then(next);
+  };
+  return next();
 }
 function drwPartsLead() { return L('Kiekviena apdirbama detalė atskirame lape: A pusės vaizdas nuo CNC nulio, visos skylės su raidėmis ir lentele, kraštų gręžimai, frezavimai ir visi matmenys.', 'Every machined part on a sheet of its own: face A from the CNC zero, every hole with a letter and a table, edge bores, routing and every dimension.'); }
 NVA.mxxlzip = function () {   // only the CNC programs, every .XXL in one ZIP (in a folder <project>_XXL)
