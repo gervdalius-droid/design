@@ -8,5 +8,9 @@ The owner's template (v5), one A4 landscape sheet per cabinet in the order of th
   part is on exactly one sheet (`WorkshopSheets.check`; a missing part is named above the sheets).
 - `src/ui/60-make.js` — `nvmSimple()`, its own A4 PDF `nvplPdf()`.
 - Both `src/lib` files are the same as in ai.ngineer (`furniture-ai/skills/kitchen-builder/scripts/`): change them in both places.
-- The assembly drawings, the part drawings, the ZIP and ShopFlow's handoff do not use this set.
+- The ZIP and ShopFlow's handoff carry this set (`nvplWork()`); the A3 assembly drawings go instead when a sheet fails or a part would be
+  on no sheet. ai.ngineer's export replaces `DBDraw.sheets`: then its own sheets are used. Gamyba's PDF button still prints the A3 set.
+- For ShopFlow's assembly station (scanned panel = orange): `data-p` on every board's shape, `<g class="ps-bl" data-ps>` on the numbers,
+  `<g data-ps>` + `rect.ps-bg` on the list lines (this exact form is also what the parts check counts). A photo lies UNDER the shape, never
+  inside the group, or it would cover the orange. The photos in the handoff are light (`selfContained(svg, true)`).
 - Test: `test/ui/simple_test.py`.

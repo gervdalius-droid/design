@@ -360,7 +360,7 @@ const html = list => '<!doctype html><meta charset="utf-8"><style>@page{size:' +
 function asm(proj, infos, o) { const lang0 = o.lang === 'en' ? 'en' : 'lt', RM = o.RM || root.DBRoom, un = s => s.replace(/&quot;/g, '"').replace(/&gt;/g, '>').replace(/&lt;/g, '<').replace(/&amp;/g, '&');
   try { sheets0({ cabinets: [] }, [], { lang: lang0, worktops: o.worktops, RM: null }); } catch (e) { /* only sets the Builder's own language */ }
   const l = root.DBAsm.sheets(proj, infos, Object.assign({}, o, { lang: lang0, RM }));
-  l.land = true; l.defs = root.DBAsm.defs ? root.DBAsm.defs() : ''; l.forEach(s => { s.names = [...s.svg.matchAll(/data-ps="([^"]*)"/g)].flatMap(m => un(m[1]).split('|')).filter(Boolean); s.info = { asm: true }; }); return l; }
+  l.land = true; l.defs = root.DBAsm.defs ? root.DBAsm.defs() : ''; l.forEach(s => { s.names = [...s.svg.matchAll(/<g data-ps="([^"]*)"/g)].flatMap(m => un(m[1]).split('|')).filter(Boolean); s.info = { asm: true }; }); return l; }
 /* the ZIP's drawings become these sheets: the page waits (its pdf() promise) until the export script has printed them and hands the
    bytes back with done(); done(null) → the Builder's own A3 drawings, so a final version never goes without drawings */
 function install() { const pdf0 = D.pdf; let last = null;

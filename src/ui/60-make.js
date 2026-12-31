@@ -72,7 +72,7 @@ function drwSetSeg() {
 }
 /* the plain assembly set (src/lib/asmdraw.js): one A4 sheet per cabinet in the order of the work. The materials' photos and colours
    (S.proj.look) are drawn on the boards with an arrow where the grain is clear; they are decoded once (NVPLAIN.wait), then the sheets are drawn again */
-var NVPLAIN = { sig:null, ready:true, wait:null, key:null, list:null, miss:[] };
+var NVPLAIN = { sig:null, ready:true, wait:null, key:null, list:null, miss:[], own:DR && DR.sheets };
 function nvplLook() {
   var src = S.proj.look || {}, map = {}, sig = '';
   Object.keys(src).sort().forEach(function (k) { var l = src[k]; if (!l || !(l.tex || l.color)) return; map[k] = { tex:l.tex, color:l.color, mm:l.mm, rot:!!l.rot }; sig += k + '\u0001' + (l.color || '') + '\u0001' + (l.tex ? l.tex.length + l.tex.slice(-40) : '') + '\u0001' + (l.mm || '') + '\u0001' + (l.rot ? 1 : 0) + '\u0002'; });
@@ -89,10 +89,21 @@ function nvmSimple(only) {
   if (NVPLAIN.key === key) return NVPLAIN.list;
   var infos = S._info || [], W = window.WorkshopSheets, list = W.asm(S.proj, infos, { worktops: worktopPieces().pieces, lang: S.lang, project: S.proj.name || projName(), date: day, only: oi, RM: RM });
   NVPLAIN.miss = oi == null ? W.check(list, infos).missing : [];
-  list.forEach(function (x) { x.svg = window.DBAsm.selfContained(x.svg); x.plain = true; });
+  list.forEach(function (x) { x.raw = x.svg; x.svg = window.DBAsm.selfContained(x.raw); x.plain = true; });
   if (o === 'furn') list = list.filter(function (x) { return x.cab == null; });
   NVPLAIN.key = key; NVPLAIN.list = list;
   return list;
+}
+/* the drawings of the ZIP and of ShopFlow: the plain set — the A3 assembly drawings only when a sheet fails or a part would be on none.
+   ai.ngineer's export puts its own sheets in place of DR.sheets: then they go the way they always did */
+function nvplWork() {
+  var a3 = function (why) { if (why && window.console) console.warn('plain drawings: ' + why + ' — the A3 set is used'); try { return DR ? drwSheets('all', 'A3', false) : []; } catch (e) { if (window.console) console.error(e); return []; } };
+  if (!DR || !window.DBAsm || !window.WorkshopSheets || DR.sheets !== NVPLAIN.own) return Promise.resolve(a3());
+  try { nvplLook(); } catch (e) { return Promise.resolve(a3(String(e))); }
+  return (NVPLAIN.ready ? Promise.resolve() : NVPLAIN.wait).then(function () {
+    var list = nvmSimple('all'), k = window.WorkshopSheets.check(list, S._info || []), er = list.filter(function (x) { return x.error; }).map(function (x) { return x.title; }), why = er.length ? 'failed: ' + er.join(', ') : k.missing.length ? 'on no sheet: ' + k.missing.join(', ') : '';
+    return why || !list.length ? a3(why || 'no sheets') : list;
+  }).catch(function (e) { return a3(String(e && e.message || e)); });
 }
 function drwSimpleLead() { return L('Vienas A4 lapas spintelei, darbo eilės tvarka: korpusas, lentynos ar stalčiai, fasadai. Tik tai, ko reikia surinkimui; stalviršis, cokoliai ir laisvos plokštės — pirmame lape.', 'One A4 sheet per cabinet in the order of the work: carcass, shelves or drawers, fronts. Only what assembly needs; the worktop, plinths and loose panels are on the first sheet.') +
   (NVPLAIN.miss.length ? ' <b>' + L('Šių detalių lapuose nėra: ', 'Not on these sheets: ') + esc(NVPLAIN.miss.join(', ')) + '</b>' : ''); }
@@ -124,15 +135,14 @@ NVA.mxxlzip = function () {   // only the CNC programs, every .XXL in one ZIP (i
 };
 /* the finished project into ShopFlow: its report list (the same .xlsx as "Detalių sąrašas") goes through localStorage to
    /shopflow-app/?from=builder, where the SWOOD import opens with it (shopflow-app/builder-link.js).
-   The drawing sheets go along too — the very sheets of "Brėžiniai" (A3, SVG), each with the names of its cabinet's
+   The drawing sheets go along too — the plain A4 set of "Brėžiniai" (SVG, the photos of the materials made light), each with the names of its cabinet's
    parts — through IndexedDB (they are too big for localStorage): ShopFlow attaches them to the project, and the
    assembly station opens the sheet of the cabinet whose part was scanned. */
-function nvmDrwHandoff(pj) {
-  var list = []; try { list = DR ? drwSheets('all', 'A3', false) : []; } catch (e) { if (window.console) console.warn('drawings for ShopFlow', e); list = []; }
+function nvmDrwHandoff(pj, list) {   // list: from nvplWork()
   return list.filter(function (x) { return x && x.svg && !x.error && !x.part; }).map(function (x) {   // the part drawings stay in the builder's PDF
     var c = x.cab != null ? S.proj.cabinets[x.cab] : null;
     return { id: x.id, cab: x.cab == null ? null : x.cab, cont: !!x.cont, title: x.title, name: c ? (c.name || '') : '',
-      parts: x.cab == null ? [] : pj.parts.filter(function (p) { return p.cab === x.cab + 1; }).map(function (p) { return p.name; }), svg: x.svg };
+      parts: x.cab == null ? [] : pj.parts.filter(function (p) { return p.cab === x.cab + 1; }).map(function (p) { return p.name; }), svg: x.plain ? window.DBAsm.selfContained(x.raw, true) : x.svg };
   });
 }
 /* the project itself for the assembly station's 3-D view (builder/viewer.html in ShopFlow): the cabinets and the settings
@@ -182,8 +192,8 @@ NVA.mshop = function () {
   if (S.busy) { toast(t('building')); return false; }
   var pj = buildProjectAll(), w = window.open('about:blank', '_blank'); S.busy = true; toast(t('building'));
   var drw = 0;
-  Promise.all([xlsmBytes(pj), nvmWait3d(5000).then(function () {
-    var sheets = nvmDrwHandoff(pj); if (!sheets.length) return 0;
+  Promise.all([xlsmBytes(pj), nvmWait3d(5000).then(nvplWork).then(function (work) {
+    var sheets = nvmDrwHandoff(pj, work); if (!sheets.length) return 0;
     var whole = null; try { whole = nvmProjHandoff(); } catch (e) { whole = null; }
     return nvmIdbPut('drawings', { project: S.proj.id, at: Date.now(), sheets: sheets, whole: whole }).then(function () { return sheets.length; }, function () { return 0; });
   })]).then(function (r) {

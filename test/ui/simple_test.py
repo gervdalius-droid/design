@@ -40,6 +40,18 @@ with Chrome(1400, 900) as c:
         ok(c.eval("__nv.S.drwSet") == v and c.eval("document.querySelectorAll('[data-act=drwpaper]').length") == sel and c.eval("document.querySelectorAll('.drwcard').length") > 0, 'the set %s opens' % v)
     c.eval("document.querySelector('.drwthumb').click()"); time.sleep(.4)
     ok(c.eval("!!document.querySelector('.drwbig svg image')"), 'the big view shows the photo')
+    # the ZIP and ShopFlow get this set: A4, every part, each sheet's boards and numbers named for the assembly station, light photos
+    z = json.loads(c.eval("""(function(){var pj=__nv.build();return __dbk.zipAll(pj).then(function(u){var s='';for(var i=0;i<u.length;i+=9000)s+=String.fromCharCode.apply(null,u.subarray(i,i+9000));
+      return JSON.stringify({a4:s.indexOf('841.89 595.28')>0,a3:s.indexOf('1190.55 841.89')>0,name:/_brezinai\.pdf/.test(s),pages:(s.match(/\/Type \/Page /g)||[]).length,n:__nv.simpleSheets().length})})})()""", await_promise=True))
+    ok(z['name'] and z['a4'] and not z['a3'] and z['pages'] == z['n'], 'the ZIP has the plain set as A4 — %s' % z)
+    h = json.loads(c.eval("""__nv.handoffSheets().then(function(l){var P=__nv.S._info[0].r.panels.map(function(p){return p.name}),d=new DOMParser(),miss=[],cab=l.filter(function(x){return x.cab===0})[0],doc=d.parseFromString(cab.svg,'image/svg+xml'),has=function(n,q){return Array.prototype.some.call(doc.querySelectorAll(q),function(e){return (e.getAttribute('data-ps')||e.getAttribute('data-p')).split('|').indexOf(n)>=0})};
+      P.forEach(function(n){if(!has(n,'[data-p]')||!has(n,'g.ps-bl[data-ps]')||!has(n,'g:not(.ps-bl)[data-ps]'))miss.push(n)});
+      return JSON.stringify({n:l.length,parts:cab.parts.length,panels:P.length,miss:miss,photoIn:!!doc.querySelector('[data-p] use'),bad:!!doc.querySelector('parsererror'),kb:Math.round(l.reduce(function(a,x){return a+x.svg.length},0)/1024),full:Math.round(__nv.simpleSheets().reduce(function(a,x){return a+x.svg.length},0)/1024),img:/<image id=/.test(cab.svg)})})""", await_promise=True))
+    ok(h['n'] >= 1 and h['parts'] == h['panels'] and not h['miss'] and not h['bad'] and not h['photoIn'], 'ShopFlow: every part named on its board, number and line — %s' % h)
+    ok(h['img'] and h['kb'] < h['full'], 'ShopFlow: light photos — %s' % h)
+    # a sheet that fails: the A3 set is used, so there are always drawings
+    f = json.loads(c.eval("(function(){var o=DBAsm.sheets;DBAsm.sheets=function(){throw new Error('x')};__nv.S.proj.name='KITAS';return __nv.handoffSheets().then(function(l){DBAsm.sheets=o;__nv.S.proj.name='PAPRASTI';return JSON.stringify({n:l.length,old:l.length>0&&l[0].svg.indexOf('viewBox=\"0 0 420 297\"')>0})})})()", await_promise=True))
+    ok(f['n'] >= 1 and f['old'], 'a failing sheet: the A3 drawings go instead — %s' % f)
     errs = [l for l in c.drain_logs() if 'favicon' not in l and ('[pageerror]' in l or '[error]' in l) and 'Failed to load resource' not in l]
     ok(not errs, 'no page errors — %s' % errs[:2])
 print('simple_test: %d checks, %d failed' % (DONE[0], len(FAIL)))
