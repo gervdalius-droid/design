@@ -363,6 +363,8 @@ from model_patches import PATCHES as MODEL_PATCHES   # the free model: boards dr
 PATCHES = PATCHES + MODEL_PATCHES
 from hand_patches import PATCHES as HAND_PATCHES   # rankiniai darbai: designer extras made by hand, the wooden L handle, glass fronts, wall-hung units (docs/HAND.md)
 PATCHES = PATCHES + HAND_PATCHES
+from std_patches import PATCHES as STD_PATCHES   # the workshop's standard on new cabinets: front widths, upright grain, air gap
+PATCHES = PATCHES + STD_PATCHES
 
 def patched(n, t):
     for (m, old, new) in PATCHES:

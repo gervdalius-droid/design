@@ -131,7 +131,7 @@ function nvpOpen(part, x, y) {
 function nvpGrain(part, dir) {
   var c = cur(), inf = S._info && S._info[S.sel], p = inf && inf.r ? inf.r.panels.filter(function (q) { return q.name === part.name; })[0] : null; if (!c || !p || !p.key) return;
   if (dir === 'flip') dir = p.grainVert ? 'L' : 'W';
-  c.grain = Object.assign({}, c.grain || {}); if (dir === 'W') c.grain[p.key] = 'W'; else delete c.grain[p.key];
+  c.grain = Object.assign({}, c.grain || {}); if (dir === 'W') c.grain[p.key] = 'W'; else if (+c.std >= 1) c.grain[p.key] = 'L'; else delete c.grain[p.key];
   var at = nvpS.at || [window.innerWidth / 2, 200], el = nvpS.el, keep = el ? [el.style.left, el.style.top] : null;
   save(); render();
   nvpOpen(part, at[0], at[1]); if (nvpS.el && keep) { nvpS.el.style.left = keep[0]; nvpS.el.style.top = keep[1]; }

@@ -134,16 +134,18 @@ function nvtEdgeTip() { return L('Kurie kraštai laminuojami: L1, L2 — ilgosio
 NVLIVE.nvtbotd = function (c) {   // a bottom shorter than the cabinet: what is left free at the back
   if (!c || !c.cnc) return null;
   var full = num(c.D), v = num(c.cnc.bottomD);
+  var iA = S._info && S._info[S.sel], air = iA && iA.r && iA.r.fgaps && iA.r.fgaps.air; if (air > 0) return esc(L('gale ' + fmt(air) + ' mm laisva vėdinimui', fmt(air) + ' mm free at the back for ventilation'));
   return v > 0 && v < full ? esc(t('botDGap').replace('{g}', fmt(full - v))) : '';
 };
+function airD(c) { var i = S._info && S._info[S.sel], g = i && i.r && i.r.fgaps; return g && g.air > 0 ? fmt(g.botD) : ''; }   // the depth the rule gives (the air gap)
 function nvtBottom(c) {
   var o = c.cnc, b = 'c.cnc.', bIn = o.bottom === 'inside', camO = o.camOut || {}, jtB = jointTypeOf(c, 'bottom') || o.joinery;
   var bCam = bIn && jtB === 'cam' ? (camO.bottom ? 'out' : 'in') : null, v = num(o.bottomD) > 0 ? num(o.bottomD) : '';
   return '<div class="nvt-picrow">' + nvtSegF(L('Kaip tvirtinamas', 'How it is fixed'), b + 'bottom', bIn ? 'inside' : 'under', [['under', t('botUnder')], ['inside', t('botInside')]]) + camPick('bottom', bottomPic(bIn, bCam), null) + '</div>' +
     (bIn ? '<div class="nv-fields">' + fN(t('botZ') + ', mm', b + 'bottomZ', o.bottomZ || 0, 's') + '</div>' : '') +
-    nvtAdv('bottom', L('Trumpesnis dugnas (vamzdžiams)', 'A shorter bottom (for pipes)'),
-      '<div class="nv-fields">' + nvtNE(t('botD') + ', mm', b + 'bottomD', v === '' ? '' : fmt(v), t('botDFull')) + '<span class="nvt-side" data-live="nvtbotd">' + NVLIVE.nvtbotd(c) + '</span></div>' +
-      '<p class="nv-hint">' + L('Tuščias laukas — dugnas per visą gylį.', 'Empty — the bottom runs the full depth.') + '</p>', v !== '');
+    nvtAdv('bottom', L('Trumpesnis dugnas (vamzdžiams, vėdinimui)', 'A shorter bottom (pipes, ventilation)'),
+      '<div class="nv-fields">' + nvtNE(t('botD') + ', mm', b + 'bottomD', v === '' ? '' : fmt(v), airD(c) || t('botDFull')) + '<span class="nvt-side" data-live="nvtbotd">' + NVLIVE.nvtbotd(c) + '</span></div>' +
+      '<p class="nv-hint">' + L('Tuščias laukas — pagal taisyklę: per visą gylį, o šaldytuvo ir orkaitės ūkinėje 50 mm trumpesnis vėdinimui. 0 — visada per visą gylį.', 'Empty — by the rule: the full depth, and 50 mm shorter for ventilation in a tall fridge or oven unit. 0 — always the full depth.') + '</p>', v !== '');
 }
 function nvtRails(c, inf) {
   var b = 'c.cnc.', r = c.cnc.rails || {}, n = (r.front !== 'none' ? 1 : 0) + (r.back === 'hv' ? 2 : r.back !== 'none' ? 1 : 0) + (r.bottom ? 1 : 0);

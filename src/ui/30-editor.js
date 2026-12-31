@@ -588,8 +588,8 @@ document.addEventListener('pointermove', function (ev) {
     return; }
   if (k === 'bot') { v = d.v0 - dy; snaps = [[0, t('fgSnapBot')], [g.botMin, t('fgSnapSide')]]; v = Math.max(g.botLow != null ? g.botLow : g.botMin, Math.min(v, d.e.z1 - g.hb - 120)); }
   else if (k === 'top') { v = d.v0 + dy; snaps = [[0, t('fgSnapTop')], [g.mid, ''], [g.top, '']]; v = Math.max(0, Math.min(v, 80)); }
-  else if (k === 'l') { v = d.v0 + dx; snaps = [[0, t('fgSnapOut')], [3, ''], [+r.dims.t / 2, '']]; v = Math.max(0, Math.min(v, 40)); }
-  else { v = d.v0 - dx; snaps = [[0, t('fgSnapOut')], [3, ''], [+r.dims.t / 2, '']]; v = Math.max(0, Math.min(v, 40)); }
+  else if (k === 'l') { v = d.v0 + dx; snaps = [[0, t('fgSnapOut')], [cur() && +cur().std >= 1 ? 1.5 : 3, ''], [+r.dims.t / 2, '']]; v = Math.max(0, Math.min(v, 40)); }
+  else { v = d.v0 - dx; snaps = [[0, t('fgSnapOut')], [cur() && +cur().std >= 1 ? 1.5 : 3, ''], [+r.dims.t / 2, '']]; v = Math.max(0, Math.min(v, 40)); }
   snaps.forEach(function (s0) { if (sn == null && Math.abs(v - s0[0]) < Math.max(1.5, 6 * d.mm)) { v = s0[0]; sn = s0[1]; } });
   v = Math.round(v * 2) / 2; d.v = v;
   var px = (v - d.v0) / d.mm;   // where the grip is now
