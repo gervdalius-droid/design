@@ -7,6 +7,7 @@ window.__nv = {
   go: nvGo, undo: nvUndo, redo: nvRedo, render: function () { render(); },
   S: S, cur: cur, info: function () { return S._info; },
   build: function () { return buildProjectAll(); },
+  gate: nvmFresh, ack: nvmAckSet,
   simpleSheets: function (only) { return nvmSimple(only == null ? 'all' : only); }, simplePdf: function () { return nvplPdf(nvmSimple()); },
   handoffSheets: function () { var pj = buildProjectAll(); return nvplWork().then(function (l) { return nvmDrwHandoff(pj, l); }); },   // what ShopFlow gets
    // the plain assembly drawings (src/lib/asmdraw.js)

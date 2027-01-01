@@ -122,6 +122,7 @@ function nvRedo() { var H = NV.hist; if (typeof nvpIs === 'function' && nvpIs(S.
 function save() {
   if (!S.proj) return;
   if (typeof nvpGuard === 'function' && nvpGuard()) return;   // produced and locked (65-produced.js) — also while only viewing
+  try { if (RM && RM.nearFronts) RM.nearFronts(S.proj); } catch (e) { if (window.console) console.error(e); }   // 3 mm from a front to a board or a deeper cabinet beside it
   if (S.ro) {   // view only / not yet confirmed that nobody else edits it (locks.js): the change stays on this screen only. It can be
     nvHistNote();   // undone, and it is a change only if the project now differs from the saved one (looking at it is not)
     if (typeof nvfDirty === 'function') { NVF.cur = null; S.roDirty = nvfDirty(); nvfPaintSoon(); } else S.roDirty = true;

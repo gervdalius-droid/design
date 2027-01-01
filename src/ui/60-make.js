@@ -50,11 +50,10 @@ app.addEventListener('click', function (e) {   // capture: before the live comma
 }, true);
 
 /* the two files the live app has no gate-safe command for */
-NVA.mpdf = function () {   // all drawing sheets, freshly built (the live drwpdf prints the list last SHOWN on the drawings page)
+NVA.mpdf = function () {   // all drawing sheets, freshly built: the same plain A4 set as in the ZIP (nvplWork) — never the part drawings
   if (!nvmPass()) return false;
-  var list = []; try { list = DR ? drwSheets('all', S.drwPaper, false) : []; } catch (e) { if (window.console) console.error(e); }   // the assembly drawings only — never the part drawings
-  if (!list.length) { toast(t('drwNone'), true); return false; }
-  savePdf(list, projName() + '_brezinai.pdf'); return false;
+  nvplWork().then(function (list) { if (!list.length) { toast(t('drwNone'), true); return; } savePdf(list, projName() + '_brezinai.pdf'); });
+  return false;
 };
 NVA.mpdfp = function () {   // the part drawings: a file of their own, for checking — not for the assembly desk
   if (!nvmPass()) return false;
@@ -236,7 +235,7 @@ function nvmFiles(open, nFiles) {
   return '<div class="nvm-files"><h3 class="nv-h3">' + L('Atskiri failai', 'Single files') + '</h3><div class="nvm-fgrid">' +
     nvmFile('.XXL', L('CNC programos', 'CNC programs') + ' <i>' + nFiles + '</i>', L('Į CNC stakles — po programą kiekvienai gręžiamai detalei.', 'To the CNC machine — one program for every drilled part.'), b('data-nv="mxxlzip" title="' + esc(L('Visos .XXL programos viename ZIP faile (aplanke ', 'Every .XXL program in one ZIP file (in the folder ') + projName() + '_XXL)') + '"', '⤓ ZIP') + b('data-act="dlall" title="' + esc(t('xxlAllT')) + '"', L('Po vieną', 'One by one'), 'ghost')) +
     nvmFile('.xlsx', L('Detalių sąrašas', 'Part list'), L('Į Nesting programą — pjovimui ir etiketėms.', 'To the Nesting app — for cutting and labels.'), b('data-act="dl" data-v="xlsm"', dl) + b('data-act="nestopen" title="' + esc(t('nestOpenT')) + '"', '↗ Nesting', 'ghost')) +
-    nvmFile('PDF', L('Brėžiniai', 'Drawings') + ' <i>' + esc(S.drwPaper || 'A3') + '</i>', L('Spausdinti surinkimui ir montavimui.', 'Print them for assembly and fitting.'), b('data-nv="mpdf"', dl)) +
+    nvmFile('PDF', L('Brėžiniai', 'Drawings') + ' <i>A4</i>', L('Spausdinti surinkimui ir montavimui.', 'Print them for assembly and fitting.'), b('data-nv="mpdf"', dl)) +
     nvmFile('PDF', L('Detalių brėžiniai', 'Part drawings') + ' <i>' + esc(S.drwPaper || 'A3') + '</i>', L('Tikrinimui: kiekviena detalė su skylėmis ir matmenimis. Atskiras failas — ne surinkimui.', 'For checking: every part with its holes and dimensions. A separate file — not for assembly.'), b('data-nv="mpdfp"', dl)) +
     nvmFile('.csv', L('Detalių lentelė', 'Part table'), L('Jei sąrašo reikia skaičiuoklėje ar kitoje programoje.', 'When the list is needed in a spreadsheet or another program.'), b('data-act="dl" data-v="csv"', dl)) +
     nvmFile('.json', L('Projekto kopija', 'Project copy'), L('Atsarginė kopija ar perkėlimui į kitą kompiuterį — ne staklėms.', 'A backup, or to move to another computer — not for the machine.'), b('data-nv="mjson"', dl)) +

@@ -375,6 +375,8 @@ from hand_patches import PATCHES as HAND_PATCHES   # rankiniai darbai: designer 
 PATCHES = PATCHES + HAND_PATCHES
 from std_patches import PATCHES as STD_PATCHES   # the workshop's standard on new cabinets: front widths, upright grain, air gap
 PATCHES = PATCHES + STD_PATCHES
+from near_patches import PATCHES as NEAR_PATCHES   # 3 mm from a front to a board or a deeper cabinet beside it
+PATCHES = PATCHES + NEAR_PATCHES
 
 def patched(n, t):
     for (m, old, new) in PATCHES:
