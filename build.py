@@ -28,7 +28,7 @@ R = os.path.dirname(os.path.abspath(__file__))
 rd = lambda p: open(os.path.join(R, p), encoding='utf-8').read()
 
 LIB = ['engine', 'export', 'zip', 'sketch', 'look', 'realistic', 'front', 'photos', 'art', 'fittings',
-       'assembly', 'iso', 'room', 'drawings', 'workshop_sheets', 'asmdraw', 'partdrw', 'report_tpl', 'report']
+       'assembly', 'iso', 'step', 'room', 'drawings', 'workshop_sheets', 'asmdraw', 'partdrw', 'report_tpl', 'report']
 BOOT = "document.documentElement.lang = S.lang;\nrender();"
 
 # Fixes to the live modules, applied at build time (src/lib stays the untouched live code). Each must match exactly once —
@@ -379,6 +379,8 @@ from near_patches import PATCHES as NEAR_PATCHES   # 3 mm from a front to a boar
 PATCHES = PATCHES + NEAR_PATCHES
 from name_patches import PATCHES as NAME_PATCHES   # loose boards (plinth, wall panel) called by their own name
 PATCHES = PATCHES + NAME_PATCHES
+from step_patches import PATCHES as STEP_PATCHES   # where each worktop piece lies, for the STEP file
+PATCHES = PATCHES + STEP_PATCHES
 
 def patched(n, t):
     for (m, old, new) in PATCHES:
