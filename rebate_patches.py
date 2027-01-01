@@ -74,7 +74,7 @@ PATCHES = [
 import json as _json
 from grip_patches import GRIP_EN as _GEN
 REB_EN = [
-    ["plaušas neįfrezuojamas (", "the fibreboard is not set in a rebate ("], ["ne visose kolonose plaušas", "not every column has a fibreboard back"],
+    ["plaušas neįfrezuojamas (", "the fibreboard is not set in a rebate ("], ["ne visose kolonose plaušas", "not every column has a fibreboard back"], ["už orkaitės ar šaldytuvo plaušo nėra", "no fibreboard behind the oven or the fridge"],
     ["viršuje reikia vienos gulsčios galinės juostos", "the top needs one flat back rail"], [") — prikalamas ant galo", ") — nailed on the back"],
     [": plaušo falcas kerta jungčių ar furnitūros skyles — patikrinkite", ": the fibreboard rebate cuts into connector or fitting holes — check"],
     [": plaušo falcas ", ": the fibreboard rebate "], [" mm per gilus — paliekama ", " mm too deep — leaving "],

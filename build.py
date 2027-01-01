@@ -381,6 +381,8 @@ from name_patches import PATCHES as NAME_PATCHES   # loose boards (plinth, wall 
 PATCHES = PATCHES + NAME_PATCHES
 from step_patches import PATCHES as STEP_PATCHES   # where each worktop piece lies, for the STEP file
 PATCHES = PATCHES + STEP_PATCHES
+from hdf_patches import PATCHES as HDF_PATCHES   # no fibreboard behind an oven or a fridge (c.cnc.hdfOpen)
+PATCHES = PATCHES + HDF_PATCHES
 
 def patched(n, t):
     for (m, old, new) in PATCHES:
