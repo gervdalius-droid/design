@@ -377,6 +377,8 @@ from std_patches import PATCHES as STD_PATCHES   # the workshop's standard on ne
 PATCHES = PATCHES + STD_PATCHES
 from near_patches import PATCHES as NEAR_PATCHES   # 3 mm from a front to a board or a deeper cabinet beside it
 PATCHES = PATCHES + NEAR_PATCHES
+from name_patches import PATCHES as NAME_PATCHES   # loose boards (plinth, wall panel) called by their own name
+PATCHES = PATCHES + NAME_PATCHES
 
 def patched(n, t):
     for (m, old, new) in PATCHES:

@@ -92,5 +92,18 @@ ok(pw.box.model.items[3].ops.length === 1 && pw.box.model.items[3].ops[0].k === 
 const pw2 = E.panelWall({ W: 2000, H: 1000, cols: [500, 500, 900], rows: 1, joint: 0 });
 ok(pw2.panelWall.cols.join() === '500,500,1000', 'panel wall: the last column takes what is left — ' + pw2.panelWall.cols);
 
+
+// loose boards (name_patches.py): called by their own name; boards with joints and every program as before; "SIENELĖ" finds its board
+const lb = mk({ W: 800, H: 720, D: 560, extras: [
+  { kind: 'board', or: 'F', name: 'COKOLIS', L: 2400, W: 95, T: 18, x: 0, y: 50, z: -100, qty: 1, join: 'none' },
+  { kind: 'board', or: 'F', name: 'SIENELĖ', L: 2400, W: 550, T: 10, x: 0, y: 550, z: 800, qty: 1, join: 'none' },
+  { kind: 'board', or: 'V', name: 'VIDURYS', L: 600, W: 500, T: 18, x: 391, y: 20, z: 18, qty: 1, join: 'confirmat' }],
+  hand: [{ what: 'Sienelė prie sienos', part: 'SIENELĖ', qty: 1 }] });
+const rl = E.buildCabinet(lb, 2, 'T'), px = rl.panels.filter(p => /PAPILD_/.test(p.name)), sh = px.map(p => p.short).join();
+ok(sh === '3-COKOLIS,3-SIENELE,3-PERTVARA', 'loose boards: labels ' + sh);
+ok(px[0].free && px[1].free && !px[2].free, 'loose boards: only those without joints are loose');
+ok(px.every(p => p.role === 'PERTVARA'), 'loose boards: the kind of board is unchanged');
+ok(/RANKINIS DARBAS: Sienelė/.test(px[1].note) && !rl.warnings.some(w => /nerasta/.test(w)), 'hand work finds „SIENELĖ“ — ' + px[1].note);
+
 console.log(bad ? bad + ' failed' : 'hand_check: all passed');
 process.exit(bad ? 1 : 0);

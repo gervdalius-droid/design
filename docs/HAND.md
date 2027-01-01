@@ -26,3 +26,9 @@ A panelled wall or headboard (interior designers' sheets K, A1, children's rooms
   *Rankinis darbas: skydai klijuojami ant sienos*, *45° nuožula pjūklu*, *išpjova — …*, and *Montažiniai klijai* (1 tube per
   `R.panelWall.glueM2` m²). Joint warnings of a free model are dropped (glued, not joined).
 - Tests: `test/engine/hand_check.js` §8, `test/ui/panelwall_test.py`.
+
+## Loose boards: called by their own name (`name_patches.py`)
+An extra board with joints "none" (a plinth, the wall panel over the worktop, a side panel) has `p.free`: its label is its name —
+`1-COKOLIS`, `3-SIENELE` — not `1-PERTVARA`. `p.role`, `p.name`, sizes and programs are as before; boards with joints keep `PERTVARA` / `LENTYNA`.
+The plain A4 sheets list such a board once, under *Montuojama vietoje*, and a cabinet's drawing shows only its piece at that cabinet.
+`c.hand[].part` also matches without Lithuanian letters ("SIENELĖ" → `…_SIENELE`). Test: `test/engine/hand_check.js`.
