@@ -19,8 +19,8 @@ with Chrome(1400, 900) as c:
     n = c.eval("window.__dbk.PRESETS.length"); bad = []; tested = 0
     for i in range(n):   # every ready-made cabinet, alone
         r = json.loads(c.eval("""JSON.stringify((function(){try{var D=__dbk,S=__nv.S;S.proj.cabinets=[D.fromPreset(D.PRESETS[%d])];S.sel=0;S.picking=false;S.tab='cab';D.render();
-          var inf=S._info,has=inf[0]&&inf[0].r&&(inf[0].r.panels||[]).length;if(!has)return {skip:1};var l=__nv.simpleSheets(),W=WorkshopSheets,k=W.check(l,inf);
-          return {n:l.length,parts:k.parts,miss:k.missing,twice:k.twice,err:l.filter(function(x){return x.error||/>Error:/.test(x.svg)||/NaN|undefined/.test(x.svg)}).map(function(x){return x.title})}}catch(e){return {ex:String(e.stack||e)}}})())""" % i))
+          var inf=S._info,has=inf[0]&&inf[0].r&&(inf[0].r.panels||[]).length;if(!has)return {skip:1};var l=__nv.simpleSheets(),W=WorkshopSheets,k=W.check(l,inf);var tx=function(x){return x.svg.replace(/base64,[A-Za-z0-9+\\/=]+/g,'')};   /* a picture's data can hold any letters, NaN too */
+          return {n:l.length,parts:k.parts,miss:k.missing,twice:k.twice,err:l.filter(function(x){return x.error||/>Error:/.test(tx(x))||/NaN|undefined/.test(tx(x))}).map(function(x){return x.title})}}catch(e){return {ex:String(e.stack||e)}}})())""" % i))
         if r.get('skip'): continue
         tested += 1
         if r.get('ex') or r['miss'] or r['twice'] or r['err']: bad.append((i, r))

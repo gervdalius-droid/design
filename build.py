@@ -28,7 +28,7 @@ R = os.path.dirname(os.path.abspath(__file__))
 rd = lambda p: open(os.path.join(R, p), encoding='utf-8').read()
 
 LIB = ['engine', 'export', 'zip', 'sketch', 'look', 'realistic', 'front', 'photos', 'art', 'fittings',
-       'assembly', 'iso', 'step', 'room', 'drawings', 'workshop_sheets', 'asmdraw', 'partdrw', 'report_tpl', 'report']
+       'assembly', 'iso', 'step', 'room', 'drawings', 'workshop_sheets', 'fitpics', 'asmdraw', 'partdrw', 'report_tpl', 'report']
 BOOT = "document.documentElement.lang = S.lang;\nrender();"
 
 # Fixes to the live modules, applied at build time (src/lib stays the untouched live code). Each must match exactly once —

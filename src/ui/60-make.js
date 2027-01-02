@@ -104,7 +104,7 @@ function nvplWork() {
     return why || !list.length ? a3(why || 'no sheets') : list;
   }).catch(function (e) { return a3(String(e && e.message || e)); });
 }
-function drwSimpleLead() { return L('Vienas A4 lapas spintelei, darbo eilės tvarka: korpusas, lentynos ar stalčiai, fasadai. Tik tai, ko reikia surinkimui; stalviršis, cokoliai ir laisvos plokštės — pirmame lape.', 'One A4 sheet per cabinet in the order of the work: carcass, shelves or drawers, fronts. Only what assembly needs; the worktop, plinths and loose panels are on the first sheet.') +
+function drwSimpleLead() { return L('Vienas A4 lapas spintelei, darbo eilės tvarka: korpusas, lentynos ar stalčiai, fasadai. Tik tai, ko reikia surinkimui; pirmame lape — planas ir bendras vaizdas, toliau sienos su matmenimis, stalviršiu, cokoliais ir laisvomis plokštėmis.', 'One A4 sheet per cabinet in the order of the work: carcass, shelves or drawers, fronts. Only what assembly needs; the first sheet is the plan and the whole picture, then come the walls with sizes, the worktop, plinths and loose panels.') +
   (NVPLAIN.miss.length ? ' <b>' + L('Šių detalių lapuose nėra: ', 'Not on these sheets: ') + esc(NVPLAIN.miss.join(', ')) + '</b>' : ''); }
 /* their PDF: A4 landscape, a page is one picture (JPEG, so photos of the materials do not make the file huge) */
 function nvplPdf(list) {
